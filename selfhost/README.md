@@ -76,6 +76,20 @@
 
    Результат — папка `dist/`.
 
+## Запуск на Windows для проверки
+
+Нужно: Node.js 20+ и Docker Desktop. Дальше двойной щелчок по файлам в `selfhost\windows\`:
+
+| Файл | Что делает |
+|---|---|
+| `start.cmd` | ставит зависимости и Supabase CLI, поднимает Supabase в Docker, при первом запуске загружает схему, собирает и запускает функции, открывает сайт http://localhost:5173 |
+| `stop.cmd` | останавливает сайт, функции и Supabase; данные базы сохраняются |
+| `check.cmd` | автотест из раздела «Проверка» на запущенном сайте |
+
+Первый запуск долгий: Docker качает несколько гигабайт образов. Окно `start.cmd` держит сайт,
+функции работают в свёрнутом окне «DKP functions». Рабочая папка Supabase —
+`%LOCALAPPDATA%\dkp-local`: путь без кириллицы нужен, чтобы Docker смонтировал функции.
+
 ## Проверка
 
 На работающем экземпляре (создаёт новых пользователей с уникальными адресами, можно
@@ -90,13 +104,14 @@ BASE_URL=http://127.0.0.1:5173 node selfhost/e2e/checkin.e2e.cjs
 ## Локальный запуск для разработки
 
 Supabase поднимается из отдельной папки: в `supabase/` репозитория лежат старые миграции,
-и `supabase start` внутри репозитория попытается их применить. Supabase CLI есть в
-devDependencies: `node_modules/.bin/supabase`.
+и `supabase start` внутри репозитория попытается их применить. Supabase CLI в зависимостях
+проекта нет, он ставится в ту же отдельную папку.
 
 ```bash
-SB=$PWD/node_modules/.bin/supabase
 DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 mkdir ../rs-local && cd ../rs-local
+npm install --prefix cli supabase@2.122.1
+SB=$PWD/cli/node_modules/.bin/supabase
 $SB init
 $SB start -x studio,imgproxy,logflare,vector,supavisor
 psql $DB -X -1 -v ON_ERROR_STOP=1 -f ../raidscout/selfhost/db/schema.sql
