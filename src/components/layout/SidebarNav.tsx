@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { useState, useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -70,9 +71,9 @@ export function SidebarNav({
               const t = s.trial_ends_at ? new Date(s.trial_ends_at) : null;
               const d = e ? Math.ceil((e.getTime() - n.getTime()) / 86400000) : 0;
               const td = t ? Math.ceil((t.getTime() - n.getTime()) / 86400000) : 0;
-              const isActive = d > 0;
-              const isTrial = !isActive && td > 0;
-              const isExpired = !isActive && !isTrial && (e || t);
+              const isActive = !SELF_HOSTED && d > 0;
+              const isTrial = !SELF_HOSTED && !isActive && td > 0;
+              const isExpired = !SELF_HOSTED && !isActive && !isTrial && (e || t);
               const isCurrent = s.id === currentServer.id;
               return (
                 <button key={s.id} id={`server-${s.id}`}
@@ -176,12 +177,12 @@ export function SidebarNav({
               <Settings className="w-4 h-4 shrink-0" />
               {mode === "full" && <span>Server Settings</span>}
             </NavLink>
-            <NavLink to="/billing" onClick={onNavClick}
+            {!SELF_HOSTED && <NavLink to="/billing" onClick={onNavClick}
               className={({ isActive }) => `flex items-center gap-2.5 px-2.5 py-2 h-9 rounded-md text-sm font-medium transition ${isActive ? "bg-[#1a1a1e] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8] hover:bg-[#18181b]/50"}`}
               title={mode === "full" ? undefined : "Billing"}>
               <CreditCard className="w-4 h-4 shrink-0" />
               {mode === "full" && <span>Billing</span>}
-            </NavLink>
+            </NavLink>}
           </>
         )}
         <button onClick={toggleSidebar}

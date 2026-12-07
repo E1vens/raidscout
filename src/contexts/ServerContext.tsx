@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback, type ReactNode } from "react";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { supabase, setCurrentServerId, fetchModeratorPermissions, type ModeratorPermissions, DEFAULT_MODERATOR_PERMISSIONS } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -23,6 +24,7 @@ export interface Server {
 
 /** Check if a server's trial and subscription have both expired. */
 function computeIsExpired(trialEnds: string | null, subEnds: string | null): boolean {
+  if (SELF_HOSTED) return false;
   const now = new Date();
   // Active subscription overrides trial
   if (subEnds && new Date(subEnds) > now) return false;

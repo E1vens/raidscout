@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { useNavigate, useSearchParams, Link as RouterLink } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -1110,20 +1111,20 @@ export function ServerSettingsView() {
             })}
           </nav>
           {/* Billing link */}
-          <RouterLink
+          {!SELF_HOSTED && <RouterLink
             to="/billing"
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b]"
           >
             <CreditCard className="w-3.5 h-3.5 shrink-0" />
             Billing
-          </RouterLink>
+          </RouterLink>}
           {servers.length > 0 && (
             <div className="space-y-1">
               <h3 className="text-[11px] font-semibold text-[#71717a] uppercase tracking-wider px-1">Servers</h3>
               {servers.map((s) => {
                 const subEnd = s.subscription_ends_at ? new Date(s.subscription_ends_at) : null;
-                const daysLeft = subEnd && subEnd > new Date() ? Math.ceil((subEnd.getTime() - Date.now()) / 86400000) : 0;
-                const isExpired = subEnd && subEnd <= new Date();
+                const daysLeft = !SELF_HOSTED && subEnd && subEnd > new Date() ? Math.ceil((subEnd.getTime() - Date.now()) / 86400000) : 0;
+                const isExpired = !SELF_HOSTED && subEnd && subEnd <= new Date();
                 const isActive = s.id === currentServer.id;
                 return (
                 <button key={s.id} onClick={() => setCurrentServer(s)}

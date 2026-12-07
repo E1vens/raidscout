@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -201,7 +202,7 @@ function AppRoutes() {
         <Route path="/inventory" element={<Suspense fallback={<PageLoader />}><InventoryView /></Suspense>} />
         <Route path="/analytics" element={<Suspense fallback={<PageLoader />}><AnalyticsView /></Suspense>} />
         <Route path="/server-settings" element={<Suspense fallback={<PageLoader />}><ServerSettingsView /></Suspense>} />
-        <Route path="/billing" element={<Suspense fallback={<PageLoader />}><BillingView /></Suspense>} />
+        <Route path="/billing" element={SELF_HOSTED ? <Navigate to="/" replace /> : <Suspense fallback={<PageLoader />}><BillingView /></Suspense>} />
         <Route path="/join" element={<Suspense fallback={<PageLoader />}><JoinServerView /></Suspense>} />
         <Route path="/dkp" element={<Suspense fallback={<PageLoader />}><DkpView /></Suspense>} />
         <Route path="/checkin" element={<Suspense fallback={<PageLoader />}><CheckinView /></Suspense>} />

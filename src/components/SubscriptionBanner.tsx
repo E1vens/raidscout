@@ -1,3 +1,4 @@
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useServer } from "@/contexts/ServerContext";
@@ -8,6 +9,7 @@ import { AlertTriangle, Clock, ArrowRight } from "lucide-react";
  * Links to /billing for plan management and subscription.
  */
 export function SubscriptionBanner() {
+  if (SELF_HOSTED) return null;
   const { user, isViewer, userRole } = useAuth();
   const { currentServer } = useServer();
 
