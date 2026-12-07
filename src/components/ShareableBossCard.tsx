@@ -4,6 +4,7 @@ import { Share2, Check, Loader2 } from "lucide-react";
 import { useToast } from "@/contexts/ToastContext";
 import type { BossWithSpawn } from "@/types";
 
+import { tr, trj, LOCALE } from "@/i18n";
 interface Props {
   spawn: BossWithSpawn;
   ownerGuildName?: string;
@@ -46,7 +47,7 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      toast("success", "Image copied! Paste it anywhere with Ctrl+V");
+      toast("success", tr("Image copied! Paste it anywhere with Ctrl+V"));
     } catch (err) {
       console.error("Failed to copy boss card:", err);
     } finally {
@@ -57,11 +58,11 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
 
   // Format time
   const timeStr = nextSpawn
-    ? nextSpawn.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })
+    ? nextSpawn.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: true })
     : "Unknown";
 
   const dateStr = nextSpawn
-    ? nextSpawn.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    ? nextSpawn.toLocaleDateString(LOCALE, { month: "short", day: "numeric" })
     : "";
 
   // Progress bar
@@ -116,7 +117,7 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
                   boxShadow: `0 0 6px ${isAlive ? "#ef4444" : "#22c55e"}`,
                 }}
               />
-              {isAlive ? "ALIVE NOW" : "COUNTING DOWN"}
+              {isAlive ? tr("ALIVE NOW") : tr("COUNTING DOWN")}
             </div>
             <span style={{ fontSize: 10, color: "#52525b", fontWeight: 500 }}>raidscout.com</span>
           </div>
@@ -140,13 +141,13 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
 
           {/* Info grid */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, margin: "8px 0" }}>
-            <InfoBlock label={isAlive ? "Spawned" : "Spawning"} value={`${dateStr} ${timeStr}`} />
-            {ownerGuildName && <InfoBlock label="Owner" value={ownerGuildName} highlight />}
+            <InfoBlock label={isAlive ? tr("Spawned") : tr("Spawning")} value={`${dateStr} ${timeStr}`} />
+            {ownerGuildName && <InfoBlock label={tr("Owner")} value={ownerGuildName} highlight />}
             {nextSpawn && !isAlive && (
-              <InfoBlock label="Est. Alive" value={remainingFormatted} />
+              <InfoBlock label={tr("Est. Alive")} value={remainingFormatted} />
             )}
             {boss.spawn_type === "fixed_hours" && (
-              <InfoBlock label="Respawn" value={`${boss.respawn_hours ?? 24}h`} />
+              <InfoBlock label={tr("Respawn")} value={`${boss.respawn_hours ?? 24}h`} />
             )}
           </div>
 
@@ -154,7 +155,7 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
           {isAlive && remainingFormatted && (
             <div style={{ marginTop: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#71717a", marginBottom: 4 }}>
-                <span>Alive for {remainingFormatted}</span>
+                <span>{trj("Alive for {remainingFormatted}", { remainingFormatted })}</span>
                 <span>{Math.round(elapsedPct)}%</span>
               </div>
               <div style={{ height: 8, borderRadius: 9999, background: "#27272a", overflow: "hidden" }}>
@@ -171,7 +172,7 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
 
           {/* Footer */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12, paddingTop: 12, borderTop: "1px solid #27272a" }}>
-            <span style={{ fontSize: 10, color: "#52525b" }}>Powered by RaidScout</span>
+            <span style={{ fontSize: 10, color: "#52525b" }}>{tr("Powered by RaidScout")}</span>
             {ownerGuildName && (
               <span style={{ fontSize: 11, fontWeight: 600, color: "#a1a1aa" }}>⚔️ {ownerGuildName}</span>
             )}
@@ -186,7 +187,7 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
         onClick={generateAndCopy}
         disabled={capturing}
         className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-[#18181b] text-[#a1a1aa] hover:bg-[#27272a] hover:text-[#fafafa] transition-colors"
-        title="Copy boss card image"
+        title={tr("Copy boss card image")}
       >
         {capturing ? (
           <Loader2 className="w-3 h-3 animate-spin" />
@@ -195,7 +196,7 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
         ) : (
           <Share2 className="w-3 h-3" />
         )}
-        {copied ? "Copied!" : "Share"}
+        {copied ? tr("Copied!") : tr("Share")}
       </button>
     </>
   );

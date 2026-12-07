@@ -27,6 +27,9 @@ import { ClaimNotificationBadge } from "@/components/ClaimNotificationBadge";
 import { useClaimNotifications } from "@/hooks/useClaimNotifications";
 import { useQueryClient, useIsFetching } from "@tanstack/react-query";
 
+import { tr, trj, LOCALE } from "@/i18n";
+import { SELF_HOSTED, SOURCE_URL } from "@/lib/selfHosted";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 let _audioCtx: AudioContext | null = null;
 function getAudioContext(): AudioContext { if (!_audioCtx || _audioCtx.state === "closed") _audioCtx = new AudioContext(); return _audioCtx; }
 function playAlertSound() {
@@ -167,8 +170,8 @@ export function Layout() {
 
   useEffect(() => { if (serverLoading) return; if (isAdmin && !hasServer && !localStorage.getItem("lordnine-current-server-id") && location.pathname !== "/admin") navigate("/admin", { replace: true }); }, [isAdmin, hasServer, location.pathname, navigate]);
   useEffect(() => {
-    const t: Record<string,string> = {"/":"Bosses / Activities \u2014 RaidScout","/schedule":"Weekly Schedule \u2014 RaidScout","/leaderboard":"Leaderboard \u2014 RaidScout","/dkp":"DKP \u2014 RaidScout","/history":"Kill History \u2014 RaidScout","/members":"Members \u2014 RaidScout","/analytics":"Analytics \u2014 RaidScout","/server-settings":"Server Settings \u2014 RaidScout","/billing":"Billing \u2014 RaidScout","/admin":"Admin Panel \u2014 RaidScout"};
-    document.title = t[location.pathname] ?? "RaidScout";
+    const t: Record<string,string> = {"/":tr("Bosses / Activities"),"/schedule":tr("Weekly Schedule"),"/leaderboard":tr("Leaderboard"),"/dkp":"DKP","/history":tr("Kill History"),"/members":tr("Members"),"/inventory":tr("Inventory"),"/analytics":tr("Analytics"),"/server-settings":tr("Server Settings"),"/checkin":tr("Check in"),"/admin":tr("Admin Panel"),...(SELF_HOSTED?{}:{"/billing":tr("Billing")})};
+    document.title = t[location.pathname] ? tr("{v1} — RaidScout", { v1: t[location.pathname] }) : "RaidScout";
   }, [location.pathname]);
   // Auto-collapse sidebar on settings pages, restore when leaving (don't persist)
   useEffect(() => {
@@ -210,11 +213,11 @@ export function Layout() {
     window.addEventListener("discord-config-updated", handler);
     return () => { cancelled = true; window.removeEventListener("discord-config-updated", handler); };
   }, [currentServer?.id, isViewer]);
-  useSpawnAlerts((bossName) => { setSpawnToast(bossName.startsWith("\u26A0\uFE0F") ? bossName : `\u26A1 ${bossName} spawning in \u2264 5 min!`); playAlertSound(); setTimeout(() => setSpawnToast(null), 8000); });
+  useSpawnAlerts((bossName) => { setSpawnToast(bossName.startsWith("\u26A0\uFE0F") ? bossName : tr("⚡ {bossName} spawning in ≤ 5 min!", { bossName })); playAlertSound(); setTimeout(() => setSpawnToast(null), 8000); });
 
   return (
     <div className="h-dvh bg-[#09090b] flex flex-col overflow-hidden" onClick={() => { showUserMenu && setShowUserMenu(false); showNotifications && setShowNotifications(false); }}>
-      {adminJoining && (<div className="fixed inset-0 z-[100] bg-[#09090b]/80 flex items-center justify-center"><div className="text-center space-y-3"><Loader2 className="w-8 h-8 text-[#a1a1aa] animate-spin mx-auto" /><p className="text-sm text-[#a1a1aa]">Joining server as owner{"\u2026"}</p></div></div>)}
+      {adminJoining && (<div className="fixed inset-0 z-[100] bg-[#09090b]/80 flex items-center justify-center"><div className="text-center space-y-3"><Loader2 className="w-8 h-8 text-[#a1a1aa] animate-spin mx-auto" /><p className="text-sm text-[#a1a1aa]">{tr("Joining server as owner…")}</p></div></div>)}
       {/* DKP toast banners (outbid / won) — stacked bottom-right */}
       {toasts.length > 0 && (
         <div className="fixed bottom-4 right-4 z-[90] flex flex-col-reverse gap-2 max-w-md">
@@ -242,7 +245,7 @@ export function Layout() {
                       : t.body
                     }
                   </p>
-                  <p className={`text-[11px] mt-1 ${t.type === "dkp_won" ? "text-emerald-500/70" : "text-amber-500/70"}`}>Tap to view →</p>
+                  <p className={`text-[11px] mt-1 ${t.type === "dkp_won" ? "text-emerald-500/70" : "text-amber-500/70"}`}>{tr("Tap to view →")}</p>
                 </div>
                 <button onClick={(e) => { e.stopPropagation(); dismissToast(t.id); }} className="text-[#71717a] hover:text-[#fafafa] shrink-0 self-start mt-1">
                   <X className="w-3.5 h-3.5" />
@@ -257,24 +260,24 @@ export function Layout() {
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#09090b]">
           <div className="flex flex-col items-center gap-3">
             <div className="w-8 h-8 border-2 border-[#27272a] border-t-[#a1a1aa] rounded-full animate-spin" />
-            <span className="text-sm text-[#71717a]">Loading {currentServer?.name}...</span>
+            <span className="text-sm text-[#71717a]">{trj("Loading {name}...", { name: currentServer?.name })}</span>
           </div>
         </div>
       )}
-      <a href="#main-content" className="skip-to-content">Skip to content</a>
+      <a href="#main-content" className="skip-to-content">{tr("Skip to content")}</a>
 
       {/* -- Top Bar -- */}
       <header className="shrink-0 h-12 bg-[#0a0a0c] border-b border-[#1a1a1e] flex items-center px-2 sm:px-4 gap-1.5 sm:gap-3 z-40">
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <img src="/logo.png" alt="RaidScout" className="w-6 h-6 rounded-md" />
-          <span className="hidden sm:inline font-semibold text-[#fafafa] text-sm tracking-tight">RaidScout</span>
+          <img src="/logo.png" alt={tr("RaidScout")} className="w-6 h-6 rounded-md" />
+          <span className="hidden sm:inline font-semibold text-[#fafafa] text-sm tracking-tight">{tr("RaidScout")}</span>
         </div>
         {/* Mobile server name + Pro badge */}
         {currentServer && (
           <div className="md:hidden flex items-center gap-1 shrink-0 min-w-0 max-w-[40%]">
             <Server className="w-3 h-3 text-[#a1a1aa] shrink-0" />
             <span className="text-[11px] text-[#d4d4d8] truncate font-medium">{currentServer.name}</span>
-            {(()=>{const n=new Date();const e=currentServer.subscription_ends_at?new Date(currentServer.subscription_ends_at):null;if(!e)return null;const d=Math.ceil((e.getTime()-n.getTime())/86400000);if(d>0)return(<span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full text-[8px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20"><Crown className="w-2 h-2"/>Pro</span>);return(<span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full text-[8px] font-semibold bg-red-500/10 text-red-300 border border-red-500/20">Expired</span>)})()}
+            {!SELF_HOSTED&&(()=>{const n=new Date();const e=currentServer.subscription_ends_at?new Date(currentServer.subscription_ends_at):null;if(!e)return null;const d=Math.ceil((e.getTime()-n.getTime())/86400000);if(d>0)return(<span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full text-[8px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20"><Crown className="w-2 h-2"/>{tr("Pro")}</span>);return(<span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full text-[8px] font-semibold bg-red-500/10 text-red-300 border border-red-500/20">{tr("Expired")}</span>)})()}
           </div>
         )}
         {/* Discord connection indicator */}
@@ -282,7 +285,7 @@ export function Layout() {
           <div className="hidden md:flex items-center gap-2.5 shrink-0 ml-1 pl-3 border-l border-[#27272a]">
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#18181b]/60 border border-[#27272a]/60">
               <span className="w-1.5 h-1.5 rounded-full bg-[#5865F2] shadow-[0_0_6px_rgba(88,101,242,0.5)]" />
-              <span className="text-[11px] text-[#8686f0] font-semibold tracking-wide">DISCORD CONNECTED</span>
+              <span className="text-[11px] text-[#8686f0] font-semibold tracking-wide">{tr("DISCORD CONNECTED")}</span>
             </div>
             {discordGuilds.map((g, i) => (
               <div key={g.guild_id} className="flex items-center gap-2 px-2 py-1 rounded-lg bg-[#18181b]/40 border border-[#27272a]/40 hover:border-[#3f3f46] transition-colors">
@@ -290,7 +293,7 @@ export function Layout() {
                   <img src={g.icon_url} alt="" className="w-5 h-5 rounded-full ring-1 ring-[#5865F2]/30 ring-offset-1 ring-offset-[#09090b]" />
                 ) : (
                   <div className="w-5 h-5 rounded-full bg-[#5865F2] ring-1 ring-[#5865F2]/30 ring-offset-1 ring-offset-[#09090b] flex items-center justify-center">
-                    <span className="text-[8px] text-white font-bold">D</span>
+                    <span className="text-[8px] text-white font-bold">{tr("D")}</span>
                   </div>
                 )}
                 <span className="text-[11px] text-[#d4d4d8] font-medium leading-none truncate max-w-[120px]">{g.name}</span>
@@ -299,15 +302,16 @@ export function Layout() {
           </div>
         )}
         <div className="flex-1" />
+        <LanguageSwitcher />
         {/* Self check-in by code */}
         {!isViewer && (
           <Link
             to="/checkin"
             className="flex items-center gap-1.5 px-1.5 py-1.5 rounded-md text-emerald-400 hover:text-emerald-300 hover:bg-[#18181b] transition text-xs font-medium sm:px-2"
-            title="Check in with a code"
+            title={tr("Check in with a code")}
           >
             <KeyRound className="w-4 h-4" />
-            <span className="hidden sm:inline">Check in</span>
+            <span className="hidden sm:inline">{tr("Check in")}</span>
           </Link>
         )}
         {/* Bot status */}
@@ -318,10 +322,10 @@ export function Layout() {
           <button
             onClick={(e) => { e.stopPropagation(); setShowActivityLog(true); }}
             className="relative flex items-center gap-1.5 px-1.5 py-1.5 rounded-md text-[#fafafa]/70 hover:text-[#fafafa] hover:bg-[#18181b] transition text-xs font-medium sm:px-2"
-            title="Activity Log"
+            title={tr("Activity Log")}
           >
             <ScrollText className="w-4 h-4" />
-            <span className="hidden sm:inline">Activity Log</span>
+            <span className="hidden sm:inline">{tr("Activity Log")}</span>
           </button>
         )}
         {/* Notification bell */}
@@ -330,7 +334,7 @@ export function Layout() {
             ref={notifBtnRef}
             onClick={(e) => { e.stopPropagation(); if (!showNotifications && unreadCount > 0) markAllRead(); setShowNotifications(!showNotifications); }}
             className="relative flex items-center justify-center p-1.5 rounded-md text-[#fafafa]/70 hover:text-[#fafafa] hover:bg-[#18181b] transition"
-            title="Notifications"
+            title={tr("Notifications")}
           >
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
@@ -344,16 +348,14 @@ export function Layout() {
               <div className="fixed inset-0 z-[9998]" onClick={() => setShowNotifications(false)} />
               <div className="fixed z-[9999] right-4 top-12 w-80 max-h-[420px] bg-[#18181b] border border-[#27272a] rounded-xl shadow-2xl overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between px-4 py-3 border-b border-[#27272a] shrink-0">
-                  <span className="text-sm font-semibold text-[#fafafa]">Notifications</span>
+                  <span className="text-sm font-semibold text-[#fafafa]">{tr("Notifications")}</span>
                   {unreadCount > 0 && (
-                    <button onClick={markAllRead} className="text-[11px] text-[#d4d4d8] hover:text-[#fafafa] transition">
-                      Mark all read
-                    </button>
+                    <button onClick={markAllRead} className="text-[11px] text-[#d4d4d8] hover:text-[#fafafa] transition">{tr("Mark all read")}</button>
                   )}
                 </div>
                 <div className="flex-1 overflow-y-auto">
                   {notifications.length === 0 ? (
-                    <div className="px-4 py-8 text-center text-xs text-[#a1a1aa]">No notifications yet</div>
+                    <div className="px-4 py-8 text-center text-xs text-[#a1a1aa]">{tr("No notifications yet")}</div>
                   ) : (
                     notifications.map((n) => (
                       <button
@@ -372,9 +374,9 @@ export function Layout() {
                             <p className={`text-xs ${!n.read ? "text-[#fafafa] font-medium" : "text-[#d4d4d8]"}`}>{n.title}</p>
                             {n.body && <p className={`text-[11px] text-[#d4d4d8] mt-0.5 ${expandedNotifId !== n.id ? "line-clamp-2" : ""}`}>{n.body}</p>}
                             <p className="text-[11px] text-[#71717a] mt-1">
-                              {new Date(n.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                              {new Date(n.created_at).toLocaleDateString(LOCALE, { month: "short", day: "numeric" })}
                               {" � "}
-                              {new Date(n.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                              {new Date(n.created_at).toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" })}
                             </p>
                           </div>
                           {!n.read && <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 mt-1.5" />}
@@ -409,8 +411,8 @@ export function Layout() {
         )}
         {/* User dropdown */}
         <div className="relative shrink-0">
-          <button ref={menuBtnRef} onClick={()=>{if(!showUserMenu&&menuBtnRef.current){const r=menuBtnRef.current.getBoundingClientRect();setMenuPos({top:r.bottom+4,right:Math.max(4,window.innerWidth-r.right)})}setShowUserMenu(!showUserMenu)}} className="flex items-center gap-1.5 text-[#fafafa]/70 hover:text-[#fafafa] text-sm transition p-1.5 rounded-md hover:bg-[#18181b]" title="Account"><User className="w-4 h-4"/><span className="hidden sm:block text-xs max-w-[120px] truncate">{displayName}</span><ChevronDown className={`w-3 h-3 transition ${showUserMenu?"rotate-180":""}`}/></button>
-          {showUserMenu&&createPortal(<><div className="fixed inset-0 z-[9998]" onClick={()=>setShowUserMenu(false)}/><div className="fixed z-[9999] w-56 bg-[#18181b] border border-[#27272a] rounded-xl shadow-2xl overflow-hidden max-h-[80vh] overflow-y-auto" style={menuPos?{top:menuPos.top,right:menuPos.right}:{}}><div className="px-4 py-3 border-b border-[#27272a]"><div className="text-sm font-semibold text-[#fafafa]">{displayName}</div><div className="text-xs text-[#71717a]">{user?.email}</div></div><div className="py-1"><div className="px-4 py-1.5 flex items-center gap-2 text-xs text-[#71717a]"><Globe className="w-3.5 h-3.5"/><select defaultValue={timezone} onChange={e=>setTimezone(e.target.value)} onClick={e=>e.stopPropagation()} className="flex-1 bg-transparent text-[#a1a1aa] text-xs focus:outline-none cursor-pointer">{TIMEZONES.map(tz=>(<option key={tz.value} value={tz.value} className="bg-[#11161e]">{tz.label}</option>))}</select></div>{hasServer&&!isViewer&&<div className="md:hidden"><NavLink to="/server-settings" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Settings className="w-4 h-4"/>Server Settings</NavLink><NavLink to="/billing" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><CreditCard className="w-4 h-4"/>Billing</NavLink></div>}{isAdmin&&<NavLink to="/admin" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Shield className="w-4 h-4"/>Admin Panel</NavLink>}<button onClick={()=>{setShowUserMenu(false);setShowLogoutConfirm(true)}} className="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition border-t border-white/[0.06]"><LogOut className="w-4 h-4"/>Sign Out</button></div></div></>,document.body)}
+          <button ref={menuBtnRef} onClick={()=>{if(!showUserMenu&&menuBtnRef.current){const r=menuBtnRef.current.getBoundingClientRect();setMenuPos({top:r.bottom+4,right:Math.max(4,window.innerWidth-r.right)})}setShowUserMenu(!showUserMenu)}} className="flex items-center gap-1.5 text-[#fafafa]/70 hover:text-[#fafafa] text-sm transition p-1.5 rounded-md hover:bg-[#18181b]" title={tr("Account")}><User className="w-4 h-4"/><span className="hidden sm:block text-xs max-w-[120px] truncate">{displayName}</span><ChevronDown className={`w-3 h-3 transition ${showUserMenu?"rotate-180":""}`}/></button>
+          {showUserMenu&&createPortal(<><div className="fixed inset-0 z-[9998]" onClick={()=>setShowUserMenu(false)}/><div className="fixed z-[9999] w-56 bg-[#18181b] border border-[#27272a] rounded-xl shadow-2xl overflow-hidden max-h-[80vh] overflow-y-auto" style={menuPos?{top:menuPos.top,right:menuPos.right}:{}}><div className="px-4 py-3 border-b border-[#27272a]"><div className="text-sm font-semibold text-[#fafafa]">{displayName}</div><div className="text-xs text-[#71717a]">{user?.email}</div></div><div className="py-1"><div className="px-4 py-1.5 flex items-center gap-2 text-xs text-[#71717a]"><Globe className="w-3.5 h-3.5"/><select defaultValue={timezone} onChange={e=>setTimezone(e.target.value)} onClick={e=>e.stopPropagation()} className="flex-1 bg-transparent text-[#a1a1aa] text-xs focus:outline-none cursor-pointer">{TIMEZONES.map(tz=>(<option key={tz.value} value={tz.value} className="bg-[#11161e]">{tz.label}</option>))}</select></div>{hasServer&&!isViewer&&<div className="md:hidden"><NavLink to="/server-settings" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Settings className="w-4 h-4"/>{tr("Server Settings")}</NavLink>{!SELF_HOSTED&&<NavLink to="/billing" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><CreditCard className="w-4 h-4"/>{tr("Billing")}</NavLink>}</div>}{isAdmin&&<NavLink to="/admin" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Shield className="w-4 h-4"/>{tr("Admin Panel")}</NavLink>}<button onClick={()=>{setShowUserMenu(false);setShowLogoutConfirm(true)}} className="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition border-t border-white/[0.06]"><LogOut className="w-4 h-4"/>{tr("Sign Out")}</button></div></div></>,document.body)}
         </div>
       </header>
 
@@ -447,14 +449,14 @@ export function Layout() {
                 : "bg-red-500/10 border-b border-red-500/20 text-red-400"
             }`}>
               {unreadClaim.status === "accepted" 
-                ? `✅ Your claim for "${unreadClaim.requested_name}" on ${unreadClaim.server_name} was accepted!`
-                : `❌ Your claim for "${unreadClaim.requested_name}" on ${unreadClaim.server_name} was declined${unreadClaim.decline_reason ? ` — ${unreadClaim.decline_reason}` : ""}.`
+                ? tr("✅ Your claim for \"{requested_name}\" on {server_name} was accepted!", { requested_name: unreadClaim.requested_name, server_name: unreadClaim.server_name })
+                : tr("❌ Your claim for \"{requested_name}\" on {server_name} was declined{v1}.", { requested_name: unreadClaim.requested_name, server_name: unreadClaim.server_name, v1: unreadClaim.decline_reason ? ` — ${unreadClaim.decline_reason}` : "" })
               }
-              <button onClick={dismissClaim} className="ml-3 underline underline-offset-2 hover:opacity-70">Dismiss</button>
+              <button onClick={dismissClaim} className="ml-3 underline underline-offset-2 hover:opacity-70">{tr("Dismiss")}</button>
             </div>
           )}
           <main className="flex-1 overflow-y-auto pb-16 md:pb-0 flex flex-col"><div className="flex-1"><Outlet/></div>
-          <footer className="shrink-0 border-t border-[#1a1a1e] bg-[#09090b]"><div className="px-4 py-2 flex items-center justify-between text-[11px] text-[#52525b]"><span>© {new Date().toLocaleDateString("en-US", { timeZone: timezone, year: "numeric" })} RaidScout · v{formatVersionInTimezone(APP_VERSION, timezone)}</span><div className="flex items-center gap-3"><Link to="/terms" className="hover:text-[#a1a1aa] transition">Terms</Link><Link to="/privacy" className="hover:text-[#a1a1aa] transition">Privacy</Link><Link to="/refund" className="hover:text-[#a1a1aa] transition">Refunds</Link><Link to="/changelog" className="hover:text-[#a1a1aa] transition">Changelog</Link></div></div></footer>
+          <footer className="shrink-0 border-t border-[#1a1a1e] bg-[#09090b]"><div className="px-4 py-2 flex items-center justify-between text-[11px] text-[#52525b]"><span>{trj("© {toLocaleDateString} RaidScout · v{formatVersionInTimezone}", { toLocaleDateString: new Date().toLocaleDateString(LOCALE, { timeZone: timezone, year: "numeric" }), formatVersionInTimezone: formatVersionInTimezone(APP_VERSION, timezone) })}</span><div className="flex items-center gap-3">{SELF_HOSTED?<a href={SOURCE_URL} target="_blank" rel="noreferrer" className="hover:text-[#a1a1aa] transition">{tr("Source code")}</a>:<><Link to="/terms" className="hover:text-[#a1a1aa] transition">{tr("Terms")}</Link><Link to="/privacy" className="hover:text-[#a1a1aa] transition">{tr("Privacy")}</Link><Link to="/refund" className="hover:text-[#a1a1aa] transition">{tr("Refunds")}</Link><Link to="/changelog" className="hover:text-[#a1a1aa] transition">{tr("Changelog")}</Link></>}</div></div></footer>
           </main>
         </div>
       </div>
@@ -462,19 +464,19 @@ export function Layout() {
       {/* -- Mobile Bottom Nav -- */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#09090b]/95 backdrop-blur-xl border-t border-[#27272a] safe-area-bottom">
         <div className="flex items-center justify-around h-14 max-w-lg mx-auto">
-          <NavLink to="/" end className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Swords className="w-4 h-4"/><span className="text-[8px] font-medium">Bosses</span></NavLink>
-          <NavLink to="/schedule" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Calendar className="w-4 h-4"/><span className="text-[8px] font-medium">Sched</span></NavLink>
-          <NavLink to="/history" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Clock className="w-4 h-4"/><span className="text-[8px] font-medium">History</span></NavLink>
-          <NavLink to="/leaderboard" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Trophy className="w-4 h-4"/><span className="text-[8px] font-medium">Leaderboard</span></NavLink>
-          <NavLink to="/dkp" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Coins className="w-4 h-4"/><span className="text-[8px] font-medium">DKP</span></NavLink>
-          <NavLink to="/members" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Users className="w-4 h-4"/><span className="text-[8px] font-medium">Members</span></NavLink>
-          <NavLink to="/inventory" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Package className="w-4 h-4"/><span className="text-[8px] font-medium">Items</span></NavLink>
-          <NavLink to="/analytics" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><BarChart3 className="w-4 h-4"/><span className="text-[8px] font-medium">Stats</span></NavLink>
+          <NavLink to="/" end className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Swords className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("Bosses")}</span></NavLink>
+          <NavLink to="/schedule" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Calendar className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("Sched")}</span></NavLink>
+          <NavLink to="/history" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Clock className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("History")}</span></NavLink>
+          <NavLink to="/leaderboard" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Trophy className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("Leaderboard")}</span></NavLink>
+          <NavLink to="/dkp" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Coins className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("DKP")}</span></NavLink>
+          <NavLink to="/members" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Users className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("Members")}</span></NavLink>
+          <NavLink to="/inventory" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><Package className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("Items")}</span></NavLink>
+          <NavLink to="/analytics" className={({isActive})=>`flex flex-col items-center justify-center gap-0.5 px-1 py-1 min-w-0 flex-1 rounded-lg transition-colors ${isActive?"text-[#fafafa]":"text-[#52525b]"}`}><BarChart3 className="w-4 h-4"/><span className="text-[8px] font-medium">{tr("Stats")}</span></NavLink>
         </div>
       </nav>
 
       {showCreate && <CreateServerModal onClose={() => setShowCreate(false)} />}
-      <ConfirmDialog open={showLogoutConfirm} title="Sign Out" message="Are you sure you want to sign out?" confirmLabel="Sign Out" onConfirm={async () => { setShowLogoutConfirm(false); await signOut(); }} onCancel={() => setShowLogoutConfirm(false)} />
+      <ConfirmDialog open={showLogoutConfirm} title={tr("Sign Out")} message={tr("Are you sure you want to sign out?")} confirmLabel={tr("Sign Out")} onConfirm={async () => { setShowLogoutConfirm(false); await signOut(); }} onCancel={() => setShowLogoutConfirm(false)} />
       {spawnToast && (<div className="fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#18181b] border border-[#27272a] rounded-xl px-4 py-3 shadow-2xl animate-slide-up"><p className="text-sm text-[#fafafa]">{spawnToast}</p></div>)}
 
       {/* Activity Log Modal */}
@@ -484,7 +486,7 @@ export function Layout() {
             <div className="flex items-center justify-between px-5 py-3 border-b border-[#1e1e2a]">
               <div className="flex items-center gap-2">
                 <ScrollText className="w-4 h-4 text-[#a1a1aa]" />
-                <h3 className="text-sm font-semibold text-[#fafafa]">Activity Log</h3>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Activity Log")}</h3>
               </div>
               <button onClick={() => setShowActivityLog(false)} className="p-1 rounded hover:bg-[#1e1e2a] text-[#a1a1aa] hover:text-[#fafafa] transition">
                 <X className="w-4 h-4" />

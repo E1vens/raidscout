@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { fetchApprovedCommunityItems, deleteItemCatalogItem } from "@/lib/supabase";
 import { Loader2, Package, Trash2, Search } from "lucide-react";
 
+import { tr, trj } from "@/i18n";
 type CatalogItem = {
   id: string;
   game: string;
@@ -52,7 +53,7 @@ export function ApprovedItemsTab({ gameSlug, onCountChange }: { gameSlug: string
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this item from the catalog?")) return;
+    if (!confirm(tr("Delete this item from the catalog?"))) return;
     await deleteItemCatalogItem(id);
     const remaining = items.filter(i => i.id !== id);
     setItems(remaining);
@@ -69,7 +70,7 @@ export function ApprovedItemsTab({ gameSlug, onCountChange }: { gameSlug: string
     return (
       <div className="text-center py-8">
         <Package className="w-8 h-8 text-[#27272a] mx-auto mb-2" />
-        <p className="text-xs text-[#52525b]">No approved items in the catalog yet.</p>
+        <p className="text-xs text-[#52525b]">{tr("No approved items in the catalog yet.")}</p>
       </div>
     );
   }
@@ -77,13 +78,13 @@ export function ApprovedItemsTab({ gameSlug, onCountChange }: { gameSlug: string
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <h4 className="text-xs font-semibold text-[#d4d4d8]">Approved Items ({total})</h4>
+        <h4 className="text-xs font-semibold text-[#d4d4d8]">{trj("Approved Items ({total})", { total })}</h4>
         <div className="relative w-48">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-[#52525b]" />
           <input
             value={search}
             onChange={e => handleSearch(e.target.value)}
-            placeholder="Search approved…"
+            placeholder={tr("Search approved…")}
             className="w-full pl-7 pr-2 py-1.5 text-xs bg-[#18181b] border border-[#27272a] rounded text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]"
           />
         </div>
@@ -107,11 +108,11 @@ export function ApprovedItemsTab({ gameSlug, onCountChange }: { gameSlug: string
                 <p className="text-[#fafafa] truncate text-[13px]">{item.name}</p>
                 <div className="flex items-center gap-2 text-[11px]">
                   <span style={{ color: rarityColor }} className="uppercase font-semibold">{item.rarity}</span>
-                  {item.created_by_username && <span className="text-[#52525b]">by {item.created_by_username}</span>}
+                  {item.created_by_username && <span className="text-[#52525b]">{trj("by {created_by_username}", { created_by_username: item.created_by_username })}</span>}
                   {item.created_at && <span className="text-[#3f3f46]">{new Date(item.created_at).toLocaleDateString()}</span>}
                 </div>
               </div>
-              <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded text-[#52525b] hover:text-[#f87171] hover:bg-red-400/10 transition" title="Delete">
+              <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded text-[#52525b] hover:text-[#f87171] hover:bg-red-400/10 transition" title={tr("Delete")}>
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -120,7 +121,7 @@ export function ApprovedItemsTab({ gameSlug, onCountChange }: { gameSlug: string
       </div>
       {items.length < total && (
         <button onClick={() => loadPage(items.length, search || undefined)} disabled={loadingMore} className="w-full py-2 text-xs text-[#71717a] hover:text-[#d4d4d8] bg-[#18181b]/30 hover:bg-[#18181b]/60 rounded transition disabled:opacity-50">
-          {loadingMore ? <Loader2 className="w-3 h-3 animate-spin mx-auto" /> : `Load More (${items.length} of ${total})`}
+          {loadingMore ? <Loader2 className="w-3 h-3 animate-spin mx-auto" /> : tr("Load More ({length} of {total})", { length: items.length, total })}
         </button>
       )}
     </div>

@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { Lock, Loader2, CheckCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 
+import { tr } from "@/i18n";
 export function ChangePasswordPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -28,11 +29,11 @@ export function ChangePasswordPage() {
     setError(null);
 
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(tr("Password must be at least 6 characters."));
       return;
     }
     if (password !== confirm) {
-      setError("Passwords do not match.");
+      setError(tr("Passwords do not match."));
       return;
     }
 
@@ -65,17 +66,13 @@ export function ChangePasswordPage() {
                 <CheckCircle className="w-7 h-7 text-emerald-400" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-[#fafafa]">Password changed!</h1>
-                <p className="text-sm text-[#a1a1aa] mt-1.5">
-                  Your password has been updated successfully.
-                </p>
+                <h1 className="text-xl font-bold text-[#fafafa]">{tr("Password changed!")}</h1>
+                <p className="text-sm text-[#a1a1aa] mt-1.5">{tr("Your password has been updated successfully.")}</p>
               </div>
               <button
                 onClick={() => navigate("/", { replace: true })}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition"
-              >
-                Go to RaidScout
-                <ArrowRight className="w-4 h-4" />
+              >{tr("Go to RaidScout")}<ArrowRight className="w-4 h-4" />
               </button>
             </div>
           ) : (
@@ -84,17 +81,14 @@ export function ChangePasswordPage() {
                 <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#27272a] mb-3">
                   <Lock className="w-5 h-5 text-[#a1a1aa]" />
                 </div>
-                <h1 className="text-xl font-bold text-[#fafafa]">Set new password</h1>
-                <p className="text-sm text-[#a1a1aa] mt-1.5">
-                  Enter a new password for {user?.email ? <strong className="text-[#d4d4d8]">{user.email}</strong> : "your account"}.
+                <h1 className="text-xl font-bold text-[#fafafa]">{tr("Set new password")}</h1>
+                <p className="text-sm text-[#a1a1aa] mt-1.5">{tr("Enter a new password for")}{" "}{user?.email ? <strong className="text-[#d4d4d8]">{user.email}</strong> : tr("your account")}.
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#a1a1aa] mb-1.5 ml-1">
-                    New Password
-                  </label>
+                  <label className="block text-xs font-medium text-[#a1a1aa] mb-1.5 ml-1">{tr("New Password")}</label>
                   <div className="relative">
                     <input
                       type={showPassword ? "text" : "password"}
@@ -102,7 +96,7 @@ export function ChangePasswordPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       minLength={6}
-                      placeholder="At least 6 characters"
+                      placeholder={tr("At least 6 characters")}
                       className="w-full px-4 py-3 bg-[#09090b] border border-[#27272a] rounded-xl text-sm text-[#fafafa] placeholder-[#71717a] outline-none focus:border-[#52525b] transition pr-10"
                     />
                     <button
@@ -117,16 +111,14 @@ export function ChangePasswordPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#a1a1aa] mb-1.5 ml-1">
-                    Confirm New Password
-                  </label>
+                  <label className="block text-xs font-medium text-[#a1a1aa] mb-1.5 ml-1">{tr("Confirm New Password")}</label>
                   <input
                     type={showPassword ? "text" : "password"}
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
                     required
                     minLength={6}
-                    placeholder="Re-enter new password"
+                    placeholder={tr("Re-enter new password")}
                     className={`w-full px-4 py-3 bg-[#09090b] border rounded-xl text-sm text-[#fafafa] placeholder-[#71717a] outline-none transition ${
                       confirm && password !== confirm
                         ? "border-red-500/50 focus:border-red-500/50"
@@ -153,7 +145,7 @@ export function ChangePasswordPage() {
                   ) : (
                     <Lock className="w-4 h-4" />
                   )}
-                  {saving ? "Updating..." : "Set New Password"}
+                  {saving ? tr("Updating...") : tr("Set New Password")}
                 </button>
               </form>
             </>

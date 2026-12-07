@@ -1,5 +1,6 @@
 import { supabase } from "./client";
 
+import { tr } from "@/i18n";
 /**
  * server_id for actions that aren't scoped to any one server — game catalog,
  * templates, maintenance mode. The audit log requires a server_id, so these
@@ -184,11 +185,11 @@ export type AuditActionType = (typeof AuditAction)[keyof typeof AuditAction];
 
 export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[] = [
   {
-    label: "Server",
+    label: tr("Server"),
     actions: [AuditAction.SERVER_CREATE, AuditAction.SERVER_DELETE, AuditAction.SERVER_RESTORE],
   },
   {
-    label: "Roles",
+    label: tr("Roles"),
     actions: [
       AuditAction.OWNERSHIP_TRANSFER,
       AuditAction.MODERATOR_ADD,
@@ -199,7 +200,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Bosses",
+    label: tr("Bosses"),
     actions: [
       AuditAction.BOSS_KILL,
       AuditAction.BOSS_CREATE,
@@ -216,7 +217,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Activities",
+    label: tr("Activities"),
     actions: [
       AuditAction.ACTIVITY_CREATE,
       AuditAction.ACTIVITY_UPDATE,
@@ -230,7 +231,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Death Records",
+    label: tr("Death Records"),
     actions: [
       AuditAction.DEATH_GUILD_SET,
       AuditAction.DEATH_GUILD_CLEAR,
@@ -238,7 +239,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Members",
+    label: tr("Members"),
     actions: [
       AuditAction.MEMBER_ADD,
       AuditAction.MEMBER_BULK_ADD,
@@ -259,11 +260,11 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Gear",
+    label: tr("Gear"),
     actions: [AuditAction.GEAR_EQUIP],
   },
   {
-    label: "Parties & Classes",
+    label: tr("Parties & Classes"),
     actions: [
       AuditAction.PARTY_CREATE,
       AuditAction.PARTY_DELETE,
@@ -278,7 +279,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Inventory",
+    label: tr("Inventory"),
     actions: [
       AuditAction.ITEM_CREATE,
       AuditAction.ITEM_UPDATE,
@@ -296,7 +297,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Leaderboard",
+    label: tr("Leaderboard"),
     actions: [
       AuditAction.LEADERBOARD_FINALIZE,
       AuditAction.LEADERBOARD_RESET,
@@ -305,7 +306,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Guilds",
+    label: tr("Guilds"),
     actions: [
       AuditAction.GUILD_CREATE,
       AuditAction.GUILD_UPDATE,
@@ -313,7 +314,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Discord Integrations",
+    label: tr("Discord Integrations"),
     actions: [
       AuditAction.DISCORD_LINK_ADD,
       AuditAction.DISCORD_LINK_REMOVE,
@@ -325,7 +326,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Points & Salary",
+    label: tr("Points & Salary"),
     actions: [
       AuditAction.BOSS_GUILD_POINTS_EDIT,
       AuditAction.BOSS_GUILD_SALARY_EDIT,
@@ -337,7 +338,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Settings",
+    label: tr("Settings"),
     actions: [
       AuditAction.SETTINGS_UPDATE,
       AuditAction.INVITE_REGENERATE,
@@ -352,11 +353,11 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "Subscription",
+    label: tr("Subscription"),
     actions: [AuditAction.SUBSCRIPTION_EXTEND],
   },
   {
-    label: "Admin",
+    label: tr("Admin"),
     actions: [
       AuditAction.FORCE_SPAWN,
       AuditAction.MAINTENANCE_ON,
@@ -373,7 +374,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
     ],
   },
   {
-    label: "DKP",
+    label: tr("DKP"),
     actions: [
       AuditAction.DKP_CONFIG_UPDATE,
       AuditAction.DKP_ADJUST,

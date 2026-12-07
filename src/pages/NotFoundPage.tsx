@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Skull } from "lucide-react";
 
+import { tr } from "@/i18n";
 export function NotFoundPage() {
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-4">
@@ -10,15 +11,13 @@ export function NotFoundPage() {
         </div>
         <div>
           <h1 className="text-4xl font-extrabold text-[#fafafa] mb-2">404</h1>
-          <p className="text-slate-400">This boss doesn't spawn here.</p>
-          <p className="text-slate-600 text-sm mt-1">The page you're looking for doesn't exist or has been moved.</p>
+          <p className="text-slate-400">{tr("This boss doesn't spawn here.")}</p>
+          <p className="text-slate-600 text-sm mt-1">{tr("The page you're looking for doesn't exist or has been moved.")}</p>
         </div>
         <Link
           to="/"
           className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-medium bg-gradient-to-r from-red-600 to-orange-500 text-[#fafafa] hover:from-red-500 hover:to-orange-400 transition shadow-lg shadow-red-900/20"
-        >
-          Back to Bosses
-        </Link>
+        >{tr("Back to Bosses")}</Link>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import type { Guild, Member } from "@/types";
 import { BarChart3, TrendingUp, Users, Skull, Activity, Loader2, Shield, Swords, HandMetal, ShieldHalf, ShieldCheck, Gavel, Axe, Crosshair, Target, Wand, Heart, Zap, Flame, Snowflake, Star, Crown, Anchor, Footprints, Sword, Tag } from "lucide-react";
 import { useServerTimezone } from "@/hooks/useServerTimezone";
 
+import { tr, trj } from "@/i18n";
 const CLASS_ICONS: { name: string; icon: React.ElementType }[] = [
   { name: "Sword", icon: Sword }, { name: "Swords", icon: Swords },
   { name: "HandMetal", icon: HandMetal }, { name: "ShieldIcon", icon: Shield },
@@ -163,8 +164,8 @@ export function AnalyticsView() {
         // Build as UTC midnight, then adjust for server timezone offset
         const utcMidnight = Date.UTC(year, month, mondayDay, 0, 0, 0);
         // Get offset: compare server hours vs UTC hours at this instant
-        const serverHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hour12: false }).format(utcMidnight));
-        const utcHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", hour12: false }).format(utcMidnight));
+        const serverHour = Number(new Intl.DateTimeFormat("en-US" /* fixed: parsed below */, { timeZone: tz, hour: "numeric", hour12: false }).format(utcMidnight));
+        const utcHour = Number(new Intl.DateTimeFormat("en-US" /* fixed: parsed below */, { timeZone: "UTC", hour: "numeric", hour12: false }).format(utcMidnight));
         const offsetMs = (serverHour - utcHour) * 3600_000;
         since = new Date(utcMidnight - offsetMs).toISOString();
       } else if (period === "month") {
@@ -173,8 +174,8 @@ export function AnalyticsView() {
         const year = Number(parts[0].value);
         const month = Number(parts[2].value) - 1;
         const utcMidnight = Date.UTC(year, month, 1, 0, 0, 0);
-        const serverHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hour12: false }).format(utcMidnight));
-        const utcHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", hour12: false }).format(utcMidnight));
+        const serverHour = Number(new Intl.DateTimeFormat("en-US" /* fixed: parsed below */, { timeZone: tz, hour: "numeric", hour12: false }).format(utcMidnight));
+        const utcHour = Number(new Intl.DateTimeFormat("en-US" /* fixed: parsed below */, { timeZone: "UTC", hour: "numeric", hour12: false }).format(utcMidnight));
         const offsetMs = (serverHour - utcHour) * 3600_000;
         since = new Date(utcMidnight - offsetMs).toISOString();
       } else {
@@ -259,7 +260,7 @@ export function AnalyticsView() {
           <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#18181b] border border-[#27272a]">
             <BarChart3 className="w-5 h-5 text-[#fafafa]" />
           </div>
-          <h2 className="text-xl font-bold text-[#fafafa]">Analytics</h2>
+          <h2 className="text-xl font-bold text-[#fafafa]">{tr("Analytics")}</h2>
         </div>
         <div className="flex bg-[#18181b] rounded-lg p-0.5 self-start sm:self-auto">
           {(["week", "month", "all"] as const).map((p) => (
@@ -270,22 +271,22 @@ export function AnalyticsView() {
                 period === p ? "bg-[#27272a] text-[#fafafa]" : "text-[#a1a1aa] hover:text-[#e4e4e7]"
               }`}
             >
-              {p === "week" ? "This Week" : p === "month" ? "This Month" : "All Time"}
+              {p === "week" ? tr("This Week") : p === "month" ? tr("This Month") : tr("All Time")}
             </button>
           ))}
         </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-        <StatCard icon={<Skull className="w-4 h-4" />} label="Total Kills" value={data.totalKills} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildKillTotals} />
-        <StatCard icon={<Users className="w-4 h-4" />} label="Active Members" value={data.activeMembers} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildSubItems(data.activeMembersByGuild)} />
-        <StatCard icon={<Activity className="w-4 h-4" />} label="Attendances" value={data.totalAttendance} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildSubItems(data.attendanceByGuild)} />
-        <StatCard icon={<span className="text-sm">📅</span>} label="Activities" value={data.totalActivities} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildSubItems(data.activitiesByGuild)} />
+        <StatCard icon={<Skull className="w-4 h-4" />} label={tr("Total Kills")} value={data.totalKills} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildKillTotals} />
+        <StatCard icon={<Users className="w-4 h-4" />} label={tr("Active Members")} value={data.activeMembers} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildSubItems(data.activeMembersByGuild)} />
+        <StatCard icon={<Activity className="w-4 h-4" />} label={tr("Attendances")} value={data.totalAttendance} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildSubItems(data.attendanceByGuild)} />
+        <StatCard icon={<span className="text-sm">📅</span>} label={tr("Activities")} value={data.totalActivities} color="text-[#a1a1aa]" bg="bg-[#18181b] border-[#27272a]" subItems={guildSubItems(data.activitiesByGuild)} />
       </div>
 
-      <Section title="Kills per Day" icon={<TrendingUp className="w-4 h-4" />}>
+      <Section title={tr("Kills per Day")} icon={<TrendingUp className="w-4 h-4" />}>
         {data.killsByDate.length === 0 ? (
-          <p className="text-sm text-[#52525b] text-center py-4">No kill data for this period.</p>
+          <p className="text-sm text-[#52525b] text-center py-4">{tr("No kill data for this period.")}</p>
         ) : (
           <KillsTrendChart
             dates={data.killsByDate.map(d => d.date)}
@@ -297,7 +298,7 @@ export function AnalyticsView() {
       </Section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <Section title="Most Active Hunters" icon={<Users className="w-4 h-4" />}>
+      <Section title={tr("Most Active Hunters")} icon={<Users className="w-4 h-4" />}>
         <div className="space-y-1.5">
           {data.topHunters.slice(0, huntersPage * HUNTERS_PER_PAGE).map((h, i) => {
             const gid = memberGuildMap.get(h.name);
@@ -320,11 +321,11 @@ export function AnalyticsView() {
                 onClick={() => {
                   const gName = guild?.name ?? "Unguilded";
                   setDetailModal({
-                    title: `${h.name} — ${h.attended} attendances`,
+                    title: tr("{name} — {attended} attendances", { name: h.name, attended: h.attended }),
                     rows: [
-                      { label: "Player", value: h.name },
-                      { label: "Guild", value: gName, color: guild ? resolveBarColor(guild.name, guilds.findIndex(x => x.id === guild.id), guilds) : undefined },
-                      { label: "Total Attendance", value: String(h.attended) },
+                      { label: tr("Player"), value: h.name },
+                      { label: tr("Guild"), value: gName, color: guild ? resolveBarColor(guild.name, guilds.findIndex(x => x.id === guild.id), guilds) : undefined },
+                      { label: tr("Total Attendance"), value: String(h.attended) },
                     ],
                   });
                 }}
@@ -344,25 +345,21 @@ export function AnalyticsView() {
             <button
               onClick={() => setHuntersPage(999)}
               className="w-full py-1.5 text-xs text-[#a1a1aa] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition"
-            >
-              Show more ({data.topHunters.length - huntersPage * HUNTERS_PER_PAGE} remaining)
-            </button>
+            >{trj("Show more ({v1} remaining)", { v1: data.topHunters.length - huntersPage * HUNTERS_PER_PAGE })}</button>
           )}
           {huntersPage > 1 && (
             <button
               onClick={() => setHuntersPage(1)}
               className="w-full py-1.5 text-xs text-[#71717a] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition"
-            >
-              Show less
-            </button>
+            >{tr("Show less")}</button>
           )}
         </div>
       </Section>
 
-      <Section title="Top Combat Power" icon={<TrendingUp className="w-4 h-4" />}>
+      <Section title={tr("Top Combat Power")} icon={<TrendingUp className="w-4 h-4" />}>
         <div className="space-y-1.5">
           {cpList.length === 0 ? (
-            <p className="text-sm text-[#52525b] text-center py-4">No members with CP yet.</p>
+            <p className="text-sm text-[#52525b] text-center py-4">{tr("No members with CP yet.")}</p>
           ) : (<>
               {cpList.slice(0, cpPage * CP_PER_PAGE).map((e, i) => {
               const gid = memberGuildMap.get(e.player_name);
@@ -404,12 +401,10 @@ export function AnalyticsView() {
               </div>
               )})}
               {cpList.length > cpPage * CP_PER_PAGE && (
-                <button onClick={() => setCpPage(999)} className="w-full py-1.5 text-xs text-[#a1a1aa] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">
-                  Show more ({cpList.length - cpPage * CP_PER_PAGE} remaining)
-                </button>
+                <button onClick={() => setCpPage(999)} className="w-full py-1.5 text-xs text-[#a1a1aa] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">{trj("Show more ({v1} remaining)", { v1: cpList.length - cpPage * CP_PER_PAGE })}</button>
               )}
               {cpPage > 1 && (
-                <button onClick={() => setCpPage(1)} className="w-full py-1.5 text-xs text-[#71717a] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">Show less</button>
+                <button onClick={() => setCpPage(1)} className="w-full py-1.5 text-xs text-[#71717a] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">{tr("Show less")}</button>
               )}
             </>)}
         </div>
@@ -417,7 +412,7 @@ export function AnalyticsView() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <Section title="Most Killed Bosses" icon={<Skull className="w-4 h-4" />}>
+      <Section title={tr("Most Killed Bosses")} icon={<Skull className="w-4 h-4" />}>
         <GuildLegend guilds={guilds} series={data.killsByGuildSeries} />
         <div className="space-y-1.5">
           {data.topBossesByGuild.slice(0, bossesPage * BOSSES_PER_PAGE).map((b, i) => (
@@ -426,7 +421,7 @@ export function AnalyticsView() {
               <span className="text-[#fafafa] w-24 shrink-0 truncate text-left">{b.name}</span>
               <span className="w-10 shrink-0">
                 {b.avg_attendance > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#a1a1aa]" title={`Average ${b.avg_attendance} attendees per kill`}>
+                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#a1a1aa]" title={tr("Average {avg_attendance} attendees per kill", { avg_attendance: b.avg_attendance })}>
                     <Users className="w-3 h-3" />~{b.avg_attendance}
                   </span>
                 )}
@@ -434,18 +429,18 @@ export function AnalyticsView() {
               <div className="flex-1 h-6 bg-[#18181b] rounded overflow-hidden flex group/bar cursor-pointer"
                 onClick={() => {
                   const rows: { label: string; value: string; color?: string }[] = [
-                    { label: "Boss", value: b.name },
-                    { label: "Total Kills", value: String(b.kills) },
+                    { label: tr("Boss"), value: b.name },
+                    { label: tr("Total Kills"), value: String(b.kills) },
                   ];
-                  if (b.avg_attendance > 0) rows.push({ label: "Avg Attendance", value: `~${b.avg_attendance}` });
+                  if (b.avg_attendance > 0) rows.push({ label: tr("Avg Attendance"), value: `~${b.avg_attendance}` });
                   b.by_guild.forEach(g => {
                     rows.push({
-                      label: g.guild ?? "Unguilded",
+                      label: g.guild ?? tr("Unguilded"),
                       value: String(g.count),
                       color: resolveBarColor(g.guild, guilds.findIndex(x => x.name === g.guild), guilds),
                     });
                   });
-                  setDetailModal({ title: `${b.name} — Breakdown`, rows });
+                  setDetailModal({ title: tr("{name} — Breakdown", { name: b.name }), rows });
                 }}
               >
                 {b.by_guild.map((g, gi) => {
@@ -463,34 +458,34 @@ export function AnalyticsView() {
             </div>
           ))}
           {data.topBossesByGuild.length > bossesPage * BOSSES_PER_PAGE && (
-            <button onClick={() => setBossesPage(999)} className="w-full py-1.5 text-xs text-[#a1a1aa] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">Show more ({data.topBossesByGuild.length - bossesPage * BOSSES_PER_PAGE} remaining)</button>
+            <button onClick={() => setBossesPage(999)} className="w-full py-1.5 text-xs text-[#a1a1aa] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">{trj("Show more ({v1} remaining)", { v1: data.topBossesByGuild.length - bossesPage * BOSSES_PER_PAGE })}</button>
           )}
           {bossesPage > 1 && (
-            <button onClick={() => setBossesPage(1)} className="w-full py-1.5 text-xs text-[#71717a] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">Show less</button>
+            <button onClick={() => setBossesPage(1)} className="w-full py-1.5 text-xs text-[#71717a] hover:text-[#d4d4d8] hover:bg-[#18181b]/50 rounded transition">{tr("Show less")}</button>
           )}
         </div>
       </Section>
 
-      <Section title="Activity by Day" icon={<Activity className="w-4 h-4" />}>
+      <Section title={tr("Activity by Day")} icon={<Activity className="w-4 h-4" />}>
         <GuildLegend guilds={guilds} series={data.killsByGuildSeries} />
         <div className="space-y-1.5">
           {data.killsByDayByGuild.map((d) => (
             <div key={d.day} className="flex items-center gap-2 text-sm">
-              <span className="text-[#a1a1aa] w-12 shrink-0 text-sm">{d.day.slice(0, 3)}</span>
+              <span className="text-[#a1a1aa] w-12 shrink-0 text-sm">{tr(d.day.slice(0, 3))}</span>
               <div className="flex-1 h-6 bg-[#18181b] rounded overflow-hidden flex group/bar cursor-pointer"
                 onClick={() => {
                   const rows: { label: string; value: string; color?: string }[] = [
-                    { label: "Day", value: d.day },
-                    { label: "Total Kills", value: String(d.count) },
+                    { label: tr("Day"), value: tr(d.day) },
+                    { label: tr("Total Kills"), value: String(d.count) },
                   ];
                   d.by_guild.forEach(g => {
                     rows.push({
-                      label: g.guild ?? "Unguilded",
+                      label: g.guild ?? tr("Unguilded"),
                       value: String(g.count),
                       color: resolveBarColor(g.guild, guilds.findIndex(x => x.name === g.guild), guilds),
                     });
                   });
-                  setDetailModal({ title: `${d.day} — Breakdown`, rows });
+                  setDetailModal({ title: tr("{day} — Breakdown", { day: tr(d.day) }), rows });
                 }}
               >
                 {d.by_guild.map((g, gi) => {
@@ -527,9 +522,7 @@ export function AnalyticsView() {
                 </div>
               ))}
             </div>
-            <button onClick={() => setDetailModal(null)} className="mt-4 w-full py-1.5 text-xs text-[#a1a1aa] hover:text-[#fafafa] bg-[#27272a] rounded-lg transition">
-              Close
-            </button>
+            <button onClick={() => setDetailModal(null)} className="mt-4 w-full py-1.5 text-xs text-[#a1a1aa] hover:text-[#fafafa] bg-[#27272a] rounded-lg transition">{tr("Close")}</button>
           </div>
         </div>
       )}
@@ -745,7 +738,7 @@ function KillsTrendChart({ dates, series, detail, guilds }: {
                   return (
                     <div key={si} className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                      <span className="text-[#e4e4e7] text-xs">{s.guild ?? "Unguilded"}</span>
+                      <span className="text-[#e4e4e7] text-xs">{s.guild ?? tr("Unguilded")}</span>
                       <span className="text-[#a1a1aa] font-mono text-xs ml-auto">{cnt}</span>
                     </div>
                   );
@@ -755,7 +748,7 @@ function KillsTrendChart({ dates, series, detail, guilds }: {
             {/* Boss list */}
             {(() => {
               const d = detail.find(x => x.date === dates[hoverIdx]);
-              if (!d || d.bosses.length === 0) return <span className="text-[#52525b] text-xs">No boss data</span>;
+              if (!d || d.bosses.length === 0) return <span className="text-[#52525b] text-xs">{tr("No boss data")}</span>;
               return (
                 <div className="space-y-1 max-h-[160px] overflow-y-auto pr-1 border-t border-[#27272a] pt-2">
                   {d.bosses.map((b, j) => {

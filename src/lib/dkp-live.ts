@@ -13,6 +13,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ActiveAuction, DkpBid } from "@/lib/api/dkp";
 
+import { tr } from "@/i18n";
 /** Payload of a `bid` broadcast, also the return value of place_bid. */
 export interface BidEvent {
   auctionId: string;
@@ -292,8 +293,8 @@ export function mapBidError(err: unknown): BidError {
       return {
         code,
         message:
-          code === "AUCTION_CLOSED" ? "Bidding has ended for this item." :
-          code === "AUCTION_NOT_FOUND" ? "This auction no longer exists." :
+          code === "AUCTION_CLOSED" ? tr("Bidding has ended for this item.") :
+          code === "AUCTION_NOT_FOUND" ? tr("This auction no longer exists.") :
           detail || raw,
         // A too-low bid means our local highest is behind reality.
         refreshAuctions: code === "BID_TOO_LOW" || code === "AUCTION_CLOSED" || code === "AUCTION_NOT_FOUND",
@@ -305,7 +306,7 @@ export function mapBidError(err: unknown): BidError {
   if (e?.code === "40001" || e?.code === "40P01" || /deadlock detected/i.test(raw)) {
     return {
       code: "CONCURRENT_CONFLICT",
-      message: "Another bid landed at the same moment — check the new highest bid and try again.",
+      message: tr("Another bid landed at the same moment — check the new highest bid and try again."),
       refreshAuctions: true,
     };
   }
@@ -313,10 +314,10 @@ export function mapBidError(err: unknown): BidError {
   if (/Failed to fetch|NetworkError|network|fetch failed/i.test(raw)) {
     return {
       code: "NETWORK",
-      message: "Network problem — the bid may not have been sent. Check your connection and retry.",
+      message: tr("Network problem — the bid may not have been sent. Check your connection and retry."),
       refreshAuctions: true,
     };
   }
 
-  return { code: "UNKNOWN", message: raw || "Failed to place bid.", refreshAuctions: false };
+  return { code: "UNKNOWN", message: raw || tr("Failed to place bid."), refreshAuctions: false };
 }

@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ServerProvider, useServer } from "@/contexts/ServerContext";
 import { Layout } from "@/components/Layout";
 import { LandingPage } from "@/pages/LandingPage";
+import { SelfHostedAuthPage } from "@/pages/SelfHostedAuthPage";
 import { ResetPasswordForm } from "@/components/ResetPasswordForm";
 import { PublicMemberProfile } from "@/components/PublicMemberProfile";
 import { ViewerRoute } from "@/components/ViewerRoute";
@@ -50,6 +51,7 @@ function PageLoader() {
 
 import { isSupabaseConfigured } from "@/lib/supabase";
 
+import { tr } from "@/i18n";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -72,18 +74,15 @@ function AppContent() {
           <div className="w-12 h-12 mx-auto rounded-xl bg-red-900/30 flex items-center justify-center">
             <span className="text-2xl">⚠️</span>
           </div>
-          <h1 className="text-xl font-bold text-white">Configuration Required</h1>
-          <p className="text-slate-400 text-sm max-w-md">
-            Supabase is not configured. Set <code className="text-amber-400 bg-slate-800 px-1 rounded">VITE_SUPABASE_URL</code> and{" "}
-            <code className="text-amber-400 bg-slate-800 px-1 rounded">VITE_SUPABASE_PUBLISHABLE_KEY</code> in your environment.
-          </p>
+          <h1 className="text-xl font-bold text-white">{tr("Configuration Required")}</h1>
+          <p className="text-slate-400 text-sm max-w-md">{tr("Supabase is not configured. Set")}{" "}<code className="text-amber-400 bg-slate-800 px-1 rounded">VITE_SUPABASE_URL</code>{" "}{tr("and")}{" "}<code className="text-amber-400 bg-slate-800 px-1 rounded">VITE_SUPABASE_PUBLISHABLE_KEY</code>{" "}{tr("in your environment.")}</p>
         </div>
       </div>
     );
   }
 
   if (loading) {
-    return <FullScreenLoader message="Loading..." />;
+    return <FullScreenLoader message={tr("Loading...")} />;
   }
 
   // Password recovery flow — show reset form regardless of auth state
@@ -94,7 +93,7 @@ function AppContent() {
 
   // Maintenance mode gate — admins bypass, everyone else sees maintenance screen
   if (maintLoading) {
-    return <FullScreenLoader message="Checking status..." />;
+    return <FullScreenLoader message={tr("Checking status...")} />;
   }
   const isPreview = new URLSearchParams(window.location.search).get("preview") === "true";
   if (isMaintenance && !isAdmin && !isPreview) {
@@ -105,10 +104,11 @@ function AppContent() {
     <ServerProvider>
       <Routes>
         {/* Public pages — accessible without login */}
-        <Route path="/terms" element={<Suspense fallback={<PageLoader />}><TermsOfServiceView /></Suspense>} />
-        <Route path="/privacy" element={<Suspense fallback={<PageLoader />}><PrivacyPolicyView /></Suspense>} />
-        <Route path="/refund" element={<Suspense fallback={<PageLoader />}><RefundPolicyView /></Suspense>} />
-        <Route path="/changelog" element={<Suspense fallback={<PageLoader />}><ChangelogView /></Suspense>} />
+        {/* SaaS legal pages and release notes: not part of a clan's own instance */}
+        {!SELF_HOSTED && <Route path="/terms" element={<Suspense fallback={<PageLoader />}><TermsOfServiceView /></Suspense>} />}
+        {!SELF_HOSTED && <Route path="/privacy" element={<Suspense fallback={<PageLoader />}><PrivacyPolicyView /></Suspense>} />}
+        {!SELF_HOSTED && <Route path="/refund" element={<Suspense fallback={<PageLoader />}><RefundPolicyView /></Suspense>} />}
+        {!SELF_HOSTED && <Route path="/changelog" element={<Suspense fallback={<PageLoader />}><ChangelogView /></Suspense>} />}
         <Route path="/forgot-password" element={<Suspense fallback={<PageLoader />}><ForgotPasswordPage /></Suspense>} />
         <Route path="/change-password" element={<Suspense fallback={<PageLoader />}><ChangePasswordPage /></Suspense>} />
 
@@ -121,7 +121,7 @@ function AppContent() {
         <Route path="/members/:memberId" element={<Suspense fallback={<PageLoader />}><MemberProfileView /></Suspense>} />
 
         {/* Authenticated routes */}
-        <Route path="*" element={!user && !isViewer ? <LandingPage /> : <AppRoutes />} />
+        <Route path="*" element={!user && !isViewer ? (SELF_HOSTED ? <SelfHostedAuthPage /> : <LandingPage />) : <AppRoutes />} />
       </Routes>
     </ServerProvider>
   );
@@ -177,15 +177,15 @@ function AppRoutes() {
         path="/"
         element={
           !ready ? (
-            <FullScreenLoader message="Preparing your servers..." />
+            <FullScreenLoader message={tr("Preparing your servers...")} />
           ) : !hasServer && !showNoServer ? (
-            <FullScreenLoader message="Preparing your servers..." />
+            <FullScreenLoader message={tr("Preparing your servers...")} />
           ) : !hasServer && isAdmin && !localStorage.getItem("lordnine-current-server-id") ? (
             <Navigate to="/admin" replace />
           ) : !hasServer ? (
             <div className="min-h-screen bg-[#09090b]">
               <div className="max-w-[90rem] mx-auto px-4 h-14 flex items-center">
-                <span className="font-bold text-[#fafafa]">RaidScout</span>
+                <span className="font-bold text-[#fafafa]">{tr("RaidScout")}</span>
               </div>
               <NoServerView />
             </div>

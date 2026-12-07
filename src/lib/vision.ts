@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 /**
  * AI Vision — extract player names from rally screenshots.
  *
@@ -17,7 +18,7 @@ export async function extractNamesWithAI(file: File): Promise<string[]> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!supabaseUrl) {
-    throw new Error("Supabase URL not configured.");
+    throw new Error(tr("Supabase URL not configured."));
   }
 
   const base64 = await fileToBase64(file);
@@ -37,7 +38,7 @@ export async function extractNamesWithAI(file: File): Promise<string[]> {
 
   if (!response.ok) {
     throw new Error(
-      data.error || `AI scan failed (${response.status})`
+      data.error || tr("AI scan failed ({status})", { status: response.status })
     );
   }
 

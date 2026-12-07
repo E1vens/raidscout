@@ -258,7 +258,7 @@ export function getActivityOwnerGuild(
   // ── Schedule mode ──
   if (mode === "schedule") {
     const now = new Date();
-    const dow = now.toLocaleString("en-US", { timeZone: timezone, weekday: "short" });
+    const dow = now.toLocaleString("en-US" /* fixed: parsed below */, { timeZone: timezone, weekday: "short" });
     const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
     const dayNum = dayMap[dow];
     const match = ags.find(ag => ag.day_of_week === dayNum);

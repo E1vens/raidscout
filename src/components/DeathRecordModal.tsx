@@ -12,6 +12,7 @@ import { guildColor } from "@/lib/constants";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import type { Boss, Member, Guild, ScanResults } from "@/types";
 
+import { tr, trj } from "@/i18n";
 interface DeathRecordModalProps {
  boss: Boss;
  onClose: () => void;
@@ -292,7 +293,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  setAiDetectedNames(names);
 
  if (names.length === 0) {
- setAiError("No player names detected in the image. Try pasting names instead.");
+ setAiError(tr("No player names detected in the image. Try pasting names instead."));
  return;
  }
 
@@ -364,7 +365,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  } catch (err) {
  console.error("AI scan failed:", err);
  setAiError(
- err instanceof Error ? err.message : "AI scan failed. Check your API key or try pasting names."
+ err instanceof Error ? err.message : tr("AI scan failed. Check your API key or try pasting names.")
  );
  } finally {
  setAiLoading(false);
@@ -586,17 +587,15 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <h2 className="text-lg font-bold text-[#fafafa]">
  {step === "death"
  ? (isActivity
- ? <>Record End: <span className="text-[#a1a1aa]">{activityName ?? boss.name}</span></>
- : <>Record Death: <span className="text-[#a1a1aa]">{boss.name}</span></>)
- : <>Attendance: <span className="text-[#a1a1aa]">{isActivity ? (activityName ?? boss.name) : boss.name}</span>{" · "}
+ ? <>{tr("Record End:")}{" "}<span className="text-[#a1a1aa]">{activityName ?? boss.name}</span></>
+ : <>{tr("Record Death:")}{" "}<span className="text-[#a1a1aa]">{boss.name}</span></>)
+ : <>{tr("Attendance:")}{" "}<span className="text-[#a1a1aa]">{isActivity ? (activityName ?? boss.name) : boss.name}</span>{" · "}
  {deathTime && <span className="text-[#a1a1aa] text-sm font-normal">{deathTime.toLocaleString()}</span>}
  <button
  onClick={() => setDeathTime(new Date())}
  className="ml-3 px-2 py-0.5 rounded text-[11px] font-medium bg-[#27272a] text-[#a1a1aa] hover:bg-white/[0.10] hover:text-[#fafafa] transition"
- title={isActivity ? "Overwrite the end time with the current date and time" : "Overwrite the death time with the current date and time"}
- >
- Use current time
- </button></>
+ title={isActivity ? tr("Overwrite the end time with the current date and time") : tr("Overwrite the death time with the current date and time")}
+ >{tr("Use current time")}</button></>
  }
  </h2>
  </div>
@@ -621,7 +620,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  }`}
  >
  <Zap className="w-4 h-4" />
- {isActivity ? "End Now" : "Died Now"}
+ {isActivity ? tr("End Now") : tr("Died Now")}
  </button>
  <button
  onClick={() => setMode("custom")}
@@ -629,9 +628,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  mode === "custom" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"
  }`}
  >
- <Clock className="w-4 h-4" />
- Custom Time
- </button>
+ <Clock className="w-4 h-4" />{tr("Custom Time")}</button>
  </div>
  )}
 
@@ -639,35 +636,30 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <div className="text-center">
  <p className="text-[#a1a1aa] text-sm mb-2">
  {isActivity
- ? "Current time will be recorded as the end time:"
+ ? tr("Current time will be recorded as the end time:")
  : defaultDeathTime
- ? "Scheduled spawn time will be recorded as the death time:"
- : "Current time will be recorded as the death time:"}
+ ? tr("Scheduled spawn time will be recorded as the death time:")
+ : tr("Current time will be recorded as the death time:")}
  </p>
  <p className="text-[#fafafa] font-mono text-lg">
  {displayTime.toLocaleString()}
  </p>
  {!isActivity && boss.respawn_hours ? (
- <p className="text-[#71717a] text-sm mt-2">
- Next spawn: +{boss.respawn_hours}h →{" "}
- {new Date(displayTime.getTime() + boss.respawn_hours * 3600_000).toLocaleString()}
- </p>
+ <p className="text-[#71717a] text-sm mt-2">{trj("Next spawn: +{respawn_hours}h → {v1}", { respawn_hours: boss.respawn_hours, v1: new Date(displayTime.getTime() + boss.respawn_hours * 3600_000).toLocaleString() })}</p>
  ) : isActivity ? (
- <p className="text-[#71717a] text-sm mt-2">Next start: determined by activity schedule</p>
+ <p className="text-[#71717a] text-sm mt-2">{tr("Next start: determined by activity schedule")}</p>
  ) : null}
  <button
  onClick={handleDiedNow}
  className="mt-4 w-full py-2.5 rounded-lg font-semibold bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:bg-[#3f3f46] hover: transition"
  >
- {isActivity ? "Confirm End & Add Attendance" : "Confirm Death & Add Attendance"}
+ {isActivity ? tr("Confirm End & Add Attendance") : tr("Confirm Death & Add Attendance")}
  </button>
  </div>
  ) : (
  <form onSubmit={handleCustomSubmit} className="space-y-3">
  <div>
- <label className="block text-sm font-medium text-[#a1a1aa] mb-1">
- Date
- </label>
+ <label className="block text-sm font-medium text-[#a1a1aa] mb-1">{tr("Date")}</label>
  <input
  type="date"
  value={customDate}
@@ -678,9 +670,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  />
  </div>
  <div>
- <label className="block text-sm font-medium text-[#a1a1aa] mb-1">
- Time
- </label>
+ <label className="block text-sm font-medium text-[#a1a1aa] mb-1">{tr("Time")}</label>
  <input
  type="time"
  value={customTime}
@@ -694,7 +684,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  type="submit"
  className="w-full py-2.5 rounded-lg font-semibold bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:bg-[#3f3f46] hover: transition"
  >
- {isActivity ? "Confirm End & Add Attendance" : "Confirm Death & Add Attendance"}
+ {isActivity ? tr("Confirm End & Add Attendance") : tr("Confirm Death & Add Attendance")}
  </button>
  </form>
  )}
@@ -703,9 +693,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <>
  {/* Rally image upload (multiple + paste from clipboard) */}
  <div>
- <label className="block text-sm font-medium text-[#a1a1aa] mb-2">
- Rally Screenshots (optional — paste or upload)
- </label>
+ <label className="block text-sm font-medium text-[#a1a1aa] mb-2">{tr("Rally Screenshots (optional — paste or upload)")}</label>
 
  {/* Image previews grid */}
  {rallyPreviews.length > 0 && (
@@ -714,7 +702,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <div key={preview} className="relative group">
  <img
  src={preview}
- alt={`Rally screenshot ${i + 1}`}
+ alt={tr("Rally screenshot {v1}", { v1: i + 1 })}
  className="w-16 h-16 object-cover rounded-lg border border-[#27272a] cursor-pointer hover:border-[#52525b] transition"
  onClick={() => setFullscreenPreviewIndex(i)}
  />
@@ -726,7 +714,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  </button>
  </div>
  ))}
- <button onClick={() => fileInputRef.current?.click()} className="w-16 h-16 flex items-center justify-center rounded-lg border-2 border-dashed border-[#27272a] text-[#71717a] hover:border-[#3f3f46] hover:text-[#a1a1aa] transition" title="Add more screenshots">
+ <button onClick={() => fileInputRef.current?.click()} className="w-16 h-16 flex items-center justify-center rounded-lg border-2 border-dashed border-[#27272a] text-[#71717a] hover:border-[#3f3f46] hover:text-[#a1a1aa] transition" title={tr("Add more screenshots")}>
  <ImagePlus className="w-5 h-5" />
  </button>
  </div>
@@ -739,7 +727,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  className="w-full py-3 rounded-lg border-2 border-dashed border-[#27272a] text-[#71717a] hover:border-[#3f3f46] hover:text-[#a1a1aa] transition flex items-center justify-center gap-2"
  >
  <Upload className="w-4 h-4" />
- <span className="text-sm">Upload screenshots or paste (Ctrl+V)</span>
+ <span className="text-sm">{tr("Upload screenshots or paste (Ctrl+V)")}</span>
  </button>
  )}
 
@@ -753,31 +741,23 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  />
 
  {rallyPreviews.length > 0 && (
- <p className="text-[11px] text-[#52525b] mt-1">
- {rallyPreviews.length} image{rallyPreviews.length !== 1 ? "s" : ""} · Click to enlarge · Paste more with Ctrl+V
- </p>
+ <p className="text-[11px] text-[#52525b] mt-1">{trj("{length} image{v1} · Click to enlarge · Paste more with Ctrl+V", { length: rallyPreviews.length, v1: rallyPreviews.length !== 1 ? "s" : "" })}</p>
  )}
  </div>
 
  {/* Paste names — 100% accurate alternative to OCR */}
  <div>
  <div className="flex items-center justify-between mb-2">
- <label className="text-sm font-medium text-[#a1a1aa]">
- Add Attendees
- </label>
+ <label className="text-sm font-medium text-[#a1a1aa]">{tr("Add Attendees")}</label>
  <div className="flex items-center gap-2">
  {/* AI Scan button — only when images are uploaded */}
  {rallyPreviews.length > 0 && aiLoading && (
  <span className="flex items-center gap-1 text-xs text-[#a1a1aa]">
- <Loader2 className="w-3.5 h-3.5 animate-spin" />
- Scanning...
- </span>
+ <Loader2 className="w-3.5 h-3.5 animate-spin" />{tr("Scanning...")}</span>
  )}
  {rallyPreviews.length > 0 && aiScanned && !aiError && !aiLoading && (
  <span className="flex items-center gap-1 text-xs text-[#a1a1aa]">
- <Sparkles className="w-3.5 h-3.5" />
- Scanned ✓
- </span>
+ <Sparkles className="w-3.5 h-3.5" />{tr("Scanned ✓")}</span>
  )}
  {!isViewer && (
  <button
@@ -786,9 +766,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  pasteMode ? "text-[#a1a1aa]" : "text-[#71717a] hover:text-[#a1a1aa]"
  }`}
  >
- <ClipboardPaste className="w-3.5 h-3.5" />
- Paste names
- </button>
+ <ClipboardPaste className="w-3.5 h-3.5" />{tr("Paste names")}</button>
  )}
  </div>
  </div>
@@ -804,7 +782,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  {aiLoading && (
  <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181b] border border-[#27272a] mb-3">
  <Loader2 className="w-4 h-4 text-[#a1a1aa] animate-spin" />
- <span className="text-xs text-[#a1a1aa]">Scanning rally image...</span>
+ <span className="text-xs text-[#a1a1aa]">{tr("Scanning rally image...")}</span>
  </div>
  )}
 
@@ -816,9 +794,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <div className="px-3 py-2 rounded-lg bg-[#18181b] border border-[#27272a]">
  <div className="flex items-center gap-2">
  <Check className="w-4 h-4 text-[#a1a1aa]" />
- <span className="text-xs text-[#a1a1aa]">
- {exactMatchNames.length} exact match{exactMatchNames.length !== 1 ? "es" : ""} auto-checked
- </span>
+ <span className="text-xs text-[#a1a1aa]">{trj("{length} exact match{v1} auto-checked", { length: exactMatchNames.length, v1: exactMatchNames.length !== 1 ? "es" : "" })}</span>
  </div>
  <div className="flex flex-wrap gap-1.5 mt-1.5">
  {exactMatchNames.map((name) => (
@@ -835,9 +811,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <div className="px-3 py-2 rounded-lg bg-[#18181b] border border-[#27272a]">
  <div className="flex items-center gap-2">
  <Check className="w-4 h-4 text-[#a1a1aa]" />
- <span className="text-xs text-[#a1a1aa]">
- {fuzzyMatchNames.size} fuzzy match{fuzzyMatchNames.size !== 1 ? "es" : ""} auto-checked
- </span>
+ <span className="text-xs text-[#a1a1aa]">{trj("{size} fuzzy match{v1} auto-checked", { size: fuzzyMatchNames.size, v1: fuzzyMatchNames.size !== 1 ? "es" : "" })}</span>
  </div>
  <div className="flex flex-wrap gap-1.5 mt-1.5">
  {[...fuzzyMatchNames.entries()].map(([detected, member]) => (
@@ -845,7 +819,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  key={detected}
  onClick={() => resolveSuggestion(detected, member)}
  className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-[#27272a] text-emerald-300 border border-[#27272a] hover:bg-[#3f3f46] transition"
- title={`Click to use "${member.name}" instead of "${detected}"`}
+ title={tr("Click to use \"{name}\" instead of \"{detected}\"", { name: member.name, detected })}
  >
  <Pencil className="w-3 h-3" />
  {detected} → {member.name}
@@ -860,9 +834,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <div className="px-3 py-2 rounded-lg bg-[#18181b] border border-[#27272a]">
  <div className="flex items-center gap-2">
  <Users className="w-4 h-4 text-[#a1a1aa]" />
- <span className="text-xs text-[#a1a1aa]">
- {unmatchedNames.length} new name{unmatchedNames.length !== 1 ? "s" : ""} — click + to add, name to edit
- </span>
+ <span className="text-xs text-[#a1a1aa]">{trj("{length} new name{v1} — click + to add, name to edit", { length: unmatchedNames.length, v1: unmatchedNames.length !== 1 ? "s" : "" })}</span>
  </div>
  <div className="flex flex-wrap gap-1.5 mt-1.5">
  {unmatchedNames.map((name) => (
@@ -881,14 +853,14 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <button
  onClick={() => addUnmatchedToChecklist(name)}
  className="px-1.5 py-1.5 hover:bg-[#27272a] transition"
- title="Add to checklist"
+ title={tr("Add to checklist")}
  >
  <Plus className="w-3.5 h-3.5" />
  </button>
  <button
  onClick={() => startEditUnmatched(name)}
  className="flex items-center gap-1 px-2 py-1.5 hover:bg-[#27272a] transition border-l border-[#27272a]"
- title="Click to edit name"
+ title={tr("Click to edit name")}
  >
  {name}
  <Pencil className="w-3 h-3 text-amber-500/60" />
@@ -907,7 +879,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  <textarea
  value={pasteText}
  onChange={(e) => setPasteText(e.target.value)}
- placeholder={`Paste player names here...\nOne per line, or comma/space separated\n\nExample:\nDonAlas\nxSupladoo\nDemonyita\nE66no99s`}
+ placeholder={tr("Paste player names here...\nOne per line, or comma/space separated\n\nExample:\nDonAlas\nxSupladoo\nDemonyita\nE66no99s")}
  rows={5}
  className="w-full px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] text-sm focus:outline-none focus:ring-1 focus:ring-[#27272a] transition resize-none placeholder:text-[#3f3f46]"
  />
@@ -916,9 +888,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  disabled={!pasteText.trim()}
  className="w-full py-2 rounded-lg font-semibold bg-[#27272a] border border-[#27272a] text-[#a1a1aa] text-sm hover:bg-[#3f3f46] transition disabled:opacity-50 disabled:cursor-not-allowed"
  >
- <Check className="w-3.5 h-3.5 inline mr-1.5" />
- Add {pasteText.trim() ? parsePastedNames(pasteText).length : 0} player{parsePastedNames(pasteText).length !== 1 ? "s" : ""}
- </button>
+ <Check className="w-3.5 h-3.5 inline mr-1.5" />{trj("Add {v1} player{v2}", { v1: pasteText.trim() ? parsePastedNames(pasteText).length : 0, v2: parsePastedNames(pasteText).length !== 1 ? "s" : "" })}</button>
  </div>
  )}
  </div>
@@ -931,22 +901,20 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  type="text"
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Search members..."
+ placeholder={tr("Search members...")}
  className="w-full pl-9 pr-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] text-sm focus:outline-none focus:ring-1 focus:ring-[#27272a] transition"
  />
  </div>
 
  {selectedIds.size > 0 && (
- <p className="text-sm text-[#a1a1aa] mb-2">
- {selectedIds.size + selectedPendingIds.size} member{selectedIds.size + selectedPendingIds.size > 1 ? "s" : ""} selected
- </p>
+ <p className="text-sm text-[#a1a1aa] mb-2">{trj("{v1} member{v2} selected", { v1: selectedIds.size + selectedPendingIds.size, v2: selectedIds.size + selectedPendingIds.size > 1 ? "s" : "" })}</p>
  )}
 
  <div className="max-h-64 overflow-y-auto border border-[#27272a] rounded-lg p-2">
  {/* Pending (new) members — not yet in DB — hidden for viewers */}
  {!isViewer && pendingMembers.length > 0 && (
  <div className="mb-2">
- <p className="text-[11px] font-medium text-[#a1a1aa] uppercase tracking-wider mb-1 px-1">New</p>
+ <p className="text-[11px] font-medium text-[#a1a1aa] uppercase tracking-wider mb-1 px-1">{tr("New")}</p>
  <div className="flex flex-wrap gap-1.5">
  {pendingMembers.map((pm) => (
  <button
@@ -981,9 +949,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  </div>
  )}
  {filteredGroupedMembers.length === 0 && pendingMembers.length === 0 ? (
- <p className="text-sm text-[#52525b] text-center py-3">
- No members found
- </p>
+ <p className="text-sm text-[#52525b] text-center py-3">{tr("No members found")}</p>
  ) : (
  <div className="space-y-2">
  {filteredGroupedMembers.map((group) => (
@@ -1026,16 +992,14 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  {/* Add new member — hidden for viewers */}
  {!isViewer && (
  <div>
- <label className="block text-sm font-medium text-[#71717a] mb-1">
- Add new member
- </label>
+ <label className="block text-sm font-medium text-[#71717a] mb-1">{tr("Add new member")}</label>
  <div className="flex gap-2">
  <input
  type="text"
  value={newMemberName}
  onChange={(e) => setNewMemberName(e.target.value)}
  onKeyDown={handleNewMemberKeyDown}
- placeholder="Player name..."
+ placeholder={tr("Player name...")}
  className="flex-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] text-sm focus:outline-none focus:ring-1 focus:ring-[#27272a] transition"
  />
  <select
@@ -1043,7 +1007,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  onChange={(e) => setNewMemberGuildId(e.target.value)}
  className="px-2 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] text-sm focus:outline-none focus:ring-1 focus:ring-[#27272a] transition max-w-[140px]"
  >
- <option value="">No guild</option>
+ <option value="">{tr("No guild")}</option>
  {guilds.map(g => (
  <option key={g.id} value={g.id}>{g.name}</option>
  ))}
@@ -1053,14 +1017,10 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  disabled={!newMemberName.trim() || exactMatch}
  className="flex items-center gap-1 px-3 py-2 rounded-lg bg-[#27272a] text-[#fafafa] text-sm font-medium hover:bg-[#27272a] transition disabled:opacity-50 disabled:cursor-not-allowed"
  >
- <Plus className="w-4 h-4" />
- Add
- </button>
+ <Plus className="w-4 h-4" />{tr("Add")}</button>
  </div>
  {exactMatch && (
- <p className="text-xs text-amber-500 mt-1">
- Member already exists — select from the list above
- </p>
+ <p className="text-xs text-amber-500 mt-1">{tr("Member already exists — select from the list above")}</p>
  )}
  </div>
  )}
@@ -1074,7 +1034,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  {/* Per-guild Party Leader search inputs */}
  {selectedIds.size > 0 && groupedMembers.length > 1 && (
  <div className="space-y-1.5">
- <span className="text-[11px] text-[#71717a] uppercase tracking-wider">Party Leaders (per guild)</span>
+ <span className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Party Leaders (per guild)")}</span>
  {groupedMembers.filter(g => g.members.some(m => selectedIds.has(m.id))).map(g => {
  const guildKey = g.guildId ?? "_none_";
  const currentId = partyLeaders[guildKey];
@@ -1104,13 +1064,11 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  >
  {submitting ? (
  <span className="flex items-center justify-center gap-2">
- <Loader2 className="w-4 h-4 animate-spin" />
- Saving...
- </span>
+ <Loader2 className="w-4 h-4 animate-spin" />{tr("Saving...")}</span>
  ) : selectedIds.size + selectedPendingIds.size > 0 ? (
- <>Confirm and Save Attendance ({selectedIds.size + selectedPendingIds.size})</>
+ <>{trj("Confirm and Save Attendance ({v1})", { v1: selectedIds.size + selectedPendingIds.size })}</>
  ) : (
- <>Proceed (skip attendance)</>
+ <>{tr("Proceed (skip attendance)")}</>
  )}
  </button>
  </div>
@@ -1131,7 +1089,7 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  </button>
  <RallyImageOverlay
  src={rallyPreviews[fullscreenPreviewIndex]}
- alt="Rally screenshot full size"
+ alt={tr("Rally screenshot full size")}
  exactMatches={exactMatchNames}
  fuzzyMatches={fuzzyMatchNames}
  unmatched={unmatchedNames}
@@ -1236,7 +1194,7 @@ function PartyLeaderSearch({
           value={open ? search : (selectedName || search)}
           onChange={(e) => { setSearch(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
-          placeholder="Search leader..."
+          placeholder={tr("Search leader...")}
           className="w-full px-2 py-1 bg-[#18181b] border border-[#27272a] rounded text-xs text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:ring-1 focus:ring-[#27272a]"
         />
         {(selectedId || search) && (

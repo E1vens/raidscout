@@ -5,6 +5,7 @@ import { useDeathRecords } from "@/hooks/useDeathRecords";
 import { useMembers } from "@/hooks/useMembers";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
+import { tr } from "@/i18n";
 export interface OnboardingItem {
   id: string;
   label: string;
@@ -82,32 +83,32 @@ export function useOnboardingProgress() {
   const items: OnboardingItem[] = useMemo(() => [
     {
       id: "members",
-      label: "Add raid members",
-      description: "Invite your raid team to track attendance and kills.",
+      label: tr("Add raid members"),
+      description: tr("Invite your raid team to track attendance and kills."),
       done: hasMembers,
-      cta: { label: "Add Members", href: "/members" },
+      cta: { label: tr("Add Members"), href: "/members" },
     },
     {
       id: "discord",
-      label: "Link Discord bot",
-      description: "Get spawn notifications and auto-threads in your server.",
+      label: tr("Link Discord bot"),
+      description: tr("Get spawn notifications and auto-threads in your server."),
       done: discordLinked,
-      cta: { label: "Setup Discord", href: "/server-settings?tab=integrations" },
+      cta: { label: tr("Setup Discord"), href: "/server-settings?tab=integrations" },
       videoUrl: "https://youtu.be/na_iii6gSwY",
     },
     {
       id: "firstkill",
-      label: "Record first boss kill",
-      description: "Use !killed BossName in Discord to start tracking spawns.",
+      label: tr("Record first boss kill"),
+      description: tr("Use !killed BossName in Discord to start tracking spawns."),
       done: hasKills,
-      cta: { label: "Copy Command", copyText: `!killed BossName` },
+      cta: { label: tr("Copy Command"), copyText: tr("!killed BossName") },
     },
     {
       id: "dkp",
-      label: "Explore DKP loot system",
-      description: "Run fair auctions with bidding, auto-resolve, and transaction history.",
+      label: tr("Explore DKP loot system"),
+      description: tr("Run fair auctions with bidding, auto-resolve, and transaction history."),
       done: dkpExplored,
-      cta: { label: "Open DKP", href: "/dkp" },
+      cta: { label: tr("Open DKP"), href: "/dkp" },
       videoUrl: "https://youtu.be/cjAEQ6Icbm0",
     },
   ], [hasMembers, discordLinked, hasKills, dkpExplored]);

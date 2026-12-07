@@ -2,6 +2,7 @@ import { useState, useMemo, Fragment } from "react";
 import type { Activity, Guild, ActivityGuild, ActivityAssist } from "@/types";
 import { Loader2, Minus, Plus, Search } from "lucide-react";
 
+import { tr } from "@/i18n";
 export function ActivityPointsMatrix({
   activities,
   guilds,
@@ -38,7 +39,7 @@ export function ActivityPointsMatrix({
   if (guilds.length === 0) {
     return (
       <div className="text-center py-8">
-        <p className="text-[#71717a] text-xs">No guilds created yet.</p>
+        <p className="text-[#71717a] text-xs">{tr("No guilds created yet.")}</p>
       </div>
     );
   }
@@ -46,7 +47,7 @@ export function ActivityPointsMatrix({
   if (enabledActivities.length === 0) {
     return (
       <div className="text-center py-8">
-        <p className="text-[#52525b] text-xs">No activities in this server.</p>
+        <p className="text-[#52525b] text-xs">{tr("No activities in this server.")}</p>
       </div>
     );
   }
@@ -58,7 +59,7 @@ export function ActivityPointsMatrix({
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#52525b]" />
           <input
             type="text"
-            placeholder="Search activities..."
+            placeholder={tr("Search activities...")}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full pl-8 pr-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-xs text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
@@ -68,9 +69,7 @@ export function ActivityPointsMatrix({
         <table className="w-full text-[11px] sm:text-xs">
           <thead>
             <tr>
-              <th className="sticky left-0 bg-[#18181b] px-2 sm:px-3 py-1.5 sm:py-2 text-left text-[#a1a1aa] font-medium border-b border-r border-[#27272a]/50 z-10 min-w-[120px] sm:min-w-[160px]">
-                Activity
-              </th>
+              <th className="sticky left-0 bg-[#18181b] px-2 sm:px-3 py-1.5 sm:py-2 text-left text-[#a1a1aa] font-medium border-b border-r border-[#27272a]/50 z-10 min-w-[120px] sm:min-w-[160px]">{tr("Activity")}</th>
               {guilds.map(g => (
                 <th key={g.id} colSpan={3} className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-center text-[#a1a1aa] font-medium border-b border-[#27272a]/50 border-l border-[#27272a]/30">
                   <span className="text-[11px] sm:text-xs">{g.name}</span>
@@ -81,9 +80,9 @@ export function ActivityPointsMatrix({
               <th className="sticky left-0 bg-[#18181b] px-3 py-1 border-r border-[#27272a]/50 z-10" />
               {guilds.map(g => (
                 <Fragment key={g.id}>
-                  <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">Pts</th>
-                  <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">Sal</th>
-                  <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">Ast</th>
+                  <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">{tr("Pts")}</th>
+                  <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">{tr("Sal")}</th>
+                  <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">{tr("Ast")}</th>
                 </Fragment>
               ))}
             </tr>

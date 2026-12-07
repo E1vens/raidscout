@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Lock, Loader2, CheckCircle, AlertTriangle, ArrowLeft } from "lucide-react";
 
+import { tr } from "@/i18n";
 export function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -11,7 +12,7 @@ export function ResetPasswordForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(tr("Password must be at least 6 characters."));
       return;
     }
     setLoading(true);
@@ -33,8 +34,8 @@ export function ResetPasswordForm() {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 mb-4">
             <Lock className="w-6 h-6 text-[#fafafa]" />
           </div>
-          <h1 className="text-2xl font-bold text-[#fafafa]">Set New Password</h1>
-          <p className="text-slate-400 text-sm mt-1">Choose a new password for your RaidScout account.</p>
+          <h1 className="text-2xl font-bold text-[#fafafa]">{tr("Set New Password")}</h1>
+          <p className="text-slate-400 text-sm mt-1">{tr("Choose a new password for your RaidScout account.")}</p>
         </div>
 
         {success ? (
@@ -42,21 +43,19 @@ export function ResetPasswordForm() {
             <div className="flex items-start gap-2 text-emerald-400 text-sm bg-emerald-900/20 border border-emerald-800 rounded-lg px-3 py-3">
               <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="text-left">
-                <p className="font-medium">Password updated successfully!</p>
-                <p className="text-emerald-500 text-xs mt-1">You can now sign in with your new password.</p>
+                <p className="font-medium">{tr("Password updated successfully!")}</p>
+                <p className="text-emerald-500 text-xs mt-1">{tr("You can now sign in with your new password.")}</p>
               </div>
             </div>
             <button
               onClick={() => window.location.href = "/"}
               className="w-full py-2.5 rounded-lg font-medium bg-gradient-to-r from-red-600 to-orange-500 text-[#fafafa] hover:from-red-500 hover:to-orange-400 transition"
-            >
-              Go to Sign In
-            </button>
+            >{tr("Go to Sign In")}</button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">New Password</label>
+              <label className="block text-sm font-medium text-slate-300 mb-1.5">{tr("New Password")}</label>
               <input
                 type="password"
                 value={password}
@@ -85,9 +84,7 @@ export function ResetPasswordForm() {
                 <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <Lock className="w-4 h-4" />
-              )}
-              Update Password
-            </button>
+              )}{tr("Update Password")}</button>
           </form>
         )}
       </div>

@@ -2,6 +2,7 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 
+import { tr } from "@/i18n";
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -59,9 +60,7 @@ export function ConfirmDialog({
         </div>
         {confirmText && (
           <div>
-            <p className="text-xs text-slate-500 mb-1.5">
-              Type <code className="text-red-400 bg-red-950/50 px-1 rounded">{confirmText}</code> to confirm:
-            </p>
+            <p className="text-xs text-slate-500 mb-1.5">{tr("Type")}{" "}<code className="text-red-400 bg-red-950/50 px-1 rounded">{confirmText}</code>{" "}{tr("to confirm:")}</p>
             <input
               type="text"
               value={typed}
@@ -77,9 +76,7 @@ export function ConfirmDialog({
             onClick={() => { setTyped(""); onCancel(); }}
             disabled={loading}
             className="px-4 py-2 rounded-lg text-sm text-[#71717a] hover:text-[#fafafa] transition disabled:opacity-50"
-          >
-            Cancel
-          </button>
+          >{tr("Cancel")}</button>
           <button
             onClick={onConfirm}
             disabled={loading || !confirmed}

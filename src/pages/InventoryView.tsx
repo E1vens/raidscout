@@ -29,29 +29,30 @@ import {
 
 import { rarityColorMap } from "@/lib/rarity";
 
+import { tr, trj, LOCALE } from "@/i18n";
 const RARITY_ORDER: ItemRarity[] = ["mythic", "legendary", "epic", "rare", "uncommon", "common"];
 
 const CLASS_ICONS = [
-  { name: "Sword", icon: Sword, label: "Sword / Greatsword" },
-  { name: "Swords", icon: Swords, label: "Dual Daggers / Blades" },
-  { name: "HandMetal", icon: HandMetal, label: "Knuckles / Fist" },
-  { name: "ShieldIcon", icon: Shield, label: "Tank / Defense" },
-  { name: "ShieldHalf", icon: ShieldHalf, label: "Sword & Shield" },
-  { name: "ShieldCheck", icon: ShieldCheck, label: "Battle Shield / Paladin" },
-  { name: "Gavel", icon: Gavel, label: "Hammer / Warhammer" },
-  { name: "Axe", icon: Axe, label: "Axe / Great Axe" },
-  { name: "Crosshair", icon: Crosshair, label: "Ranger / Crossbow" },
-  { name: "Target", icon: Target, label: "Bow / Marksman" },
-  { name: "Wand", icon: Wand, label: "Staff / Battlestaff" },
-  { name: "Heart", icon: Heart, label: "Healer / Support" },
-  { name: "Zap", icon: Zap, label: "Lightning / Elemental" },
-  { name: "Flame", icon: Flame, label: "Fire Mage / Pyro" },
-  { name: "Snowflake", icon: Snowflake, label: "Ice Mage / Cryo" },
-  { name: "SkullIcon", icon: Skull, label: "Dark / Necromancer" },
-  { name: "Star", icon: Star, label: "Rare / Special" },
-  { name: "Crown", icon: Crown, label: "Leader / Officer" },
-  { name: "Anchor", icon: Anchor, label: "Defense / Anchor" },
-  { name: "Footprints", icon: Footprints, label: "Scout / Rogue" },
+  { name: "Sword", icon: Sword, label: tr("Sword / Greatsword") },
+  { name: "Swords", icon: Swords, label: tr("Dual Daggers / Blades") },
+  { name: "HandMetal", icon: HandMetal, label: tr("Knuckles / Fist") },
+  { name: "ShieldIcon", icon: Shield, label: tr("Tank / Defense") },
+  { name: "ShieldHalf", icon: ShieldHalf, label: tr("Sword & Shield") },
+  { name: "ShieldCheck", icon: ShieldCheck, label: tr("Battle Shield / Paladin") },
+  { name: "Gavel", icon: Gavel, label: tr("Hammer / Warhammer") },
+  { name: "Axe", icon: Axe, label: tr("Axe / Great Axe") },
+  { name: "Crosshair", icon: Crosshair, label: tr("Ranger / Crossbow") },
+  { name: "Target", icon: Target, label: tr("Bow / Marksman") },
+  { name: "Wand", icon: Wand, label: tr("Staff / Battlestaff") },
+  { name: "Heart", icon: Heart, label: tr("Healer / Support") },
+  { name: "Zap", icon: Zap, label: tr("Lightning / Elemental") },
+  { name: "Flame", icon: Flame, label: tr("Fire Mage / Pyro") },
+  { name: "Snowflake", icon: Snowflake, label: tr("Ice Mage / Cryo") },
+  { name: "SkullIcon", icon: Skull, label: tr("Dark / Necromancer") },
+  { name: "Star", icon: Star, label: tr("Rare / Special") },
+  { name: "Crown", icon: Crown, label: tr("Leader / Officer") },
+  { name: "Anchor", icon: Anchor, label: tr("Defense / Anchor") },
+  { name: "Footprints", icon: Footprints, label: tr("Scout / Rogue") },
 ];
 
 const getClassIcon = (iconName: string) => {
@@ -98,7 +99,7 @@ const localDateKey = (d: Date) =>
  *  "rendered fewer hooks than expected". */
 export function InventoryView() {
   const { currentServer } = useServer();
-  if (currentServer?.isExpired) return <ExpiredGate page="Inventory" />;
+  if (currentServer?.isExpired) return <ExpiredGate page={tr("Inventory")} />;
   return <InventoryViewContent />;
 }
 
@@ -464,9 +465,9 @@ function InventoryViewContent() {
     onError: (err: any) => {
       const msg = err?.message || "";
       if (msg.includes("duplicate") || msg.includes("idx_items_game_name")) {
-        alert(`"${newItemName}" already exists in the game catalog. It may have been added by another server.`);
+        alert(tr("\"{newItemName}\" already exists in the game catalog. It may have been added by another server.", { newItemName }));
       } else {
-        alert(`Failed to create item: ${msg}`);
+        alert(tr("Failed to create item: {msg}", { msg }));
       }
     },
   });
@@ -534,7 +535,7 @@ function InventoryViewContent() {
       // History is local state, not a query — re-walk the days so the new record shows.
       reloadDistHistory();
       const member = members.find(m => m.id === distMemberId);
-      toast("success", `${distItem?.name ?? "Item"} sent to ${member?.name ?? "member"}!`);
+      toast("success", tr("{name} sent to {name2}!", { name: distItem?.name ?? tr("Item"), name2: member?.name ?? tr("member") }));
       setShowDistribute(false);
       setDistItemId("");
       setDistMemberId("");
@@ -549,9 +550,9 @@ function InventoryViewContent() {
       queryClient.invalidateQueries({ queryKey: ["items", serverId] });
       // Reload with current filter state
       loadCatalogPage(0);
-      toast("success", `"${variables.itemName}" deleted`);
+      toast("success", tr("\"{itemName}\" deleted", { itemName: variables.itemName }));
     },
-    onError: (err: any) => toast("error", err?.message ?? "Failed to delete"),
+    onError: (err: any) => toast("error", err?.message ?? tr("Failed to delete")),
   });
 
   const deleteDistMutation = useMutation({
@@ -711,7 +712,7 @@ function InventoryViewContent() {
   }, [gameRarities, items, catalogItems]);
 
   const formatDate = (d: string) =>
-    new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    new Date(d).toLocaleDateString(LOCALE, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   // ── History search ──
   // Debounced so typing doesn't fire a query per keystroke.
@@ -765,7 +766,7 @@ function InventoryViewContent() {
 
   const groupedDistributions = useMemo(() => {
     return filteredDistributions.reduce<Record<string, Distribution[]>>((acc, d) => {
-      const date = new Date(d.distributed_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      const date = new Date(d.distributed_at).toLocaleDateString(LOCALE, { month: "short", day: "numeric", year: "numeric" });
       if (!acc[date]) acc[date] = [];
       acc[date].push(d);
       return acc;
@@ -785,8 +786,8 @@ function InventoryViewContent() {
           <Package className="w-5 h-5 text-[#fafafa]" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-[#fafafa]">Inventory</h2>
-          <p className="text-sm text-[#a1a1aa]">Item catalog & distribution tracking</p>
+          <h2 className="text-xl font-bold text-[#fafafa]">{tr("Inventory")}</h2>
+          <p className="text-sm text-[#a1a1aa]">{tr("Item catalog & distribution tracking")}</p>
         </div>
       </div>
 
@@ -797,8 +798,8 @@ function InventoryViewContent() {
             <div className="absolute inset-0 rounded-full border-2 border-t-[#a1a1aa] border-r-transparent border-b-transparent border-l-transparent animate-spin" />
           </div>
           <div className="text-center space-y-1">
-            <p className="text-sm text-[#a1a1aa] font-medium">Loading inventory data...</p>
-            <p className="text-[11px] text-[#52525b]">Fetching members, classes & guild badges</p>
+            <p className="text-sm text-[#a1a1aa] font-medium">{tr("Loading inventory data...")}</p>
+            <p className="text-[11px] text-[#52525b]">{tr("Fetching members, classes & guild badges")}</p>
           </div>
         </div>
       ) : (
@@ -818,7 +819,7 @@ function InventoryViewContent() {
             {t === "history" && <History className="w-3.5 h-3.5 inline mr-1" />}
             {t === "analytics" && <BarChart3 className="w-3.5 h-3.5 inline mr-1" />}
             {t === "recipients" && <Users className="w-3.5 h-3.5 inline mr-1" />}
-            <span className="capitalize">{t}</span>
+            <span className="capitalize">{tr(t)}</span>
           </button>
         ))}
       </div>
@@ -837,7 +838,7 @@ function InventoryViewContent() {
                     ref={itemSearchRef}
                     value={itemSearch}
                     onChange={(e) => setItemSearch(e.target.value)}
-                    placeholder="Search items..."
+                    placeholder={tr("Search items...")}
                     className="w-full pl-9 pr-9 py-2.5 bg-[#18181b] border border-[#27272a] rounded-xl text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b] animate-slide-up"
                     autoFocus
                   />
@@ -848,7 +849,7 @@ function InventoryViewContent() {
                   )}
                 </div>
               ) : (
-                <button onClick={() => setItemSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition" title="Search">
+                <button onClick={() => setItemSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition" title={tr("Search")}>
                   <Search className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -864,9 +865,7 @@ function InventoryViewContent() {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium transition border shrink-0 ${pendingFilter ? "bg-amber-500/15 text-amber-400 border-amber-500/30" : "bg-[#18181b] border-[#27272a] text-[#71717a] hover:text-[#d4d4d8]"}`}
                 >
-                  <Clock className="w-3 h-3" />
-                  Pending
-                </button>
+                  <Clock className="w-3 h-3" />{tr("Pending")}</button>
               )}
               {canManageItems && (
               <button
@@ -874,7 +873,7 @@ function InventoryViewContent() {
                 className="flex items-center gap-2 px-3 py-2.5 bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] rounded-xl text-xs font-medium transition shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Add Item</span>
+                <span className="hidden sm:inline">{tr("Add Item")}</span>
               </button>
               )}
             </div>
@@ -885,9 +884,7 @@ function InventoryViewContent() {
                   className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${
                     !rarityFilter ? "bg-[#fafafa] text-[#09090b]" : "bg-[#27272a] text-[#a1a1aa] hover:text-[#e4e4e7]"
                   }`}
-                >
-                  All
-                </button>
+                >{tr("All")}</button>
                 {availableRarities.map(r => {
                   const color = colorMap[r as ItemRarity] || "#71717a";
                   return (
@@ -915,7 +912,7 @@ function InventoryViewContent() {
             <div className="text-center py-16">
               <Package className="w-10 h-10 text-[#27272a] mx-auto mb-3" />
               <p className="text-sm text-[#52525b]">
-                {itemSearch || rarityFilter ? "No items match your filters." : "No items in catalog yet."}
+                {itemSearch || rarityFilter ? tr("No items match your filters.") : tr("No items in catalog yet.")}
               </p>
             </div>
           ) : (
@@ -950,15 +947,13 @@ function InventoryViewContent() {
                         style={{ color: rarityColor }}
                       >
                         {item.rarity}
-                        {isCatalog && <span className="ml-1 text-[#8b5cf6]/70 font-normal normal-case tracking-normal">{"\u00B7"} Catalog</span>}
+                        {isCatalog && <span className="ml-1 text-[#8b5cf6]/70 font-normal normal-case tracking-normal">{tr("· Catalog")}</span>}
                       </span>
                       {!isCatalog && item.created_by_username && (
-                        <span className="text-[11px] text-[#52525b] truncate">by {item.created_by_username}</span>
+                        <span className="text-[11px] text-[#52525b] truncate">{trj("by {created_by_username}", { created_by_username: item.created_by_username })}</span>
                       )}
                       {item.status?.toLowerCase() === "pending" && (
-                        <span className="text-[11px] px-1.5 py-0.5 rounded font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                          Pending
-                        </span>
+                        <span className="text-[11px] px-1.5 py-0.5 rounded font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30">{tr("Pending")}</span>
                       )}
                     </div>
                   </div>
@@ -968,7 +963,7 @@ function InventoryViewContent() {
                   <button
                     onClick={() => { setDistItemId(item.id); setShowDistribute(true); }}
                     className="p-2 rounded-lg hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] transition shrink-0"
-                    title="Distribute"
+                    title={tr("Distribute")}
                   >
                     <Gift className="w-4 h-4" />
                   </button>
@@ -979,7 +974,7 @@ function InventoryViewContent() {
                       onClick={() => { setDeleteItemTarget({ id: item.id, name: item.name }); setDeleteItemConfirm(""); }}
                       disabled={deleteItemMutation.isPending}
                       className="p-2 rounded-lg hover:bg-red-900/20 text-[#71717a] hover:text-[#f87171] transition shrink-0"
-                      title="Delete pending item"
+                      title={tr("Delete pending item")}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -989,7 +984,7 @@ function InventoryViewContent() {
               </div>
               {catalogLoaded && displayItems.length > 0 && displayItems.length < catalogTotal && (
                 <button onClick={() => loadCatalogPage(catalogItems.length)} disabled={loadingMore} className="w-full py-2.5 text-xs text-[#71717a] hover:text-[#d4d4d8] bg-[#18181b] hover:bg-[#222] border border-[#27272a] rounded-xl transition disabled:opacity-50">
-                  {loadingMore ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : `Load More (${catalogItems.length} of ${catalogTotal})`}
+                  {loadingMore ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : tr("Load More ({length} of {catalogTotal})", { length: catalogItems.length, catalogTotal })}
                 </button>
               )}
             </div>
@@ -1074,19 +1069,19 @@ function InventoryViewContent() {
           <div className="space-y-6">
             {showCreateCollection && (
               <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 space-y-3">
-                <h4 className="text-xs font-semibold text-[#fafafa]">New Collection</h4>
+                <h4 className="text-xs font-semibold text-[#fafafa]">{tr("New Collection")}</h4>
                 <div className="flex items-center gap-2">
                   <input
                     value={newCollectionName}
                     onChange={e => setNewCollectionName(e.target.value)}
-                    placeholder="Collection name (e.g., Mounts)"
+                    placeholder={tr("Collection name (e.g., Mounts)")}
                     className="flex-1 px-3 py-2 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#3f3f46]"
                     autoFocus
                     onKeyDown={e => {
                       if (e.key === "Enter" && newCollectionName.trim()) {
                         createCollection(serverId!, newCollectionName.trim(), currentServer?.owner_id)
-                          .then(() => { queryClient.invalidateQueries({ queryKey: ["collections", serverId] }); setShowCreateCollection(false); setNewCollectionName(""); toast("success", "Collection created!"); })
-                          .catch(() => toast("error", "Failed to create collection"));
+                          .then(() => { queryClient.invalidateQueries({ queryKey: ["collections", serverId] }); setShowCreateCollection(false); setNewCollectionName(""); toast("success", tr("Collection created!")); })
+                          .catch(() => toast("error", tr("Failed to create collection")));
                       }
                     }}
                   />
@@ -1094,34 +1089,32 @@ function InventoryViewContent() {
                     onClick={() => {
                       if (!newCollectionName.trim()) return;
                       createCollection(serverId!, newCollectionName.trim(), currentServer?.owner_id)
-                        .then(() => { queryClient.invalidateQueries({ queryKey: ["collections", serverId] }); setShowCreateCollection(false); setNewCollectionName(""); toast("success", "Collection created!"); })
-                        .catch(() => toast("error", "Failed to create collection"));
+                        .then(() => { queryClient.invalidateQueries({ queryKey: ["collections", serverId] }); setShowCreateCollection(false); setNewCollectionName(""); toast("success", tr("Collection created!")); })
+                        .catch(() => toast("error", tr("Failed to create collection")));
                     }}
                     className="px-3 py-2 rounded-lg text-xs font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition"
-                  >Create</button>
-                  <button onClick={() => { setShowCreateCollection(false); setNewCollectionName(""); }} className="px-3 py-2 rounded-lg text-xs font-medium bg-[#27272a] text-[#d4d4d8] hover:bg-[#3f3f46] transition">Cancel</button>
+                  >{tr("Create")}</button>
+                  <button onClick={() => { setShowCreateCollection(false); setNewCollectionName(""); }} className="px-3 py-2 rounded-lg text-xs font-medium bg-[#27272a] text-[#d4d4d8] hover:bg-[#3f3f46] transition">{tr("Cancel")}</button>
                 </div>
               </div>
             )}
 
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2">
-                <Star className="w-4 h-4 text-[#f59e0b]" />Item Collections
-              </h3>
+                <Star className="w-4 h-4 text-[#f59e0b]" />{tr("Item Collections")}</h3>
               {canManageItems && (
               <button
                 onClick={() => setShowCreateCollection(true)}
                 className="flex items-center gap-2 px-3 py-2.5 bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] rounded-xl text-xs font-medium transition"
               >
-                <Plus className="w-3.5 h-3.5" />New Collection
-              </button>
+                <Plus className="w-3.5 h-3.5" />{tr("New Collection")}</button>
               )}
             </div>
 
             {collectionsLoading ? (
               <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 text-[#71717a] animate-spin" /></div>
             ) : collections.length === 0 ? (
-              <p className="text-sm text-[#71717a] text-center py-8">No collections yet. Create one to get started.</p>
+              <p className="text-sm text-[#71717a] text-center py-8">{tr("No collections yet. Create one to get started.")}</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {collections.map(c => {
@@ -1147,7 +1140,7 @@ function InventoryViewContent() {
                         </div>
                         <div>
                           <h4 className="text-sm font-semibold text-[#fafafa] leading-tight">{c.name}</h4>
-                          <p className="text-[11px] text-[#52525b] mt-0.5">{totalItems} item{totalItems !== 1 ? "s" : ""}{playerCount != null ? ` · ${playerCount} player${playerCount !== 1 ? "s" : ""}` : ""}</p>
+                          <p className="text-[11px] text-[#52525b] mt-0.5">{trj("{totalItems} item{v1}{v2}", { totalItems, v1: totalItems !== 1 ? "s" : "", v2: playerCount != null ? tr(" · {playerCount} player{v1}", { playerCount, v1: playerCount !== 1 ? "s" : "" }) : "" })}</p>
                         </div>
                       </div>
                       {/* Item previews */}
@@ -1163,9 +1156,7 @@ function InventoryViewContent() {
                             );
                           })}
                           {totalItems > 4 && (
-                            <span className="inline-flex items-center text-[11px] font-medium px-2 py-1 rounded-lg border border-[#27272a] bg-[#09090b] text-[#52525b]">
-                              +{totalItems - 4} more
-                            </span>
+                            <span className="inline-flex items-center text-[11px] font-medium px-2 py-1 rounded-lg border border-[#27272a] bg-[#09090b] text-[#52525b]">{trj("+{v1} more", { v1: totalItems - 4 })}</span>
                           )}
                         </div>
                       )}
@@ -1177,15 +1168,13 @@ function InventoryViewContent() {
                         onClick={(e) => { e.stopPropagation(); setSelectedCollection(c.id); setCollectionMode("view"); }}
                         className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a]/50 transition-colors"
                       >
-                        <Eye className="w-3.5 h-3.5" />Items
-                      </button>
+                        <Eye className="w-3.5 h-3.5" />{tr("Items")}</button>
                       )}
                       <button
                         onClick={(e) => { e.stopPropagation(); setSelectedCollection(c.id); setCollectionMode("matrix"); }}
                         className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a]/50 transition-colors"
                       >
-                        <BarChart3 className="w-3.5 h-3.5" />Matrix
-                      </button>
+                        <BarChart3 className="w-3.5 h-3.5" />{tr("Matrix")}</button>
                       {canManageItems && (
                       <button
                         onClick={(e) => {
@@ -1194,8 +1183,7 @@ function InventoryViewContent() {
                         }}
                         className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 text-[11px] font-medium text-[#52525b] hover:text-[#f87171] hover:bg-[#f87171]/5 transition-colors"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />Delete
-                      </button>
+                        <Trash2 className="w-3.5 h-3.5" />{tr("Delete")}</button>
                       )}
                     </div>
                   </div>
@@ -1240,20 +1228,20 @@ function InventoryViewContent() {
                 <button onClick={() => { setCollectionMode("list"); setSelectedCollection(null); setCollectionItemSearch(""); setCollCatFilter(""); setCollRarityFilter(""); }} className="p-1 text-[#a1a1aa] hover:text-[#fafafa] transition"><ArrowLeft className="w-4 h-4" /></button>
                 <div>
                   <h3 className="text-sm font-semibold text-[#fafafa]">{currentCollection?.name}</h3>
-                  <p className="text-[11px] text-[#52525b]">{collItems.length} item{collItems.length !== 1 ? "s" : ""} in collection</p>
+                  <p className="text-[11px] text-[#52525b]">{trj("{length} item{v1} in collection", { length: collItems.length, v1: collItems.length !== 1 ? "s" : "" })}</p>
                 </div>
                 <div className="flex-1" />
                 <button
                   onClick={() => setCollectionMode("matrix")}
                   className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#27272a] text-[#d4d4d8] hover:bg-[#3f3f46] transition"
-                ><BarChart3 className="w-3 h-3" />View Matrix</button>
+                ><BarChart3 className="w-3 h-3" />{tr("View Matrix")}</button>
               </div>
 
               {/* Items already in collection */}
               <div>
-                <h4 className="text-xs font-semibold text-[#d4d4d8] mb-2">Collection Items ({collItemsWithData.length})</h4>
+                <h4 className="text-xs font-semibold text-[#d4d4d8] mb-2">{trj("Collection Items ({length})", { length: collItemsWithData.length })}</h4>
                 {collItemsWithData.length === 0 ? (
-                  <p className="text-xs text-[#52525b] py-4">No items in this collection yet.</p>
+                  <p className="text-xs text-[#52525b] py-4">{tr("No items in this collection yet.")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {collItemsWithData
@@ -1281,7 +1269,7 @@ function InventoryViewContent() {
                               }}
                               disabled={isFirst}
                               className="px-1 py-1 text-[#52525b] hover:text-[#d4d4d8] disabled:opacity-30 disabled:cursor-default transition"
-                              title="Move up"
+                              title={tr("Move up")}
                             ><ChevronUp className="w-3 h-3" /></button>
                             <button
                               onClick={async () => {
@@ -1297,12 +1285,12 @@ function InventoryViewContent() {
                               }}
                               disabled={isLast}
                               className="px-1 py-1 text-[#52525b] hover:text-[#d4d4d8] disabled:opacity-30 disabled:cursor-default transition border-t border-[#27272a]"
-                              title="Move down"
+                              title={tr("Move down")}
                             ><ChevronDown className="w-3 h-3" /></button>
                           </span>
                           <span className="flex items-center gap-2 px-2.5 py-1.5">
                             {ci.item?.image_url && <img src={ci.item.image_url} alt="" className="w-5 h-5 rounded object-cover" />}
-                            {ci.item?.name ?? "Unknown"}
+                            {ci.item?.name ?? tr("Unknown")}
                           </span>
                           <button
                             onClick={() => {
@@ -1322,7 +1310,7 @@ function InventoryViewContent() {
               {/* Available items to add */}
               <div>
                 <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                  <h4 className="text-xs font-semibold text-[#d4d4d8]">Catalog Items</h4>
+                  <h4 className="text-xs font-semibold text-[#d4d4d8]">{tr("Catalog Items")}</h4>
                   <div className="flex items-center gap-2 flex-wrap">
                     {/* Category filter */}
                     <select
@@ -1330,10 +1318,10 @@ function InventoryViewContent() {
                       onChange={e => setCollCatFilter(e.target.value)}
                       className="text-[11px] bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] px-2.5 py-1.5 focus:outline-none focus:border-[#3f3f46]"
                     >
-                      <option value="">All Categories</option>
+                      <option value="">{tr("All Categories")}</option>
                       {topCategories.map((tc: any) => (
                         <optgroup key={tc.id} label={tc.name}>
-                          <option value={tc.id}>{tc.name} (all)</option>
+                          <option value={tc.id}>{trj("{name} (all)", { name: tc.name })}</option>
                           {subCategories.filter((sc: any) => sc.parent_id === tc.id).map((sc: any) => (
                             <option key={sc.id} value={sc.id}>  {sc.name}</option>
                           ))}
@@ -1346,7 +1334,7 @@ function InventoryViewContent() {
                       onChange={e => setCollRarityFilter(e.target.value)}
                       className="text-[11px] bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] px-2.5 py-1.5 focus:outline-none focus:border-[#3f3f46]"
                     >
-                      <option value="">All Rarities</option>
+                      <option value="">{tr("All Rarities")}</option>
                       {RARITY_ORDER.filter(r => collRarities.includes(r)).map(r => (
                         <option key={r} value={r} className="capitalize">{r}</option>
                       ))}
@@ -1358,7 +1346,7 @@ function InventoryViewContent() {
                           ref={collectionItemSearchRef}
                           value={collectionItemSearch}
                           onChange={e => setCollectionItemSearch(e.target.value)}
-                          placeholder="Search name..."
+                          placeholder={tr("Search name...")}
                           className="w-36 pl-6 pr-6 py-1 text-[11px] bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#3f3f46] animate-slide-up"
                           autoFocus
                         />
@@ -1369,7 +1357,7 @@ function InventoryViewContent() {
                         )}
                       </div>
                     ) : (
-                      <button onClick={() => setCollectionItemSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title="Search">
+                      <button onClick={() => setCollectionItemSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title={tr("Search")}>
                         <Search className="w-3.5 h-3.5" />
                       </button>
                     )}
@@ -1386,20 +1374,20 @@ function InventoryViewContent() {
                           if (isAlreadyAdded) return;
                           const collName = collections.find(c => c.id === selectedCollection)?.name;
                           addItemToCollection(selectedCollection!, item.id, serverId!, item.name, collName)
-                            .then(() => { invalidateCollectionItems(); toast("success", `Added ${item.name}`); })
-                            .catch(() => toast("error", "Failed to add item"));
+                            .then(() => { invalidateCollectionItems(); toast("success", tr("Added {name}", { name: item.name })); })
+                            .catch(() => toast("error", tr("Failed to add item")));
                         }}
                         disabled={isAlreadyAdded}
                         className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-lg border transition text-left ${isAlreadyAdded ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-400/50 cursor-default" : "border-[#27272a] bg-[#18181b] hover:border-[#3f3f46] cursor-pointer"}`}
                         style={{ color: isAlreadyAdded ? undefined : rc }}
-                        title={isAlreadyAdded ? `${item.name} — already in collection` : item.name}
+                        title={isAlreadyAdded ? tr("{name} — already in collection", { name: item.name }) : item.name}
                       >
                         {isAlreadyAdded ? <Check className="w-3 h-3 shrink-0" /> : <Plus className="w-3 h-3 shrink-0" />}
                         <span className="truncate max-w-[150px]">{item.name}</span>
                       </button>
                     );
                   })}
-                  {filteredAvailable.length === 0 && <p className="text-xs text-[#52525b] py-2 w-full">No matching items.</p>}
+                  {filteredAvailable.length === 0 && <p className="text-xs text-[#52525b] py-2 w-full">{tr("No matching items.")}</p>}
                 </div>
               </div>
             </div>
@@ -1449,8 +1437,8 @@ function InventoryViewContent() {
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button onClick={() => { setCollectionMode(canManageItems ? "view" : "list"); if (!canManageItems) setSelectedCollection(null); }} className="p-1 text-[#a1a1aa] hover:text-[#fafafa] transition"><ArrowLeft className="w-4 h-4" /></button>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#fafafa]">{currentCollection?.name} — Ownership</h3>
-                  <p className="text-[11px] text-[#52525b]">{sortedPlayers.length} / {playersWithOwnership.length} players · {matrixItems.length} items</p>
+                  <h3 className="text-sm font-semibold text-[#fafafa]">{trj("{name} — Ownership", { name: currentCollection?.name })}</h3>
+                  <p className="text-[11px] text-[#52525b]">{trj("{length} / {length2} players · {length3} items", { length: sortedPlayers.length, length2: playersWithOwnership.length, length3: matrixItems.length })}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <select
@@ -1462,15 +1450,15 @@ function InventoryViewContent() {
                     }}
                     className="text-[11px] bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] px-2.5 py-1.5 focus:outline-none focus:border-[#3f3f46]"
                   >
-                    <option value="">All Guilds</option>
+                    <option value="">{tr("All Guilds")}</option>
                     {guildNames.map(g => (
                       <option key={g} value={g}>{g}</option>
                     ))}
                   </select>
                   <div className="flex items-center gap-2 text-[11px] flex-wrap">
-                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border border-emerald-500/20 bg-emerald-500/10 shrink-0" /> Distributed</span>
-                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border border-amber-500/20 bg-amber-500/10 shrink-0" /> Manual</span>
-                    <span className="text-[#52525b] hidden sm:inline">Click cells to toggle</span>
+                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border border-emerald-500/20 bg-emerald-500/10 shrink-0" />{" "}{tr("Distributed")}</span>
+                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border border-amber-500/20 bg-amber-500/10 shrink-0" />{" "}{tr("Manual")}</span>
+                    <span className="text-[#52525b] hidden sm:inline">{tr("Click cells to toggle")}</span>
                   </div>
                 </div>
                 {matrixPlayerSearchOpen ? (
@@ -1481,7 +1469,7 @@ function InventoryViewContent() {
                       type="text"
                       value={matrixPlayerSearch}
                       onChange={(e) => setMatrixPlayerSearch(e.target.value)}
-                      placeholder="Search player…"
+                      placeholder={tr("Search player…")}
                       className="w-36 sm:w-48 pl-9 pr-9 py-1.5 sm:py-2 text-xs sm:text-sm bg-[#18181b] border border-[#27272a] rounded-xl text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b] animate-slide-up"
                       autoFocus
                     />
@@ -1492,14 +1480,14 @@ function InventoryViewContent() {
                     )}
                   </div>
                 ) : (
-                  <button onClick={() => setMatrixPlayerSearchOpen(true)} className="sm:ml-auto p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title="Search">
+                  <button onClick={() => setMatrixPlayerSearchOpen(true)} className="sm:ml-auto p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title={tr("Search")}>
                     <Search className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
               {matrixItems.length === 0 ? (
-                <p className="text-sm text-[#52525b] text-center py-8">Add items to this collection first.</p>
+                <p className="text-sm text-[#52525b] text-center py-8">{tr("Add items to this collection first.")}</p>
               ) : (
                 <div className="bg-[#18181b] border border-[#27272a] rounded-xl overflow-auto max-h-[calc(100vh-220px)]">
                     <table className="w-full text-xs">
@@ -1510,17 +1498,13 @@ function InventoryViewContent() {
                               <button
                                 onClick={() => setMatrixSort(ms => ms === "name" ? "owned-desc" : ms === "owned-desc" ? "owned-asc" : ms === "owned-asc" ? "cp-desc" : ms === "cp-desc" ? "cp-asc" : "name")}
                                 className="flex items-center gap-1 hover:text-[#d4d4d8] transition"
-                              >
-                                Player
-                                {matrixSort === "name" ? <ChevronUp className="w-3 h-3 opacity-30" /> : matrixSort === "owned-desc" ? <ChevronDown className="w-3 h-3" /> : matrixSort === "owned-asc" ? <ChevronUp className="w-3 h-3" /> : matrixSort === "cp-desc" ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                              >{tr("Player")}{matrixSort === "name" ? <ChevronUp className="w-3 h-3 opacity-30" /> : matrixSort === "owned-desc" ? <ChevronDown className="w-3 h-3" /> : matrixSort === "owned-asc" ? <ChevronUp className="w-3 h-3" /> : matrixSort === "cp-desc" ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
                               </button>
                               <span className="w-px h-3 bg-[#27272a]" />
                               <button
                                 onClick={() => setMatrixSort(ms => ms === "cp-desc" ? "cp-asc" : ms === "cp-asc" ? "name" : "cp-desc")}
                                 className="flex items-center gap-1 hover:text-[#d4d4d8] transition"
-                              >
-                                CP
-                                {matrixSort === "cp-desc" ? <ChevronDown className="w-3 h-3" /> : matrixSort === "cp-asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronUp className="w-3 h-3 opacity-30" />}
+                              >{tr("CP")}{matrixSort === "cp-desc" ? <ChevronDown className="w-3 h-3" /> : matrixSort === "cp-asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronUp className="w-3 h-3 opacity-30" />}
                               </button>
                             </div>
                           </th>
@@ -1552,7 +1536,7 @@ function InventoryViewContent() {
                       </thead>
                       <tbody>
                         {sortedPlayers.length === 0 ? (
-                          <tr><td colSpan={matrixItems.length + 1} className="text-center py-8 text-[#52525b]">No players in this guild.</td></tr>
+                          <tr><td colSpan={matrixItems.length + 1} className="text-center py-8 text-[#52525b]">{tr("No players in this guild.")}</td></tr>
                         ) : (
                           sortedPlayers.map((p, i) => {
                             return (
@@ -1590,7 +1574,7 @@ function InventoryViewContent() {
                                       setMatrixDistributeSearch("");
                                     }}
                                     className="ml-auto p-0.5 rounded text-[#52525b] hover:text-[#fafafa] hover:bg-[#27272a] transition opacity-0 group-hover:opacity-100"
-                                    title="Distribute item"
+                                    title={tr("Distribute item")}
                                   >
                                     <Plus className="w-3 h-3" />
                                   </button>
@@ -1618,9 +1602,9 @@ function InventoryViewContent() {
                                       queryClient.invalidateQueries({ queryKey: ["manualOwnership", selectedCollection] });
                                     } : undefined}
                                     className={`text-[11px] font-medium px-1.5 py-0.5 rounded border transition ${canManageItems ? "cursor-pointer" : "cursor-default"} ${isManual ? "text-amber-400 bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20" : isDistributed ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/20" : "text-[#3f3f46] hover:text-[#a1a1aa] border-transparent hover:border-[#3f3f46]"}`}
-                                    title={isManual ? "Manual ✓ — click to remove" : isDistributed ? "Distributed ✓ — click to mark not owned" : "Not owned — click to mark owned"}
+                                    title={isManual ? tr("Manual ✓ — click to remove") : isDistributed ? tr("Distributed ✓ — click to mark not owned") : tr("Not owned — click to mark owned")}
                                   >
-                                    {isManual ? "✎ Owned" : isDistributed ? "✓ Owned" : "—"}
+                                    {isManual ? tr("✎ Owned") : isDistributed ? tr("✓ Owned") : "—"}
                                   </button>
                                 </td>
                                 );
@@ -1651,7 +1635,7 @@ function InventoryViewContent() {
                   ref={histSearchRef}
                   value={histSearch}
                   onChange={(e) => setHistSearch(e.target.value)}
-                  placeholder="Search by item or player name..."
+                  placeholder={tr("Search by item or player name...")}
                   className="w-full pl-9 pr-9 py-2 sm:py-2.5 bg-[#18181b] border border-[#27272a] rounded-xl text-xs sm:text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b] animate-slide-up"
                   autoFocus
                 />
@@ -1662,7 +1646,7 @@ function InventoryViewContent() {
                 )}
               </div>
             ) : (
-              <button onClick={() => setHistSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title="Search">
+              <button onClick={() => setHistSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title={tr("Search")}>
                 <Search className="w-3.5 h-3.5" />
               </button>
             )}
@@ -1673,9 +1657,7 @@ function InventoryViewContent() {
                   className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${
                     !histRarityFilter ? "bg-[#fafafa] text-[#09090b]" : "bg-[#27272a] text-[#a1a1aa] hover:text-[#e4e4e7]"
                   }`}
-                >
-                  All
-                </button>
+                >{tr("All")}</button>
                 {availableRarities.map(r => {
                   const color = colorMap[r as ItemRarity] || "#71717a";
                   return (
@@ -1702,8 +1684,8 @@ function InventoryViewContent() {
           ) : groupEntries.length === 0 ? (
             <div className="text-center py-16">
               <History className="w-12 h-12 text-[#27272a] mx-auto mb-3" />
-              <p className="text-sm text-[#52525b]">{histSearch || histRarityFilter ? "No matches." : "No distributions yet."}</p>
-              <p className="text-xs text-[#3f3f46] mt-1">Items given to players will appear here.</p>
+              <p className="text-sm text-[#52525b]">{histSearch || histRarityFilter ? tr("No matches.") : tr("No distributions yet.")}</p>
+              <p className="text-xs text-[#3f3f46] mt-1">{tr("Items given to players will appear here.")}</p>
             </div>
           ) : (
             <>
@@ -1712,7 +1694,7 @@ function InventoryViewContent() {
                 <div className="flex items-center gap-3 mb-3">
                   <div className="h-px flex-1 bg-[#27272a]" />
                   <span className="text-[11px] text-[#52525b] font-medium uppercase tracking-wider shrink-0">{date}</span>
-                  <span className="text-[11px] text-[#3f3f46]">{dists.length} distribution{dists.length !== 1 ? "s" : ""}</span>
+                  <span className="text-[11px] text-[#3f3f46]">{trj("{length} distribution{v1}", { length: dists.length, v1: dists.length !== 1 ? "s" : "" })}</span>
                   <div className="h-px flex-1 bg-[#27272a]" />
                 </div>
                 <div className="space-y-1.5">
@@ -1731,8 +1713,8 @@ function InventoryViewContent() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium truncate" style={{ color: rc }}>{item?.name ?? "Unknown Item"}</p>
-                            <span className="text-[11px] text-[#52525b] font-mono shrink-0">x{d.quantity}</span>
+                            <p className="text-sm font-medium truncate" style={{ color: rc }}>{item?.name ?? tr("Unknown Item")}</p>
+                            <span className="text-[11px] text-[#52525b] font-mono shrink-0">{trj("x{quantity}", { quantity: d.quantity })}</span>
                           </div>
                           <div className="flex items-center gap-2 mt-0.5">
                             <span className="text-[11px] text-[#71717a]">→</span>
@@ -1756,7 +1738,7 @@ function InventoryViewContent() {
                         <button
                           onClick={() => { setDeleteConfirm({ distId: d.id, itemId: d.item_id, auctionId: d.auction_id ?? null, itemName: item?.name ?? "Unknown" }); setDeleteConfirmName(""); }}
                           className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-[#52525b] hover:text-red-400 hover:bg-red-400/10 transition-all shrink-0"
-                          title="Delete distribution"
+                          title={tr("Delete distribution")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1779,7 +1761,7 @@ function InventoryViewContent() {
       {/* ── Recipients Tab ── */}
       {tab === "recipients" && (() => {
         if (distLoading || itemsLoading || membersLoading) {
-          return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 text-[#a1a1aa] animate-spin" /><span className="ml-3 text-sm text-[#71717a]">Loading recipients...</span></div>;
+          return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 text-[#a1a1aa] animate-spin" /><span className="ml-3 text-sm text-[#71717a]">{tr("Loading recipients...")}</span></div>;
         }
         // Group distributions by player, keyed on member id wherever there is one:
         // rows carry the name as it stood at distribution time, so keying on the name
@@ -1866,10 +1848,8 @@ function InventoryViewContent() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2 shrink-0">
-                <Users className="w-4 h-4 text-[#a1a1aa]" />
-                All Recipients
-              </h3>
-              <span className="text-xs text-[#52525b] font-mono shrink-0">{filteredPlayers.length} / {players.length} players</span>
+                <Users className="w-4 h-4 text-[#a1a1aa]" />{tr("All Recipients")}</h3>
+              <span className="text-xs text-[#52525b] font-mono shrink-0">{trj("{length} / {length2} players", { length: filteredPlayers.length, length2: players.length })}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -1881,7 +1861,7 @@ function InventoryViewContent() {
                 }}
                 className="text-xs sm:text-sm bg-[#18181b] border border-[#27272a] rounded-xl text-[#fafafa] px-2.5 sm:px-3 py-1.5 sm:py-2.5 focus:outline-none focus:border-[#52525b]"
               >
-                <option value="">All Guilds</option>
+                <option value="">{tr("All Guilds")}</option>
                 {guildNames.map(g => (
                   <option key={g} value={g}>{g}</option>
                 ))}
@@ -1891,11 +1871,11 @@ function InventoryViewContent() {
                 onChange={(e) => setRecipientSort(e.target.value)}
                 className="text-xs sm:text-sm bg-[#18181b] border border-[#27272a] rounded-xl text-[#fafafa] px-2.5 sm:px-3 py-1.5 sm:py-2.5 focus:outline-none focus:border-[#52525b]"
               >
-                <option value="chrono">Chronological</option>
-                <option value="name-asc">Name A→Z</option>
-                <option value="name-desc">Name Z→A</option>
-                <option value="rarity">Rarity ↑</option>
-                <option value="rarity-desc">Rarity ↓</option>
+                <option value="chrono">{tr("Chronological")}</option>
+                <option value="name-asc">{tr("Name A→Z")}</option>
+                <option value="name-desc">{tr("Name Z→A")}</option>
+                <option value="rarity">{tr("Rarity ↑")}</option>
+                <option value="rarity-desc">{tr("Rarity ↓")}</option>
               </select>
               <select
                 value={recipientDateGroup}
@@ -1905,9 +1885,9 @@ function InventoryViewContent() {
                 }}
                 className="text-xs sm:text-sm bg-[#18181b] border border-[#27272a] rounded-xl text-[#fafafa] px-2.5 sm:px-3 py-1.5 sm:py-2.5 focus:outline-none focus:border-[#52525b]"
               >
-                <option value="none">No Grouping</option>
-                <option value="day">Group by Day</option>
-                <option value="3days">Group by 3 Days</option>
+                <option value="none">{tr("No Grouping")}</option>
+                <option value="day">{tr("Group by Day")}</option>
+                <option value="3days">{tr("Group by 3 Days")}</option>
               </select>
               {recipientSearchOpen ? (
                 <div className="relative sm:ml-auto">
@@ -1916,7 +1896,7 @@ function InventoryViewContent() {
                     ref={recipientSearchRef}
                     value={recipientSearch}
                     onChange={(e) => setRecipientSearch(e.target.value)}
-                    placeholder="Search player..."
+                    placeholder={tr("Search player...")}
                     className="w-36 sm:w-48 pl-9 pr-9 py-1.5 sm:py-2.5 text-xs sm:text-sm bg-[#18181b] border border-[#27272a] rounded-xl text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b] animate-slide-up"
                     autoFocus
                   />
@@ -1927,14 +1907,14 @@ function InventoryViewContent() {
                   )}
                 </div>
               ) : (
-                <button onClick={() => setRecipientSearchOpen(true)} className="sm:ml-auto p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title="Search">
+                <button onClick={() => setRecipientSearchOpen(true)} className="sm:ml-auto p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title={tr("Search")}>
                   <Search className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           </div>
           {filteredPlayers.length === 0 ? (
-            <p className="text-sm text-[#52525b] text-center py-12">{recipientSearch || recipientGuildFilter ? "No players match." : "No distribution data yet."}</p>
+            <p className="text-sm text-[#52525b] text-center py-12">{recipientSearch || recipientGuildFilter ? tr("No players match.") : tr("No distribution data yet.")}</p>
           ) : (
             <div className="bg-[#18181b] border border-[#27272a] rounded-xl overflow-hidden">
               <div className="overflow-x-auto">
@@ -1942,12 +1922,10 @@ function InventoryViewContent() {
                   <thead>
                     <tr className="border-b border-[#27272a]">
                       <th className="text-left px-4 py-2.5 text-[11px] text-[#71717a] uppercase tracking-wider font-medium w-36 cursor-pointer select-none hover:text-[#fafafa] transition" onClick={() => setRecipientPlayerSort(s => s === "most" ? "name-asc" : "most")}>
-                        <span className="flex items-center gap-1">
-                          Name
-                          {recipientPlayerSort === "name-asc" ? <ChevronUp className="w-3 h-3" /> : <ArrowUpDown className="w-3 h-3 opacity-40" />}
+                        <span className="flex items-center gap-1">{tr("Name")}{recipientPlayerSort === "name-asc" ? <ChevronUp className="w-3 h-3" /> : <ArrowUpDown className="w-3 h-3 opacity-40" />}
                         </span>
                       </th>
-                      <th className="text-left px-4 py-2.5 text-[11px] text-[#71717a] uppercase tracking-wider font-medium">Items Received</th>
+                      <th className="text-left px-4 py-2.5 text-[11px] text-[#71717a] uppercase tracking-wider font-medium">{tr("Items Received")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1988,8 +1966,8 @@ function InventoryViewContent() {
                                     return (
                                       <span key={d.id} className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded border border-[#27272a]" style={{ color: rc }}>
                                         {item?.image_url && <img src={item.image_url} alt={item.name} className="w-3.5 h-3.5 rounded object-cover" style={{ backgroundColor: rc + "20" }} />}
-                                        <span className="capitalize truncate max-w-[120px]">{item?.name ?? "Unknown"}</span>
-                                        {d.quantity > 1 && <span className="font-mono opacity-70">x{d.quantity}</span>}
+                                        <span className="capitalize truncate max-w-[120px]">{item?.name ?? tr("Unknown")}</span>
+                                        {d.quantity > 1 && <span className="font-mono opacity-70">{trj("x{quantity}", { quantity: d.quantity })}</span>}
                                       </span>
                                     );
                                   })}
@@ -2012,20 +1990,20 @@ function InventoryViewContent() {
                                   };
 
                                   const formatDateLabel = (dateKey: string) => {
-                                    if (dateKey === "Unknown") return "Unknown Date";
+                                    if (dateKey === "Unknown") return tr("Unknown Date");
                                     const [y, m, d] = dateKey.split("-").map(Number);
                                     const date = new Date(y, m - 1, d);
                                     if (recipientDateGroup === "3days") {
                                       const end = new Date(y, m - 1, Math.min(d + 2, new Date(y, m, 0).getDate()));
                                       const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-                                      return `${date.toLocaleDateString("en-US", opts)} — ${end.toLocaleDateString("en-US", opts)}`;
+                                      return `${date.toLocaleDateString(LOCALE, opts)} — ${end.toLocaleDateString(LOCALE, opts)}`;
                                     }
                                     const today = new Date();
                                     const yesterday = new Date(today);
                                     yesterday.setDate(yesterday.getDate() - 1);
                                     if (dateKey === today.toISOString().slice(0, 10)) return "Today";
                                     if (dateKey === yesterday.toISOString().slice(0, 10)) return "Yesterday";
-                                    return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+                                    return date.toLocaleDateString(LOCALE, { weekday: "short", month: "short", day: "numeric" });
                                   };
 
                                   const groups = new Map<string, Distribution[]>();
@@ -2048,8 +2026,8 @@ function InventoryViewContent() {
                                           return (
                                             <span key={d.id} className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded border border-[#27272a]" style={{ color: rc }}>
                                               {item?.image_url && <img src={item.image_url} alt={item.name} className="w-3.5 h-3.5 rounded object-cover" style={{ backgroundColor: rc + "20" }} />}
-                                              <span className="capitalize truncate max-w-[120px]">{item?.name ?? "Unknown"}</span>
-                                              {d.quantity > 1 && <span className="font-mono opacity-70">x{d.quantity}</span>}
+                                              <span className="capitalize truncate max-w-[120px]">{item?.name ?? tr("Unknown")}</span>
+                                              {d.quantity > 1 && <span className="font-mono opacity-70">{trj("x{quantity}", { quantity: d.quantity })}</span>}
                                             </span>
                                           );
                                         })}
@@ -2075,16 +2053,14 @@ function InventoryViewContent() {
       {/* â”€â”€ Analytics Tab â”€â”€ */}
       {tab === "analytics" && (() => {
         if (distLoading || itemsLoading) {
-          return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 text-[#a1a1aa] animate-spin" /><span className="ml-3 text-sm text-[#71717a]">Loading analytics...</span></div>;
+          return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 text-[#a1a1aa] animate-spin" /><span className="ml-3 text-sm text-[#71717a]">{tr("Loading analytics...")}</span></div>;
         }
         return (
         <div className="space-y-4">
           {/* Category Distribution Chart */}
           <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4">
             <h3 className="text-sm font-semibold text-[#fafafa] mb-4 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[#a1a1aa]" />
-              Items Distributed per Day
-            </h3>
+              <BarChart3 className="w-4 h-4 text-[#a1a1aa]" />{tr("Items Distributed per Day")}</h3>
             {(() => {
               // Compute daily distribution counts per category
               const dateMap = new Map<string, Map<string, number>>(); // date -> category -> count
@@ -2112,7 +2088,7 @@ function InventoryViewContent() {
               const dates = [...dateMap.keys()].sort();
               const allCategories = [...new Set([...dateMap.values()].flatMap(m => [...m.keys()]))].sort();
 
-              if (dates.length === 0) return <p className="text-sm text-[#52525b] text-center py-8">No data yet.</p>;
+              if (dates.length === 0) return <p className="text-sm text-[#52525b] text-center py-8">{tr("No data yet.")}</p>;
 
               // Build series data per category
               const CAT_COLORS = ["#a78bfa", "#fbbf24", "#34d399", "#60a5fa", "#f87171", "#fb923c", "#e879f9", "#2dd4bf"];
@@ -2133,9 +2109,7 @@ function InventoryViewContent() {
             <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2">
-                  <Package className="w-4 h-4 text-[#a1a1aa]" />
-                  Most Distributed Items
-                </h3>
+                  <Package className="w-4 h-4 text-[#a1a1aa]" />{tr("Most Distributed Items")}</h3>
                 {analyticsItemSearchOpen ? (
                   <div className="relative">
                     <Search className="w-3 h-3 text-[#52525b] absolute left-2 top-1/2 -translate-y-1/2" />
@@ -2143,7 +2117,7 @@ function InventoryViewContent() {
                       ref={analyticsItemSearchRef}
                       value={analyticsItemSearch}
                       onChange={(e) => setAnalyticsItemSearch(e.target.value)}
-                      placeholder="Search..."
+                      placeholder={tr("Search...")}
                       className="w-28 pl-6 pr-6 py-1 text-[11px] bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#3f3f46] animate-slide-up"
                       autoFocus
                     />
@@ -2154,7 +2128,7 @@ function InventoryViewContent() {
                     )}
                   </div>
                 ) : (
-                  <button onClick={() => setAnalyticsItemSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title="Search">
+                  <button onClick={() => setAnalyticsItemSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title={tr("Search")}>
                     <Search className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -2164,7 +2138,7 @@ function InventoryViewContent() {
                   ? itemStats.filter(s => s.item_name.toLowerCase().includes(analyticsItemSearch.toLowerCase()))
                   : itemStats;
                 if (list.length === 0) {
-                  return <p className="text-sm text-[#52525b] text-center py-8">{analyticsItemSearch ? "No items match." : "No data yet."}</p>;
+                  return <p className="text-sm text-[#52525b] text-center py-8">{analyticsItemSearch ? tr("No items match.") : tr("No data yet.")}</p>;
                 }
                 const maxQty = list[0]?.total_quantity || 1;
                 return (
@@ -2186,7 +2160,7 @@ function InventoryViewContent() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between mb-0.5">
                             <p className="text-xs truncate" style={{ color: rc }}>{stat.item_name}</p>
-                            <span className="text-xs font-mono font-semibold text-[#a1a1aa] shrink-0 ml-2">x{stat.total_quantity}</span>
+                            <span className="text-xs font-mono font-semibold text-[#a1a1aa] shrink-0 ml-2">{trj("x{total_quantity}", { total_quantity: stat.total_quantity })}</span>
                           </div>
                           <div className="h-1 bg-[#27272a] rounded-full overflow-hidden">
                             <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: rc, opacity: 0.65 }} />
@@ -2204,9 +2178,7 @@ function InventoryViewContent() {
             <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2">
-                  <Gift className="w-4 h-4 text-[#a1a1aa]" />
-                  Top Recipients
-                </h3>
+                  <Gift className="w-4 h-4 text-[#a1a1aa]" />{tr("Top Recipients")}</h3>
                 {analyticsRecipientSearchOpen ? (
                   <div className="relative">
                     <Search className="w-3 h-3 text-[#52525b] absolute left-2 top-1/2 -translate-y-1/2" />
@@ -2214,7 +2186,7 @@ function InventoryViewContent() {
                       ref={analyticsRecipientSearchRef}
                       value={analyticsRecipientSearch}
                       onChange={(e) => setAnalyticsRecipientSearch(e.target.value)}
-                      placeholder="Search..."
+                      placeholder={tr("Search...")}
                       className="w-28 pl-6 pr-6 py-1 text-[11px] bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#3f3f46] animate-slide-up"
                       autoFocus
                     />
@@ -2225,7 +2197,7 @@ function InventoryViewContent() {
                     )}
                   </div>
                 ) : (
-                  <button onClick={() => setAnalyticsRecipientSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title="Search">
+                  <button onClick={() => setAnalyticsRecipientSearchOpen(true)} className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition shrink-0" title={tr("Search")}>
                     <Search className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -2235,7 +2207,7 @@ function InventoryViewContent() {
                   ? topRecipients.filter(r => r.player_name.toLowerCase().includes(analyticsRecipientSearch.toLowerCase()))
                   : topRecipients;
                 if (list.length === 0) {
-                  return <p className="text-sm text-[#52525b] text-center py-8">{analyticsRecipientSearch ? "No matches." : "No data yet."}</p>;
+                  return <p className="text-sm text-[#52525b] text-center py-8">{analyticsRecipientSearch ? tr("No matches.") : tr("No data yet.")}</p>;
                 }
                 const maxItems = list[0]?.total_items || 1;
                 return (
@@ -2308,22 +2280,22 @@ function InventoryViewContent() {
             }}
           >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-[#fafafa]">Add Item</h3>
+              <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Add Item")}</h3>
               <button onClick={() => { setShowCreateItem(false); resetCreateForm(); }} className="text-[#52525b] hover:text-[#fafafa]"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Name</label>
-                <input value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="e.g. Dragon Heart" className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]" autoFocus />
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Name")}</label>
+                <input value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder={tr("e.g. Dragon Heart")} className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]" autoFocus />
               </div>
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Description (optional)</label>
-                <input value={newItemDesc} onChange={e => setNewItemDesc(e.target.value)} placeholder="Brief description" className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]" />
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Description (optional)")}</label>
+                <input value={newItemDesc} onChange={e => setNewItemDesc(e.target.value)} placeholder={tr("Brief description")} className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]" />
               </div>
 
               {/* Category */}
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Category</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Category")}</label>
                 <select
                   value={newItemParent}
                   onChange={e => {
@@ -2334,7 +2306,7 @@ function InventoryViewContent() {
                   }}
                   className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                 >
-                  <option value="">None</option>
+                  <option value="">{tr("None")}</option>
                   {(gameCategories as any[]).filter((c: any) => !c.parent_id).map((cat: any) => (
                     <option key={cat.id} value={cat.id}>{cat.name}</option>
                   ))}
@@ -2342,13 +2314,13 @@ function InventoryViewContent() {
               </div>
               {newItemParent && (gameCategories as any[]).some((c: any) => c.parent_id === newItemParent) && (
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Subcategory</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Subcategory")}</label>
                   <select
                     value={newItemCategory}
                     onChange={e => setNewItemCategory(e.target.value || "")}
                     className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                   >
-                    <option value="">-- Select --</option>
+                    <option value="">{tr("-- Select --")}</option>
                     {(gameCategories as any[]).filter((c: any) => c.parent_id === newItemParent).map((sub: any) => (
                       <option key={sub.id} value={sub.id}>{sub.name}</option>
                     ))}
@@ -2358,10 +2330,10 @@ function InventoryViewContent() {
 
               {/* Image Upload */}
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Image (optional)</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Image (optional)")}</label>
                 {newItemImagePreview ? (
                   <div className="mt-1 relative rounded-lg overflow-hidden bg-[#18181b] border border-[#27272a]">
-                    <img src={newItemImagePreview} alt="Preview" className="w-full h-32 object-contain" />
+                    <img src={newItemImagePreview} alt={tr("Preview")} className="w-full h-32 object-contain" />
                     <button onClick={() => { setNewItemImage(null); setNewItemImagePreview(null); }} className="absolute top-1 right-1 p-1 rounded-full bg-black/60 text-[#fafafa] hover:bg-black/80 transition">
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -2380,8 +2352,8 @@ function InventoryViewContent() {
                     onClick={() => document.getElementById("item-image-upload")?.click()}
                   >
                     <Upload className="w-5 h-5 text-[#52525b] mx-auto mb-1" />
-                    <p className="text-[11px] text-[#52525b]"><span className="text-[#71717a] font-medium">Click to upload</span> or drag &amp; drop</p>
-                    <p className="text-[11px] text-[#52525b]/50 mt-0.5">or <kbd className="px-1 py-0.5 rounded bg-[#27272a] text-[#71717a] text-[11px]">Ctrl+V</kbd> paste from clipboard</p>
+                    <p className="text-[11px] text-[#52525b]"><span className="text-[#71717a] font-medium">{tr("Click to upload")}</span>{" "}{tr("or drag & drop")}</p>
+                    <p className="text-[11px] text-[#52525b]/50 mt-0.5">{tr("or")}{" "}<kbd className="px-1 py-0.5 rounded bg-[#27272a] text-[#71717a] text-[11px]">Ctrl+V</kbd>{" "}{tr("paste from clipboard")}</p>
                   </div>
                 )}
                 <input id="item-image-upload" type="file" accept="image/*" className="hidden" onChange={e => {
@@ -2393,7 +2365,7 @@ function InventoryViewContent() {
 
               {/* Rarity */}
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Rarity</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Rarity")}</label>
                 <div className="flex gap-2 mt-1">
                   {(gameRarities as any[]).length > 0 ? (
                     (gameRarities as any[]).sort((a: any, b: any) => a.sort_order - b.sort_order).map((r: any) => (
@@ -2433,7 +2405,7 @@ function InventoryViewContent() {
                 disabled={!newItemName.trim() || !newItemCategory || createItemMutation.isPending}
                 className="w-full py-2 bg-[#fafafa] text-[#09090b] rounded-lg text-sm font-medium hover:bg-[#e4e4e7] transition disabled:opacity-50"
               >
-                {createItemMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Add Item"}
+                {createItemMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : tr("Add Item")}
               </button>
             </div>
           </div>
@@ -2445,22 +2417,22 @@ function InventoryViewContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setEditingItem(null)}>
           <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-5 w-full max-w-sm mx-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-[#fafafa]">Edit Item</h3>
+              <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Edit Item")}</h3>
               <button onClick={() => setEditingItem(null)} className="text-[#52525b] hover:text-[#fafafa]"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Name</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Name")}</label>
                 <input value={editName} onChange={(e) => setEditName(e.target.value)}
                   className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] focus:outline-none focus:border-[#52525b]" autoFocus />
               </div>
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Description</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Description")}</label>
                 <input value={editDesc} onChange={(e) => setEditDesc(e.target.value)}
                   className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] focus:outline-none focus:border-[#52525b]" />
               </div>
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Rarity</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Rarity")}</label>
                 <div className="flex gap-2 mt-1">
                   {RARITY_ORDER.map(r => (
                     <button key={r} onClick={() => setEditRarity(r)}
@@ -2474,10 +2446,10 @@ function InventoryViewContent() {
                 </div>
               </div>
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Image</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Image")}</label>
                 {editImagePreview ? (
                   <div className="mt-1 relative rounded-lg overflow-hidden bg-[#18181b] border border-[#27272a]">
-                    <img src={editImagePreview} alt="Preview" className="w-full h-32 object-contain" />
+                    <img src={editImagePreview} alt={tr("Preview")} className="w-full h-32 object-contain" />
                     <button onClick={() => { setEditImage(null); setEditImagePreview(null); }}
                       className="absolute top-1 right-1 p-1 rounded-full bg-black/60 text-[#fafafa] hover:bg-black/80 transition"><X className="w-3.5 h-3.5" /></button>
                   </div>
@@ -2488,7 +2460,7 @@ function InventoryViewContent() {
                     onDrop={(e) => { e.preventDefault(); setEditDragOver(false); const f = e.dataTransfer.files[0]; if (f) handleImageFileForEdit(f); }}
                     onClick={() => document.getElementById("edit-image-upload")?.click()}>
                     <Upload className="w-5 h-5 text-[#52525b] mx-auto mb-1" />
-                    <p className="text-[11px] text-[#52525b]"><span className="text-[#71717a] font-medium">Click to upload</span> or drag & drop</p>
+                    <p className="text-[11px] text-[#52525b]"><span className="text-[#71717a] font-medium">{tr("Click to upload")}</span>{" "}{tr("or drag & drop")}</p>
                   </div>
                 )}
                 <input id="edit-image-upload" type="file" accept="image/*" className="hidden"
@@ -2496,7 +2468,7 @@ function InventoryViewContent() {
               </div>
               <button onClick={() => editMutation.mutate()} disabled={!editName.trim() || editMutation.isPending}
                 className="w-full py-2 bg-[#fafafa] text-[#09090b] rounded-lg text-sm font-medium hover:bg-[#e4e4e7] transition disabled:opacity-50">
-                {editMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Save Changes"}
+                {editMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : tr("Save Changes")}
               </button>
             </div>
           </div>
@@ -2509,7 +2481,7 @@ function InventoryViewContent() {
           <div className="bg-[#09090b] border border-[#27272a] rounded-t-xl sm:rounded-xl p-5 w-full max-w-md mx-0 sm:mx-4 animate-slide-up" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-semibold text-[#fafafa]">Distribute Item</h3>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Distribute Item")}</h3>
                 {distItem && (
                   <p className="text-[11px] text-[#a1a1aa] mt-0.5 flex items-center gap-2">
                     <span className="capitalize font-medium" style={{ color: colorMap[distItem.rarity?.toLowerCase() as ItemRarity] }}>{distItem.rarity}</span>
@@ -2524,13 +2496,13 @@ function InventoryViewContent() {
             <div className="space-y-3">
               {/* Member search + select */}
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Recipient</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Recipient")}</label>
                 <div className="relative mt-1">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#52525b]" />
                   <input
                     value={distMemberSearch}
                     onChange={(e) => setDistMemberSearch(e.target.value)}
-                    placeholder="Search member..."
+                    placeholder={tr("Search member...")}
                     className="w-full pl-8 pr-8 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]"
                   />
                   {distMemberSearch && (
@@ -2547,7 +2519,7 @@ function InventoryViewContent() {
                         onClick={() => { setDistMemberId(m.id); setDistMemberSearch(m.name); }}
                         className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition text-left ${distMemberId === m.id ? "bg-[#fafafa]/10 text-[#fafafa] border border-[#fafafa]/20" : "text-[#d4d4d8] hover:bg-[#18181b] hover:text-[#fafafa]"}`}>
                         <span className="flex-1 truncate">{m.name}</span>
-                        <span className="text-[11px] text-[#52525b] font-mono">{distCount} items</span>
+                        <span className="text-[11px] text-[#52525b] font-mono">{trj("{distCount} items", { distCount })}</span>
                       </button>
                     );
                   })}
@@ -2556,7 +2528,7 @@ function InventoryViewContent() {
 
               <div className="space-y-3">
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Quantity</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Quantity")}</label>
                   <div className="flex items-center gap-1 mt-1">
                     <button onClick={() => setDistQuantity(q => Math.max(1, q - 1))}
                       className="p-2 rounded-lg bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] transition">
@@ -2572,9 +2544,9 @@ function InventoryViewContent() {
                   </div>
                 </div>
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Reason</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Reason")}</label>
                   <input value={distReason} onChange={(e) => setDistReason(e.target.value)}
-                    placeholder="e.g. Guild Boss"
+                    placeholder={tr("e.g. Guild Boss")}
                     className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]" />
                 </div>
               </div>
@@ -2583,7 +2555,7 @@ function InventoryViewContent() {
                 disabled={!distItemId || !distMemberId || distributeMutation.isPending}
                 className="w-full py-2.5 bg-[#fafafa] text-[#09090b] rounded-lg text-sm font-semibold hover:bg-[#e4e4e7] transition disabled:opacity-40 flex items-center justify-center gap-2">
                 {distributeMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Gift className="w-4 h-4" />}
-                {distributeMutation.isPending ? "Distributing..." : "Distribute"}
+                {distributeMutation.isPending ? tr("Distributing...") : tr("Distribute")}
               </button>
             </div>
           </div>
@@ -2609,7 +2581,7 @@ function InventoryViewContent() {
                 <button onClick={() => setSelectedRecipient(null)} className="text-[#52525b] hover:text-[#fafafa]"><X className="w-4 h-4" /></button>
               </div>
               {memberItems.length === 0 ? (
-                <p className="text-xs text-[#71717a] text-center py-6">No items found for this member.</p>
+                <p className="text-xs text-[#71717a] text-center py-6">{tr("No items found for this member.")}</p>
               ) : (
                 <div className="space-y-2">
                   {memberItems.map(d => {
@@ -2625,7 +2597,7 @@ function InventoryViewContent() {
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs truncate capitalize font-medium" style={{ color: rc }}>{item?.name ?? "Unknown"}</p>
+                          <p className="text-xs truncate capitalize font-medium" style={{ color: rc }}>{item?.name ?? tr("Unknown")}</p>
                           <p className="text-[11px]">
                             {item?.rarity && <span className="capitalize" style={{ color: rc }}>{item.rarity}</span>}
                             {item?.rarity && d.reason ? " · " : ""}
@@ -2633,7 +2605,7 @@ function InventoryViewContent() {
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-xs font-mono font-semibold text-[#fafafa]">x{d.quantity}</p>
+                          <p className="text-xs font-mono font-semibold text-[#fafafa]">{trj("x{quantity}", { quantity: d.quantity })}</p>
                           <p className="text-[11px] text-[#52525b]">{new Date(d.distributed_at).toLocaleDateString()}</p>
                         </div>
                       </div>
@@ -2667,7 +2639,7 @@ function InventoryViewContent() {
                 <button onClick={() => setSelectedDistItem(null)} className="text-[#52525b] hover:text-[#fafafa] shrink-0"><X className="w-4 h-4" /></button>
               </div>
               {recipients.length === 0 ? (
-                <p className="text-xs text-[#71717a] text-center py-6">No recipients found.</p>
+                <p className="text-xs text-[#71717a] text-center py-6">{tr("No recipients found.")}</p>
               ) : (
                 <div className="space-y-1.5">
                   {recipients.map(r => {
@@ -2691,7 +2663,7 @@ function InventoryViewContent() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs font-mono font-semibold text-[#fafafa] shrink-0">x{r.quantity}</p>
+                        <p className="text-xs font-mono font-semibold text-[#fafafa] shrink-0">{trj("x{quantity}", { quantity: r.quantity })}</p>
                       </div>
                     );
                   })}
@@ -2708,21 +2680,16 @@ function InventoryViewContent() {
           <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-5 w-full max-w-sm mx-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-red-400 flex items-center gap-2">
-                <Trash2 className="w-4 h-4" />
-                Delete Distribution
-              </h3>
+                <Trash2 className="w-4 h-4" />{tr("Delete Distribution")}</h3>
               <button onClick={() => setDeleteConfirm(null)} className="text-[#52525b] hover:text-[#fafafa]"><X className="w-4 h-4" /></button>
             </div>
-            <p className="text-xs text-[#a1a1aa] mb-3">
-              This will permanently remove the distribution record for <span className="text-[#fafafa] font-medium">{deleteConfirm.itemName}</span>.
+            <p className="text-xs text-[#a1a1aa] mb-3">{tr("This will permanently remove the distribution record for")}{" "}<span className="text-[#fafafa] font-medium">{deleteConfirm.itemName}</span>.
             </p>
             <div className="bg-red-400/10 border border-red-400/20 rounded-lg p-3 mb-4">
-              <p className="text-[11px] text-red-300/80 leading-relaxed">
-                Make sure this item has been properly distributed to the recipient before deleting. This action cannot be undone.
-              </p>
+              <p className="text-[11px] text-red-300/80 leading-relaxed">{tr("Make sure this item has been properly distributed to the recipient before deleting. This action cannot be undone.")}</p>
             </div>
             <div className="mb-4">
-              <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Type the item name to confirm</label>
+              <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Type the item name to confirm")}</label>
               <input
                 value={deleteConfirmName}
                 onChange={(e) => setDeleteConfirmName(e.target.value)}
@@ -2742,7 +2709,7 @@ function InventoryViewContent() {
               className="w-full py-2 bg-red-500 text-white rounded-lg text-sm font-semibold hover:bg-red-600 transition disabled:opacity-30 flex items-center justify-center gap-2"
             >
               {deleteDistMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-              {deleteDistMutation.isPending ? "Deleting..." : "Delete Distribution"}
+              {deleteDistMutation.isPending ? tr("Deleting...") : tr("Delete Distribution")}
             </button>
           </div>
         </div>
@@ -2750,9 +2717,9 @@ function InventoryViewContent() {
 
       <ConfirmDialog
         open={deleteCollectionTarget !== null}
-        title="Delete Collection"
-        message={`This will permanently delete the collection and all its item assignments. Ownership data will be lost.`}
-        confirmLabel="Delete Collection"
+        title={tr("Delete Collection")}
+        message={tr("This will permanently delete the collection and all its item assignments. Ownership data will be lost.")}
+        confirmLabel={tr("Delete Collection")}
         confirmText={deleteCollectionTarget?.name ?? ""}
         variant="danger"
         onConfirm={() => {
@@ -2769,9 +2736,9 @@ function InventoryViewContent() {
       {/* Delete Pending Item Confirm */}
       <ConfirmDialog
         open={deleteItemTarget !== null}
-        title="Delete Pending Item"
-        message={`This will permanently delete "${deleteItemTarget?.name}". This action cannot be undone.`}
-        confirmLabel="Delete Item"
+        title={tr("Delete Pending Item")}
+        message={tr("This will permanently delete \"{name}\". This action cannot be undone.", { name: deleteItemTarget?.name })}
+        confirmLabel={tr("Delete Item")}
         confirmText={deleteItemTarget?.name ?? ""}
         variant="danger"
         onConfirm={() => {
@@ -2788,7 +2755,7 @@ function InventoryViewContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setMatrixDistributePlayer(null)}>
           <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-5 w-full max-w-xs mx-4 space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#fafafa]">Distribute to {matrixDistributePlayer.name}</h3>
+              <h3 className="text-sm font-semibold text-[#fafafa]">{trj("Distribute to {name}", { name: matrixDistributePlayer.name })}</h3>
               <button onClick={() => setMatrixDistributePlayer(null)} className="text-[#52525b] hover:text-[#fafafa]"><X className="w-4 h-4" /></button>
             </div>
             <div className="relative">
@@ -2797,7 +2764,7 @@ function InventoryViewContent() {
                 type="text"
                 value={matrixDistributeSearch}
                 onChange={(e) => setMatrixDistributeSearch(e.target.value)}
-                placeholder="Search item to distribute..."
+                placeholder={tr("Search item to distribute...")}
                 autoFocus
                 className="w-full pl-8 pr-3 py-2 text-xs bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#3f3f46]"
               />
@@ -2807,7 +2774,7 @@ function InventoryViewContent() {
                 const q = matrixDistributeSearch.toLowerCase();
                 const filtered = items.filter(i => i.name.toLowerCase().includes(q)).slice(0, 15);
                 return filtered.length === 0 ? (
-                  <p className="text-xs text-[#52525b] text-center py-4">No items found.</p>
+                  <p className="text-xs text-[#52525b] text-center py-4">{tr("No items found.")}</p>
                 ) : filtered.map(item => {
                   const rc = item.rarity ? colorMap[item.rarity.toLowerCase() as ItemRarity] : "#a1a1aa";
                   return (
@@ -2834,7 +2801,7 @@ function InventoryViewContent() {
                           toast("success", `${item.name} → ${matrixDistributePlayer.name}`);
                           setMatrixDistributePlayer(null);
                         } catch (err: any) {
-                          toast("error", err?.message ?? "Failed to distribute");
+                          toast("error", err?.message ?? tr("Failed to distribute"));
                         }
                       }}
                       className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-[#18181b] transition text-left"

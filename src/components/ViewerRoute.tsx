@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
+import { tr } from "@/i18n";
 /**
  * ViewerRoute — auto-authenticates a viewer via URL key.
  * Route: /view/:viewerKey
@@ -16,7 +17,7 @@ export function ViewerRoute() {
 
   useEffect(() => {
     if (!viewerKey) {
-      setError("No viewer key provided.");
+      setError(tr("No viewer key provided."));
       setLoading(false);
       return;
     }
@@ -50,14 +51,12 @@ export function ViewerRoute() {
           <div className="w-12 h-12 mx-auto rounded-xl bg-red-900/30 flex items-center justify-center">
             <span className="text-2xl">🔑</span>
           </div>
-          <h1 className="text-xl font-bold text-[#fafafa]">Invalid Viewer Key</h1>
+          <h1 className="text-xl font-bold text-[#fafafa]">{tr("Invalid Viewer Key")}</h1>
           <p className="text-slate-400 text-sm">{error}</p>
           <button
             onClick={() => navigate("/", { replace: true })}
             className="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition text-sm"
-          >
-            Go to Login
-          </button>
+          >{tr("Go to Login")}</button>
         </div>
       </div>
     );

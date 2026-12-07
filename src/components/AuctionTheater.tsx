@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { rarityColor, rarityGlow, fetchItemRarities } from "@/lib/rarity";
 import { useServerNowSec, serverRemainingMs } from "@/hooks/useSharedTick";
 
+import { tr, trj } from "@/i18n";
 const FEED_PAGE = 100;
 
 export default function AuctionTheater({
@@ -133,7 +134,7 @@ export default function AuctionTheater({
   if (!auction) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80" onClick={onClose}>
-        <div className="text-[#71717a] text-sm">Auction not found or already resolved.</div>
+        <div className="text-[#71717a] text-sm">{tr("Auction not found or already resolved.")}</div>
       </div>
     );
   }
@@ -158,7 +159,7 @@ export default function AuctionTheater({
         {/* Header */}
         <div className="flex items-center justify-center gap-2 px-6 pt-6 pb-2">
           <Crown className="w-5 h-5 text-amber-400" />
-          <h2 className="text-sm font-bold text-amber-400 uppercase tracking-widest">Auction Theater</h2>
+          <h2 className="text-sm font-bold text-amber-400 uppercase tracking-widest">{tr("Auction Theater")}</h2>
         </div>
 
         {/* Item showcase */}
@@ -185,10 +186,10 @@ export default function AuctionTheater({
               {rarityLabel}
             </span>
             {auction.guild_name && (
-              <span className="text-[11px] text-[#71717a]">· {auction.guild_name} only</span>
+              <span className="text-[11px] text-[#71717a]">{trj("· {guild_name} only", { guild_name: auction.guild_name })}</span>
             )}
             {auction.quantity > 1 && (
-              <span className="text-[11px] text-[#71717a]">· x{auction.quantity}</span>
+              <span className="text-[11px] text-[#71717a]">{trj("· x{quantity}", { quantity: auction.quantity })}</span>
             )}
           </div>
         </div>
@@ -196,7 +197,7 @@ export default function AuctionTheater({
         {/* Countdown */}
         <div className="px-6 pb-1">
           <div className="flex items-center justify-between text-[11px] text-[#71717a] mb-1">
-            <span className="flex items-center gap-1"><Timer className="w-3 h-3" />{ended ? "Ended" : "Remaining"}</span>
+            <span className="flex items-center gap-1"><Timer className="w-3 h-3" />{ended ? tr("Ended") : tr("Remaining")}</span>
             <span className={`font-mono font-bold ${ended ? "text-red-400 animate-pulse" : ""}`} style={{ color: ended ? undefined : barColor }}>{timeStr}</span>
           </div>
           <div className="h-2 rounded-full bg-[#27272a] overflow-hidden">
@@ -231,21 +232,19 @@ export default function AuctionTheater({
                 >
                   {b.bid_amount}
                 </p>
-                <p className="text-[11px] text-[#52525b]">DKP</p>
+                <p className="text-[11px] text-[#52525b]">{tr("DKP")}</p>
               </div>
             ))
           ) : (
             <div className="col-span-2 text-center py-6 text-[#52525b] text-sm">
-              <Users className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              No bids yet — be the first!
-            </div>
+              <Users className="w-8 h-8 mx-auto mb-2 opacity-30" />{tr("No bids yet — be the first!")}</div>
           )}
         </div>
 
         {/* Bid history */}
         {bidHistory.length > 0 && (
           <div ref={bidScrollRef} className="flex-1 overflow-y-auto px-6 pb-2 max-h-32">
-            <p className="text-[11px] text-[#52525b] uppercase tracking-wider mb-2">Bid History</p>
+            <p className="text-[11px] text-[#52525b] uppercase tracking-wider mb-2">{tr("Bid History")}</p>
             <div className="space-y-1">
               {bidHistory.map((b: DkpBid) => (
                 <div key={b.id} className={`flex items-center justify-between text-[11px] ${isNew(b.id) ? "animate-slide-up" : ""}`}>
@@ -257,7 +256,7 @@ export default function AuctionTheater({
             {maybeMore && (
               <button onClick={loadOlder} disabled={loadingOlder}
                 className="w-full mt-2 py-1 text-[11px] text-[#52525b] hover:text-[#a1a1aa] transition disabled:opacity-50">
-                {loadingOlder ? <Loader2 className="w-3 h-3 animate-spin mx-auto" /> : "Load older bids"}
+                {loadingOlder ? <Loader2 className="w-3 h-3 animate-spin mx-auto" /> : tr("Load older bids")}
               </button>
             )}
           </div>

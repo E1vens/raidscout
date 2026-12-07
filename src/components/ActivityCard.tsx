@@ -2,6 +2,7 @@ import type { ActivityInfo } from "@/types";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { Timer, Calendar, Users, Star } from "lucide-react";
 
+import { tr, trj, LOCALE } from "@/i18n";
 interface ActivityCardProps {
   info: ActivityInfo;
 }
@@ -28,7 +29,7 @@ export function ActivityCard({ info }: ActivityCardProps) {
             <h3 className="font-bold text-[#fafafa] truncate text-xs sm:text-sm tracking-wide">
               {activity.name}
             </h3>
-            <span title={activity.schedule_type === "fixed_hours" ? "Fixed hours" : activity.schedule_type === "fixed_schedule" ? "Fixed schedule" : "One time"}>
+            <span title={activity.schedule_type === "fixed_hours" ? tr("Fixed hours") : activity.schedule_type === "fixed_schedule" ? tr("Fixed schedule") : tr("One time")}>
               {activity.schedule_type === "fixed_hours" ? (
                 <Timer className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" />
               ) : (
@@ -39,9 +40,7 @@ export function ActivityCard({ info }: ActivityCardProps) {
               <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${
                 activity.schedule_type === "fixed_hours" ? "bg-emerald-500" :
                 activity.schedule_type === "fixed_schedule" ? "bg-violet-500" : "bg-amber-500"
-              }`} />
-              Activity
-            </span>
+              }`} />{tr("Activity")}</span>
             {(activity as any).category && (
               <span className="text-[11px] text-[#52525b] font-mono truncate max-w-[120px]">{(activity as any).category}</span>
             )}
@@ -54,32 +53,30 @@ export function ActivityCard({ info }: ActivityCardProps) {
                 <CountdownTimer target={startTime} bossName={activity.name} />
                 <div className="flex items-center gap-1.5 text-[11px]">
                   <span className="text-[#71717a] font-mono uppercase tracking-wider">
-                    {activity.schedule_type === "fixed_hours" ? "NEXT" : "STARTS"}
+                    {activity.schedule_type === "fixed_hours" ? tr("NEXT") : tr("STARTS")}
                   </span>
                   <span className="text-[#a1a1aa] font-mono">
-                    {startTime.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, {startTime.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                    {startTime.toLocaleDateString(LOCALE, { month: "short", day: "numeric" })}, {startTime.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
                   </span>
                 </div>
               </>
             ) : status === "active" ? (
               <>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-[#a1a1aa] font-mono font-medium text-base animate-pulse">In Progress</span>
+                  <span className="text-[#a1a1aa] font-mono font-medium text-base animate-pulse">{tr("In Progress")}</span>
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px]">
-                  <span className="text-[#71717a] font-mono uppercase tracking-wider">ACTIVE</span>
-                  <span className="text-[#a1a1aa] font-mono">
-                    Started {startTime.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
-                  </span>
+                  <span className="text-[#71717a] font-mono uppercase tracking-wider">{tr("ACTIVE")}</span>
+                  <span className="text-[#a1a1aa] font-mono">{trj("Started {toLocaleTimeString}", { toLocaleTimeString: startTime.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) })}</span>
                 </div>
               </>
             ) : status === "completed" ? (
               <>
-                <div className="text-[11px] text-[#52525b] font-mono">Completed</div>
+                <div className="text-[11px] text-[#52525b] font-mono">{tr("Completed")}</div>
               </>
             ) : (
               <div className="text-[11px] text-[#a1a1aa] font-mono">
-                {activity.schedule_type === "fixed_hours" ? "Fixed Hours" : activity.schedule_type === "fixed_schedule" ? "Fixed Schedule" : "One Time"}
+                {activity.schedule_type === "fixed_hours" ? tr("Fixed Hours") : activity.schedule_type === "fixed_schedule" ? tr("Fixed Schedule") : tr("One Time")}
               </div>
             )}
           </div>
@@ -92,10 +89,9 @@ export function ActivityCard({ info }: ActivityCardProps) {
               </span>
             )}
             <span className="flex items-center gap-1">
-              <Star className="w-3 h-3" />{activity.points_per_participant}pt
-            </span>
+              <Star className="w-3 h-3" />{trj("{points_per_participant}pt", { points_per_participant: activity.points_per_participant })}</span>
             {activity.duration_minutes && (
-              <span>{activity.duration_minutes}m recur</span>
+              <span>{trj("{duration_minutes}m recur", { duration_minutes: activity.duration_minutes })}</span>
             )}
           </div>
         </div>

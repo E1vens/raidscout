@@ -7,7 +7,8 @@ import { fetchAllActivitiesForServer, fetchGuilds, fetchAllActivityGuildsForServ
 import type { ActivityGuild } from "@/types";
 import { Loader2, Shield, Swords, ChevronUp, ChevronDown, X, Plus, Check, Search } from "lucide-react";
 
-const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import { tr } from "@/i18n";
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => tr(d));
 
 export function ActivityGuildsTab() {
   const { currentServer } = useServer();
@@ -142,7 +143,7 @@ export function ActivityGuildsTab() {
     setSavingId(null);
   };
 
-  if (!canManage) return <p className="text-xs text-[#71717a] text-center py-8">Only server owners and moderators can manage activity guild assignments.</p>;
+  if (!canManage) return <p className="text-xs text-[#71717a] text-center py-8">{tr("Only server owners and moderators can manage activity guild assignments.")}</p>;
 
   const enabledActivities = activities.filter(a => a.is_enabled);
   const filteredActivities = search.trim()
@@ -155,40 +156,37 @@ export function ActivityGuildsTab() {
     <div className="space-y-4">
       <section className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 space-y-3">
         <h3 className="text-sm font-semibold text-[#a1a1aa] uppercase tracking-wider flex items-center gap-1.5">
-          <Shield className="w-3 h-3" /> Activity Guild Assignments
-        </h3>
-        <p className="text-xs text-[#71717a]">
-          Assign guilds to activities with rotation modes. <strong>Rotation</strong> advances per finish, <strong>Daily</strong> per day, <strong>Schedule</strong> per day-of-week, <strong>All Guilds</strong> means everyone participates.
-        </p>
+          <Shield className="w-3 h-3" />{" "}{tr("Activity Guild Assignments")}</h3>
+        <p className="text-xs text-[#71717a]">{tr("Assign guilds to activities with rotation modes.")}{" "}<strong>{tr("Rotation")}</strong>{" "}{tr("advances per finish,")}{" "}<strong>{tr("Daily")}</strong>{" "}{tr("per day,")}{" "}<strong>{tr("Schedule")}</strong>{" "}{tr("per day-of-week,")}{" "}<strong>{tr("All Guilds")}</strong>{" "}{tr("means everyone participates.")}</p>
         <div className="flex items-center gap-3 text-xs flex-wrap">
           <div className="flex items-center gap-3 text-[#71717a]">
-            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#a1a1aa]" /> Rotation</span>
-            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-cyan-400" /> Daily</span>
-            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-purple-400" /> Schedule</span>
-            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> All Guilds</span>
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#a1a1aa]" />{" "}{tr("Rotation")}</span>
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />{" "}{tr("Daily")}</span>
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-purple-400" />{" "}{tr("Schedule")}</span>
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />{" "}{tr("All Guilds")}</span>
           </div>
         </div>
 
         {loading ? (
           <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 text-[#71717a] animate-spin" /></div>
         ) : enabledActivities.length === 0 ? (
-          <p className="text-xs text-[#71717a] text-center py-4">No activities in this server.</p>
+          <p className="text-xs text-[#71717a] text-center py-4">{tr("No activities in this server.")}</p>
         ) : (
           <>
             <div className="relative mb-3">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#52525b]" />
               <input
                 type="text"
-                placeholder="Search activities..."
+                placeholder={tr("Search activities...")}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="w-full pl-8 pr-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-xs text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
               />
             </div>
             {guilds.length === 0 ? (
-              <p className="text-xs text-[#a1a1aa] text-center py-4">Create guilds first before assigning them to activities.</p>
+              <p className="text-xs text-[#a1a1aa] text-center py-4">{tr("Create guilds first before assigning them to activities.")}</p>
             ) : filteredActivities.length === 0 ? (
-              <p className="text-xs text-[#a1a1aa] text-center py-4">No matching activities.</p>
+              <p className="text-xs text-[#a1a1aa] text-center py-4">{tr("No matching activities.")}</p>
             ) : (
               <div className="space-y-2">
                 {filteredActivities.map(activity => {
@@ -219,7 +217,7 @@ export function ActivityGuildsTab() {
                       mode === "all" ? "text-[#a1a1aa] bg-emerald-900/30" :
                       "text-[#71717a] bg-[#18181b]"
                     }`}>
-                      {mode === "rotation" ? "Rotation" : mode === "daily" ? "Daily" : mode === "schedule" ? "Schedule" : mode === "all" ? "All Guilds" : "None"}
+                      {mode === "rotation" ? tr("Rotation") : mode === "daily" ? tr("Daily") : mode === "schedule" ? tr("Schedule") : mode === "all" ? tr("All Guilds") : tr("None")}
                     </span>
                     {isExpanded ? <ChevronUp className="w-4 h-4 text-[#71717a]" /> : <ChevronDown className="w-4 h-4 text-[#71717a]" />}
                   </button>
@@ -228,18 +226,18 @@ export function ActivityGuildsTab() {
                     <div className="border-t border-[#27272a]/50 px-4 py-3 space-y-3">
                       {/* Mode selector */}
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-[#71717a] w-12">Mode:</span>
+                        <span className="text-xs text-[#71717a] w-12">{tr("Mode:")}</span>
                         <select
                           value={mode}
                           onChange={(e) => handleSetMode(activity.id, e.target.value as any)}
                           disabled={isSaving}
                           className="bg-[#27272a] border border-[#3f3f46] rounded px-2 py-1 text-xs text-[#fafafa] outline-none focus:border-[#52525b]"
                         >
-                          <option value="none">None</option>
-                          <option value="rotation">Rotation (per finish)</option>
-                          <option value="daily">Daily (per day)</option>
-                          <option value="schedule">Schedule</option>
-                          <option value="all">All Guilds</option>
+                          <option value="none">{tr("None")}</option>
+                          <option value="rotation">{tr("Rotation (per finish)")}</option>
+                          <option value="daily">{tr("Daily (per day)")}</option>
+                          <option value="schedule">{tr("Schedule")}</option>
+                          <option value="all">{tr("All Guilds")}</option>
                         </select>
                         {isSaving && <Loader2 className="w-3 h-3 text-[#a1a1aa] animate-spin" />}
                       </div>
@@ -247,26 +245,26 @@ export function ActivityGuildsTab() {
                       {/* Rotation / Daily mode — guild list */}
                       {(mode === "rotation" || mode === "daily") && (
                         <div className="space-y-1.5">
-                          <p className="text-xs text-[#71717a]">Guild rotation order:</p>
+                          <p className="text-xs text-[#71717a]">{tr("Guild rotation order:")}</p>
                           {ags.map((ag, idx) => {
                             const guild = guilds.find(g => g.id === ag.guild_id);
                             return (
                               <div key={ag.id || `${ag.activity_id}-${ag.guild_id}`} className="flex items-center gap-1 bg-[#18181b]/50 rounded px-2 py-1.5">
                                 <span className="text-xs text-[#71717a] w-4">{idx + 1}.</span>
-                                <span className="text-sm text-[#e4e4e7] flex-1">{guild?.name ?? "Unknown"}</span>
+                                <span className="text-sm text-[#e4e4e7] flex-1">{guild?.name ?? tr("Unknown")}</span>
                                 <button onClick={() => handleRemoveGuild(activity.id, ag.guild_id, mode)} className="p-0.5 text-[#71717a] hover:text-[#f87171]"><X className="w-3 h-3" /></button>
                               </div>
                             );
                           })}
                           {isSaving ? (
-                            <div className="flex items-center gap-2 text-xs text-[#a1a1aa] py-1"><Loader2 className="w-3 h-3 animate-spin" /> Saving...</div>
+                            <div className="flex items-center gap-2 text-xs text-[#a1a1aa] py-1"><Loader2 className="w-3 h-3 animate-spin" />{" "}{tr("Saving...")}</div>
                           ) : (
                             <select
                               value=""
                               onChange={(e) => { if (e.target.value) handleAddGuild(activity.id, e.target.value, mode); }}
                               className="w-full bg-[#18181b] border border-[#27272a] rounded px-2 py-1.5 text-xs text-[#a1a1aa] outline-none focus:border-[#52525b]"
                             >
-                              <option value="">+ Add guild...</option>
+                              <option value="">{tr("+ Add guild...")}</option>
                               {guilds.map(g => (
                                 <option key={g.id} value={g.id}>{g.name}</option>
                               ))}
@@ -278,7 +276,7 @@ export function ActivityGuildsTab() {
                       {/* Schedule mode — per day */}
                       {mode === "schedule" && (
                         <div className="space-y-1.5">
-                          <p className="text-xs text-[#71717a]">Assign guild per day:</p>
+                          <p className="text-xs text-[#71717a]">{tr("Assign guild per day:")}</p>
                           <div className="grid grid-cols-7 gap-1">
                             {DAY_LABELS.map((label, dow) => {
                               const ag = ags.find(a => a.day_of_week === dow);
@@ -305,7 +303,7 @@ export function ActivityGuildsTab() {
                       {/* All Guilds mode */}
                       {mode === "all" && (
                         <div className="space-y-1.5">
-                          <p className="text-xs text-[#71717a]">All checked guilds participate:</p>
+                          <p className="text-xs text-[#71717a]">{tr("All checked guilds participate:")}</p>
                           {guilds.map(g => {
                             const checked = allGuildIds.has(g.id);
                             return (

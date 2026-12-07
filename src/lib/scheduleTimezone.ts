@@ -32,7 +32,7 @@ export function localSlotToUtc(day: number, time: string, timezone?: string): { 
   if (dayDiff < 0) dayDiff += 7;
 
   // Check if the target time has already passed today (in target timezone)
-  const timeInTz = now.toLocaleTimeString("en-US", {
+  const timeInTz = now.toLocaleTimeString("en-US" /* fixed: parsed below */, {
     timeZone: tz, hour12: false, hour: "2-digit", minute: "2-digit",
   });
   const [nowH, nowM] = timeInTz.split(":").map(Number);
@@ -44,10 +44,10 @@ export function localSlotToUtc(day: number, time: string, timezone?: string): { 
   const naiveUtc = new Date(Date.UTC(y, mo - 1, d + dayDiff, h, m));
 
   // Compute timezone offset at that instant
-  const utcTimeStr = naiveUtc.toLocaleTimeString("en-US", {
+  const utcTimeStr = naiveUtc.toLocaleTimeString("en-US" /* fixed: parsed below */, {
     timeZone: "UTC", hour12: false, hour: "2-digit", minute: "2-digit",
   });
-  const tzTimeStr = naiveUtc.toLocaleTimeString("en-US", {
+  const tzTimeStr = naiveUtc.toLocaleTimeString("en-US" /* fixed: parsed below */, {
     timeZone: tz, hour12: false, hour: "2-digit", minute: "2-digit",
   });
   const [utcH, utcM] = utcTimeStr.split(":").map(Number);
@@ -92,8 +92,8 @@ export function utcSlotToLocal(day: number, time: string, timezone?: string): { 
   ));
 
   // Convert to local time in target timezone
-  const dowStr = utcDate.toLocaleDateString("en-US", { timeZone: tz, weekday: "short" });
-  const timeStr = utcDate.toLocaleTimeString("en-US", {
+  const dowStr = utcDate.toLocaleDateString("en-US" /* fixed: parsed below */, { timeZone: tz, weekday: "short" });
+  const timeStr = utcDate.toLocaleTimeString("en-US" /* fixed: parsed below */, {
     timeZone: tz, hour12: false, hour: "2-digit", minute: "2-digit",
   });
 

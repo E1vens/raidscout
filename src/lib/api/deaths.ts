@@ -1,6 +1,7 @@
 import { supabase, getCurrentServerId, getCurrentViewerKey } from "./client";
 import type { DeathRecord } from "@/types";
 
+import { tr } from "@/i18n";
 // ── Death Records ───────────────────────────────────────────
 
 export async function fetchDeathRecords(serverId?: string | null): Promise<DeathRecord[]> {
@@ -77,7 +78,7 @@ export async function insertDeathRecord(
     return (data as any[])[0] as DeathRecord;
   }
 
-  throw new Error("Not authenticated");
+  throw new Error(tr("Not authenticated"));
 }
 
 export async function deleteDeathRecord(recordId: string): Promise<void> {
@@ -99,7 +100,7 @@ export async function deleteDeathRecord(recordId: string): Promise<void> {
     return;
   }
 
-  throw new Error("Not authenticated");
+  throw new Error(tr("Not authenticated"));
 }
 
 export async function editDeathTime(deathRecordId: string, newDeathTime: Date): Promise<void> {

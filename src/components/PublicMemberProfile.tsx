@@ -3,6 +3,7 @@ import { useParams, Navigate } from "react-router-dom";
 import { supabase } from "@/lib/api/client";
 import { Loader2 } from "lucide-react";
 
+import { tr } from "@/i18n";
 /**
  * Public member profile resolver — accessible without login via /m/:slug
  * Resolves the slug to a memberId, then redirects to the full profile.
@@ -40,8 +41,8 @@ export function PublicMemberProfile() {
     return (
       <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
         <div className="text-center space-y-3">
-          <p className="text-[#fafafa] text-lg font-semibold">Profile not found</p>
-          <p className="text-[#52525b] text-sm">This member profile link is invalid or has been removed.</p>
+          <p className="text-[#fafafa] text-lg font-semibold">{tr("Profile not found")}</p>
+          <p className="text-[#52525b] text-sm">{tr("This member profile link is invalid or has been removed.")}</p>
         </div>
       </div>
     );

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
 import { CheckCircle, XCircle, AlertTriangle, X } from "lucide-react";
 
+import { tr } from "@/i18n";
 type ToastType = "success" | "error" | "warning";
 
 interface Toast {

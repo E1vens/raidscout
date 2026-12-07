@@ -1,11 +1,12 @@
 import { supabase, getCurrentServerId, getCurrentViewerKey } from "./client";
 import { writeAuditEntry, AuditAction } from "./audit";
 
+import { tr } from "@/i18n";
 // ── Server Management ──────────────────────────────────────
 
 export async function createServer(name: string, gameId: string | null, seed: boolean = true, guildName?: string): Promise<{ id: string; name: string }> {
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw new Error(tr("Not authenticated"));
 
   const { data, error } = await supabase
     .rpc("create_server_with_bosses", {
@@ -50,7 +51,7 @@ export async function deleteServer(serverId: string): Promise<void> {
     .eq("id", serverId)
     .select("id, name");
   if (error) throw error;
-  if (!data || data.length === 0) throw new Error("Server not found or you lack permission to delete it.");
+  if (!data || data.length === 0) throw new Error(tr("Server not found or you lack permission to delete it."));
   writeAuditEntry({ action: AuditAction.SERVER_DELETE, server_id: serverId, details: { server_name: (data[0] as any).name } });
 }
 
@@ -80,7 +81,7 @@ export async function transferServerOwnershipByEmail(serverId: string, email: st
     .rpc("get_user_id_by_email", { user_email: email.toLowerCase().trim() });
 
   if (error || !data) {
-    throw new Error(`Could not find user with email "${email}". Ask them to sign up first.`);
+    throw new Error(tr("Could not find user with email \"{email}\". Ask them to sign up first.", { email }));
   }
 
   const { error: transferErr } = await supabase
@@ -94,7 +95,7 @@ export async function addServerModerator(serverId: string, email: string): Promi
     .rpc("get_user_id_by_email", { user_email: email.toLowerCase().trim() });
 
   if (error || !data) {
-    throw new Error(`Could not find user with email "${email}". Ask them to sign up first.`);
+    throw new Error(tr("Could not find user with email \"{email}\". Ask them to sign up first.", { email }));
   }
 
   const targetUserId = data as string;
@@ -264,7 +265,7 @@ export async function updateModeratorPermissions(
       .eq("user_id", userId)
       .maybeSingle();
     if (verify && permissions.can_access_settings !== undefined && verify.can_access_settings !== permissions.can_access_settings) {
-      throw new Error("Permission update was blocked by access policy. Apply migration 055 (RPC) to fix.");
+      throw new Error(tr("Permission update was blocked by access policy. Apply migration 055 (RPC) to fix."));
     }
   } else {
     const { error } = await supabase

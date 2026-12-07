@@ -18,6 +18,7 @@ import { useMembers } from "@/hooks/useMembers";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import type { BossWithSpawn, Activity, Guild, Member, ScanResults } from "@/types";
 
+import { tr, trj } from "@/i18n";
 interface BossCardProps {
   spawn: BossWithSpawn;
   onRecordDeath?: (bossId: string, deathTime: Date, rallyImages: File[], attendeeIds: string[], attendeeNames: string[], partyLeaders?: Record<string, string> | null, scanResults?: ScanResults | null) => void;
@@ -132,7 +133,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
       border: "border-[#27272a]",
       accentBorder: "border-l-[#27272a]",
       badge: "text-[#71717a]",
-      badgeText: "Unknown",
+      badgeText: tr("Unknown"),
       dot: "bg-[#a1a1aa]",
       header: "text-[#fafafa]",
       glow: "",
@@ -142,7 +143,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
       border: "border-[#27272a]",
       accentBorder: "border-l-[#27272a]",
       badge: "text-emerald-400 border-emerald-500/30",
-      badgeText: "Alive",
+      badgeText: tr("Alive"),
       dot: "bg-emerald-500",
       header: "text-[#fafafa]",
       glow: "",
@@ -152,7 +153,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
       border: "border-[#27272a]",
       accentBorder: "border-l-[#27272a]",
       badge: "text-[#71717a]",
-      badgeText: "Timer",
+      badgeText: tr("Timer"),
       dot: "bg-amber-500",
       header: "text-[#fafafa]",
       glow: "",
@@ -244,16 +245,16 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
               </h3>
               {isActivity ? (
                 activity.schedule_type === "fixed_hours" ? (
-                  <span title="Fixed hours"><Timer className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
+                  <span title={tr("Fixed hours")}><Timer className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
                 ) : activity.schedule_type === "fixed_schedule" ? (
-                  <span title="Fixed schedule"><Calendar className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
+                  <span title={tr("Fixed schedule")}><Calendar className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
                 ) : (
-                  <span title="One time"><Calendar className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
+                  <span title={tr("One time")}><Calendar className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
                 )
               ) : boss.spawn_type === "fixed_schedule" ? (
-                <span title="Fixed schedule"><Repeat className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
+                <span title={tr("Fixed schedule")}><Repeat className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
               ) : (
-                <span title="Fixed hours"><Timer className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
+                <span title={tr("Fixed hours")}><Timer className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" /></span>
               )}
               {ownerGuildNames && ownerGuildNames.length > 0 ? (
                 ownerGuildNames.map((gn, i) => {
@@ -284,20 +285,18 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                       </div>
                     )}
                     <div className="flex items-center gap-1.5 text-[11px]">
-                      <span className="text-[#71717a] font-mono uppercase tracking-wider">{status === "alive" ? "ACTIVE" : "NEXT"}</span>
+                      <span className="text-[#71717a] font-mono uppercase tracking-wider">{status === "alive" ? tr("ACTIVE") : tr("NEXT")}</span>
                       <span className="text-[#a1a1aa] font-mono">{formatDateTime(nextSpawn)}</span>
                     </div>
                     {/* Recurrence / schedule info */}
                     {activity.schedule_type === "fixed_hours" && activity.duration_minutes ? (
-                      <div className="text-[11px] text-[#52525b] font-mono">
-                        Every {activity.duration_minutes >= 60 ? `${Math.floor(activity.duration_minutes / 60)}h${activity.duration_minutes % 60 > 0 ? ` ${activity.duration_minutes % 60}m` : ""}` : `${activity.duration_minutes}m`}
-                      </div>
+                      <div className="text-[11px] text-[#52525b] font-mono">{trj("Every {v1}", { v1: activity.duration_minutes >= 60 ? `${Math.floor(activity.duration_minutes / 60)}h${activity.duration_minutes % 60 > 0 ? ` ${activity.duration_minutes % 60}m` : ""}` : `${activity.duration_minutes}m` })}</div>
                     ) : Array.isArray(activity.schedule) && activity.schedule.length > 0 ? (
                       <div className="text-[11px] text-[#52525b] font-mono">
                         {activity.schedule
                           .map((s: any) => {
                             const local = utcSlotToLocal(s.day, s.time, tz);
-                            return `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day]} ${local.time}`;
+                            return `${tr(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day])} ${local.time}`;
                           })
                           .join("  ·  ")}
                       </div>
@@ -307,11 +306,11 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 {status !== "alive" && !hideScheduleTime && !nextSpawn && (
                   <>
                 {activity.schedule_type === "fixed_hours" ? (
-                    <div className="text-[11px] text-[#a1a1aa] font-mono">Fixed Hours</div>
+                    <div className="text-[11px] text-[#a1a1aa] font-mono">{tr("Fixed Hours")}</div>
                   ) : activity.schedule_type === "fixed_schedule" ? (
-                    <div className="text-[11px] text-[#a1a1aa] font-mono">Fixed Schedule</div>
+                    <div className="text-[11px] text-[#a1a1aa] font-mono">{tr("Fixed Schedule")}</div>
                   ) : (
-                    <div className="text-[11px] text-[#a1a1aa] font-mono">One Time</div>
+                    <div className="text-[11px] text-[#a1a1aa] font-mono">{tr("One Time")}</div>
                   )
                 }
                 </>
@@ -321,9 +320,9 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
               <>
                 {isCompleted ? (
                   <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-[#71717a] font-medium">Completed</span>
+                    <span className="text-[#71717a] font-medium">{tr("Completed")}</span>
                     <span className="text-[#3f3f46]">—</span>
-                    <span className="text-[#a1a1aa] font-mono">Killed {formatDateTime(new Date(spawn.deathRecord!.death_time))}</span>
+                    <span className="text-[#a1a1aa] font-mono">{trj("Killed {formatDateTime}", { formatDateTime: formatDateTime(new Date(spawn.deathRecord!.death_time)) })}</span>
                   </div>
                 ) : nextSpawn ? (
                   <div className="space-y-1">
@@ -334,7 +333,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                     )}
                     <div className="flex items-center gap-1.5 text-[11px]">
                       <span className={`font-mono uppercase tracking-wider ${status === "alive" ? "text-emerald-400" : "text-[#71717a]"}`}>
-                        {isActivity ? (status === "alive" ? "ACTIVE" : "STARTING") : (status === "alive" ? "SPAWN" : "SPAWNING")}
+                        {isActivity ? (status === "alive" ? tr("ACTIVE") : tr("STARTING")) : (status === "alive" ? tr("SPAWN") : tr("SPAWNING"))}
                       </span>
                       <span className="text-[#a1a1aa] font-mono">{formatDateTime(nextSpawn)}</span>
                     </div>
@@ -344,17 +343,17 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                         {boss.schedule
                           .map((s: any) => {
                             const local = utcSlotToLocal(s.day, s.time, tz);
-                            return `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day]} ${local.time}`;
+                            return `${tr(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day])} ${local.time}`;
                           })
                           .join("  ·  ")}
                       </div>
                     ) : boss.respawn_hours ? (
-                      <div className="text-[11px] text-[#52525b] font-mono">+{boss.respawn_hours}h respawn</div>
+                      <div className="text-[11px] text-[#52525b] font-mono">{trj("+{respawn_hours}h respawn", { respawn_hours: boss.respawn_hours })}</div>
                     ) : null}
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5 text-[11px]">
-                    <span className="text-[#71717a] font-mono">{isActivity ? "Set start time" : "Set spawn time to start timer"}</span>
+                    <span className="text-[#71717a] font-mono">{isActivity ? tr("Set start time") : tr("Set spawn time to start timer")}</span>
                   </div>
                 )}
 
@@ -379,9 +378,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 }}
                 className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#fafafa] text-[11px] font-medium hover:bg-[#27272a] active:scale-95 transition-all duration-200 whitespace-nowrap"
               >
-                <Pencil className="w-3 h-3" />
-                Edit Time
-              </button>
+                <Pencil className="w-3 h-3" />{tr("Edit Time")}</button>
             )}
             {onFinishActivity && ((isViewer && viewerCanMarkDied) || (!isViewer && canRecordDeath)) && !currentServer?.isExpired && (
             <button
@@ -392,18 +389,14 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                   <CheckCircle className="w-3 h-3" />
                 ) : (
                   <Users className="w-3 h-3" />
-                )}
-                Party
-              </button>
+                )}{tr("Party")}</button>
             )}
             {onFinishActivity && ((isViewer && viewerCanMarkDied) || (!isViewer && canRecordDeath)) && !currentServer?.isExpired && (
             <button
               onClick={() => setShowModal(true)}
               className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#fafafa] text-[11px] font-medium hover:bg-[#27272a] active:scale-95 transition-all duration-200 whitespace-nowrap"
             >
-              <CheckCircle className="w-3 h-3" />
-              Finish
-            </button>
+              <CheckCircle className="w-3 h-3" />{tr("Finish")}</button>
             )}
           </div>
         )}
@@ -423,9 +416,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 }}
                 className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#fafafa] text-[11px] font-medium hover:bg-[#27272a] active:scale-95 transition-all duration-200 whitespace-nowrap"
               >
-                <Pencil className="w-3 h-3" />
-                Edit Spawn
-              </button>
+                <Pencil className="w-3 h-3" />{tr("Edit Spawn")}</button>
             )}
             {canMarkDied && status !== "unknown" && (
             <button
@@ -436,18 +427,16 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                   <CheckCircle className="w-3 h-3" />
                 ) : (
                   <Users className="w-3 h-3" />
-                )}
-                Party
-              </button>
+                )}{tr("Party")}</button>
             )}
             {!isViewer && canMarkDied && spawn.deathRecord && (
             <button
               onClick={() => setShowCheckin(true)}
-              title="Open a check-in code for the last kill"
+              title={tr("Open a check-in code for the last kill")}
               className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-emerald-400 text-[11px] font-medium hover:bg-[#27272a] active:scale-95 transition-all duration-200 whitespace-nowrap"
             >
               <KeyRound className="w-3 h-3" />
-              Check-in
+              {tr("Check-in")}
             </button>
             )}
             {canMarkDied && (
@@ -455,9 +444,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
               onClick={() => setShowModal(true)}
               className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#fafafa] text-[11px] font-medium hover:bg-[#27272a] active:scale-95 transition-all duration-200 whitespace-nowrap"
             >
-              <Skull className="w-3 h-3" />
-              Mark Dead
-            </button>
+              <Skull className="w-3 h-3" />{tr("Mark Dead")}</button>
             )}
           </div>
         )}
@@ -465,16 +452,14 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
         {/* No guild assigned — bosses only */}
         {!compact && !multiMode && !isViewer && !isActivity && !hasGuilds && canRotateGuilds && (
           <div className="mt-2 pt-2 border-t border-white/[0.05] relative z-[1]">
-            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">Guild</span>
+            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">{tr("Guild")}</span>
             <div className="flex items-center gap-1 mt-1.5">
               <button
                 onClick={() => navigate(`/server-settings?tab=boss-guilds`)}
                 className="flex-1 text-center px-2 py-1 rounded text-[11px] font-semibold border border-dashed border-[#3f3f46] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition"
               >
                 <span className="flex items-center justify-center gap-1">
-                  <Shield className="w-3 h-3" />
-                  Assign Guild
-                </span>
+                  <Shield className="w-3 h-3" />{tr("Assign Guild")}</span>
               </button>
             </div>
           </div>
@@ -482,7 +467,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
         {/* Placeholder — bosses with no guilds, no permission (keeps card height consistent) */}
         {!compact && !multiMode && !isViewer && !isActivity && !hasGuilds && !canRotateGuilds && (
           <div className="mt-2 pt-2 border-t border-white/[0.05] relative z-[1]">
-            <span className="text-[11px] text-[#3f3f46] font-mono uppercase tracking-wider">Guild</span>
+            <span className="text-[11px] text-[#3f3f46] font-mono uppercase tracking-wider">{tr("Guild")}</span>
             <div className="flex items-center gap-1 mt-1.5">
               <span className="flex-1 text-center px-2 py-1 rounded text-[11px] font-semibold text-[#3f3f46]">—</span>
             </div>
@@ -492,16 +477,14 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
         {/* No guild assigned — activities */}
         {!compact && !multiMode && !isViewer && isActivity && !hasGuilds && canRotateGuilds && (
           <div className="mt-2 pt-2 border-t border-white/[0.05] relative z-[1]">
-            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">Guild</span>
+            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">{tr("Guild")}</span>
             <div className="flex items-center gap-1 mt-1.5">
               <button
                 onClick={() => navigate(`/server-settings?tab=activity-guilds`)}
                 className="flex-1 text-center px-2 py-1 rounded text-[11px] font-semibold border border-dashed border-[#3f3f46] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition"
               >
                 <span className="flex items-center justify-center gap-1">
-                  <Shield className="w-3 h-3" />
-                  Assign Guild
-                </span>
+                  <Shield className="w-3 h-3" />{tr("Assign Guild")}</span>
               </button>
             </div>
           </div>
@@ -509,7 +492,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
         {/* Placeholder — activities with no guilds, no permission */}
         {!compact && !multiMode && !isViewer && isActivity && !hasGuilds && !canRotateGuilds && (
           <div className="mt-2 pt-2 border-t border-white/[0.05] relative z-[1]">
-            <span className="text-[11px] text-[#3f3f46] font-mono uppercase tracking-wider">Guild</span>
+            <span className="text-[11px] text-[#3f3f46] font-mono uppercase tracking-wider">{tr("Guild")}</span>
             <div className="flex items-center gap-1 mt-1.5">
               <span className="flex-1 text-center px-2 py-1 rounded text-[11px] font-semibold text-[#3f3f46]">—</span>
             </div>
@@ -519,9 +502,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
         {/* Rotation guild row — activities */}
         {!compact && !multiMode && !isViewer && isActivity && rotationGuilds && rotationGuilds.length > 0 && (
           <div className="mt-2 pt-2 border-t border-white/[0.05] relative z-[1]">
-            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">
-              Rotation {rotationMode ? `· ${rotationMode}` : ""}
-            </span>
+            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">{trj("Rotation {v1}", { v1: rotationMode ? `· ${tr(rotationMode)}` : "" })}</span>
             <div className="flex items-center gap-1 mt-1.5 flex-wrap">
               {rotationGuilds.map((g, i) => {
                 const isCurrent = i === rotationCurrentIndex;
@@ -541,9 +522,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
         {/* Rotation guild row — bosses only */}
         {!compact && !multiMode && !isViewer && !isActivity && rotationGuilds && rotationGuilds.length > 0 && canRotateGuilds && (
           <div className="mt-2 pt-2 border-t border-white/[0.05] relative z-[1]">
-            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">
-              Rotation {rotationMode ? `· ${rotationMode}` : ""}
-            </span>
+            <span className="text-[11px] text-[#71717a] font-mono uppercase tracking-wider">{trj("Rotation {v1}", { v1: rotationMode ? `· ${tr(rotationMode)}` : "" })}</span>
             <div className="flex items-center gap-1 mt-1.5 flex-wrap">
               {rotationGuilds.map((g, i) => {
                 const isCurrent = i === rotationCurrentIndex;
@@ -556,7 +535,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                         ? `${g.color.bg} ${g.color.text} ${g.color.border} shadow-sm`
                         : "bg-[#18181b] border-[#27272a] text-[#52525b] hover:text-[#a1a1aa] hover:border-[#3f3f46]"
                     }`}
-                    title={isCurrent ? `Current: ${g.name}` : `Set rotation to ${g.name}`}
+                    title={isCurrent ? tr("Current: {name}", { name: g.name }) : tr("Set rotation to {name}", { name: g.name })}
                   >
                     {g.name}
                   </button>
@@ -686,8 +665,8 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-[#27272a] shrink-0">
               <div>
-                <h3 className="text-sm font-semibold text-[#fafafa]">Create Parties for {isActivity ? activity?.name : boss.name}</h3>
-                <p className="text-[11px] text-[#71717a]">Drag members into party boxes, then save to assign</p>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{trj("Create Parties for {v1}", { v1: isActivity ? activity?.name : boss.name })}</h3>
+                <p className="text-[11px] text-[#71717a]">{tr("Drag members into party boxes, then save to assign")}</p>
               </div>
               <button onClick={() => { setShowCustomPartyModal(false); setNewPartyBoxes([]); }} className="p-1.5 rounded-lg text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition">
                 <X className="w-4 h-4" />
@@ -699,23 +678,19 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
               {guilds.length > 0 && (
                 <select value={newPartyGuildFilter} onChange={(e) => { setNewPartyGuildFilter(e.target.value); setNewPartyBoxes([]); }}
                   className="px-2 py-1.5 bg-[#09090b] border border-[#27272a] rounded-lg text-xs text-[#a1a1aa] outline-none focus:border-[#52525b]">
-                  <option value="">All guilds</option>
+                  <option value="">{tr("All guilds")}</option>
                   {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
               )}
-              <label className="flex items-center gap-1.5 text-xs text-[#a1a1aa]">
-                Party size:
-                <input type="number" value={newPartySize} onChange={(e) => setNewPartySize(Math.max(1, Number(e.target.value) || 1))}
+              <label className="flex items-center gap-1.5 text-xs text-[#a1a1aa]">{tr("Party size:")}<input type="number" value={newPartySize} onChange={(e) => setNewPartySize(Math.max(1, Number(e.target.value) || 1))}
                   min={1} className="w-16 px-2 py-1.5 bg-[#09090b] border border-[#27272a] rounded-lg text-[#fafafa] text-xs text-center focus:outline-none focus:border-[#52525b]" />
               </label>
               <button onClick={handleGenerateBoxes}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition">
-                Generate Boxes
-              </button>
+                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition">{tr("Generate Boxes")}</button>
               {newPartyBoxes.length > 0 && (
                 <button onClick={handleSaveParties} disabled={creatingParties}
                   className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#22c55e] text-[#09090b] hover:bg-[#16a34a] disabled:opacity-50 transition ml-auto">
-                  {creatingParties ? "Saving…" : `Save & Assign to ${boss.name}`}
+                  {creatingParties ? tr("Saving…") : tr("Save & Assign to {name}", { name: boss.name })}
                 </button>
               )}
             </div>
@@ -723,22 +698,20 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
             {/* Body: drag & drop area */}
             <div className="flex-1 overflow-y-auto p-4">
               {newPartyBoxes.length === 0 ? (
-                <p className="text-xs text-[#52525b] text-center py-12">
-                  Select a guild (optional), set party size, then click "Generate Boxes" to start.
-                </p>
+                <p className="text-xs text-[#52525b] text-center py-12">{tr("Select a guild (optional), set party size, then click \"Generate Boxes\" to start.")}</p>
               ) : (
                 <div className="flex gap-4 h-full">
                   {/* Left: Unassigned */}
                   <div className="w-56 shrink-0 rounded-lg border border-dashed border-[#3f3f46] bg-[#09090b]/50 p-2 space-y-1 self-start"
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => { e.preventDefault(); const mid = e.dataTransfer.getData("text/plain"); if (mid) handleDropUnassigned(mid); }}>
-                    <p className="text-[11px] text-[#52525b] uppercase tracking-wider px-2 py-1">Unassigned ({filteredMembers.length})</p>
+                    <p className="text-[11px] text-[#52525b] uppercase tracking-wider px-2 py-1">{trj("Unassigned ({length})", { length: filteredMembers.length })}</p>
                     <div className="px-1">
                       <input type="text" value={newPartyUnassignedSearch} onChange={(e) => setNewPartyUnassignedSearch(e.target.value)}
-                        placeholder="Search..." className="w-full px-2 py-1 bg-[#09090b] border border-[#27272a] rounded text-[11px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]" />
+                        placeholder={tr("Search...")} className="w-full px-2 py-1 bg-[#09090b] border border-[#27272a] rounded text-[11px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]" />
                     </div>
                     {searchedMembers.length === 0 ? (
-                      <p className="text-[11px] text-[#3f3f46] text-center py-4">All members placed</p>
+                      <p className="text-[11px] text-[#3f3f46] text-center py-4">{tr("All members placed")}</p>
                     ) : (
                       searchedMembers.map(m => {
                         const g = guilds.find(g => g.id === m.guild_id);
@@ -769,10 +742,10 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                       return (
                         <div key={i} className="w-[180px] shrink-0 rounded-lg border border-[#27272a] bg-[#18181b]/30 p-2 space-y-0.5">
                           <p className="text-[11px] text-[#52525b] uppercase tracking-wider px-1 flex items-center justify-between">
-                            <span>Party {i + 1} <span className="text-[#3f3f46]">({box.length}/{newPartySize})</span></span>
+                            <span>{trj("Party {v1}", { v1: i + 1 })}{" "}<span className="text-[#3f3f46]">({box.length}/{newPartySize})</span></span>
                             {box.length > 0 && (
                               <button onClick={() => setNewPartyBoxes(prev => { const b = [...prev]; b[i] = []; return b; })}
-                                className="text-[#52525b] hover:text-[#f87171] transition" title="Clear">
+                                className="text-[#52525b] hover:text-[#f87171] transition" title={tr("Clear")}>
                                 <X className="w-3 h-3" />
                               </button>
                             )}
@@ -805,7 +778,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                                 className="flex items-center justify-center px-2 py-2 rounded border border-dashed border-[#3f3f46] text-[11px] text-[#52525b] min-h-[28px]"
                                 onDragOver={(e) => e.preventDefault()}
                                 onDrop={(e) => { e.preventDefault(); const mid = e.dataTransfer.getData("text/plain"); if (mid) handleDropInSlot(i, s, mid); }}>
-                                <span className="text-[#27272a]">Drop slot</span>
+                                <span className="text-[#27272a]">{tr("Drop slot")}</span>
                               </div>
                             )
                           )}
@@ -826,13 +799,12 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowEditSpawnModal(false)} />
           <div className="relative bg-[#11161e] border border-[#27272a] rounded-xl p-6 w-full max-w-sm shadow-2xl shadow-black/40 backdrop-blur-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-[#fafafa]">Edit Spawn Time</h3>
+              <h3 className="text-lg font-bold text-[#fafafa]">{tr("Edit Spawn Time")}</h3>
               <button onClick={() => setShowEditSpawnModal(false)} className="p-1 rounded-md text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-sm text-[#a1a1aa] mb-3">
-              Set a new spawn time for <span className="text-[#fafafa] font-medium">{boss.name}</span>
+            <p className="text-sm text-[#a1a1aa] mb-3">{tr("Set a new spawn time for")}{" "}<span className="text-[#fafafa] font-medium">{boss.name}</span>
             </p>
             <input
               type="datetime-local"
@@ -845,9 +817,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
               <button
                 onClick={() => setShowEditSpawnModal(false)}
                 className="px-4 py-2 rounded-lg text-sm text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition"
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={() => {
                   if (editSpawnDate && onSetSpawnDate) {
@@ -856,7 +826,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                     const [hh, mm] = timePart.split(":").map(Number);
                     // Convert local server time to UTC (matching bot's editkilltime logic)
                     const noonUtc = Date.UTC(y, m - 1, d, 12, 0, 0);
-                    const noonLocal = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(noonUtc));
+                    const noonLocal = new Intl.DateTimeFormat("en-US" /* fixed: parsed below */, { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(noonUtc));
                     const [noonH] = noonLocal.split(":").map(Number);
                     let tzOffsetH = noonH - 12;
                     if (tzOffsetH > 12) tzOffsetH -= 24;
@@ -869,9 +839,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                   setShowEditSpawnModal(false);
                 }}
                 className="px-4 py-2 rounded-lg text-sm font-medium bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] transition"
-              >
-                Save
-              </button>
+              >{tr("Save")}</button>
             </div>
           </div>
         </div>
@@ -883,13 +851,12 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowEditTimeModal(false)} />
           <div className="relative bg-[#11161e] border border-[#27272a] rounded-xl p-6 w-full max-w-sm shadow-2xl shadow-black/40 backdrop-blur-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-[#fafafa]">Edit Time</h3>
+              <h3 className="text-lg font-bold text-[#fafafa]">{tr("Edit Time")}</h3>
               <button onClick={() => setShowEditTimeModal(false)} className="p-1 rounded-md text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-sm text-[#a1a1aa] mb-3">
-              Set the next start date &amp; time for <span className="text-[#fafafa] font-medium">{activity.name}</span>
+            <p className="text-sm text-[#a1a1aa] mb-3">{tr("Set the next start date & time for")}{" "}<span className="text-[#fafafa] font-medium">{activity.name}</span>
             </p>
             <div className="flex gap-2 mb-4">
               <input
@@ -912,9 +879,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
               <button
                 onClick={() => setShowEditTimeModal(false)}
                 className="px-4 py-2 rounded-lg text-sm text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition"
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={() => {
                   if (editDateValue && editTimeValue) {
@@ -924,9 +889,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 }}
                 disabled={!editDateValue || !editTimeValue}
                 className="px-4 py-2 rounded-lg text-sm font-medium bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] transition disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Save
-              </button>
+              >{tr("Save")}</button>
             </div>
           </div>
         </div>
@@ -940,7 +903,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-[#27272a] shrink-0">
               <div>
-                <h3 className="text-sm font-semibold text-[#fafafa]">Party Assignment</h3>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Party Assignment")}</h3>
                 <p className="text-[11px] text-[#71717a]">{isActivity ? activity?.name : boss.name}</p>
               </div>
               <button onClick={() => setShowPartyModal(false)} className="p-1.5 rounded-lg text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition">
@@ -995,7 +958,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                             ))}
                           </div>
                         ) : (
-                          <p className="text-[11px] text-[#3f3f46] mb-1.5">Empty party</p>
+                          <p className="text-[11px] text-[#3f3f46] mb-1.5">{tr("Empty party")}</p>
                         )}
                         <button
                           onClick={async () => {
@@ -1003,25 +966,19 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                             await unlinkParty(party.id, serverId ?? undefined, party.name, party.guild_name ?? undefined, boss.name).catch(() => {});
                             setParties(prev => prev.map(p => p.id === party.id ? { ...p, boss_id: null } : p));
                           }}
-                          className="w-full text-center px-2 py-1 text-[11px] text-[#71717a] hover:text-[#f87171] rounded hover:bg-[#27272a] transition">
-                          Unlink from {boss.name}
-                        </button>
+                          className="w-full text-center px-2 py-1 text-[11px] text-[#71717a] hover:text-[#f87171] rounded hover:bg-[#27272a] transition">{trj("Unlink from {name}", { name: boss.name })}</button>
                       </div>
                     );
                   };
 
                   return (
                     <div className="space-y-2">
-                      <p className="text-[11px] text-[#71717a] uppercase tracking-wider">
-                        Custom parties for {boss.name} ({linked.length})
-                      </p>
+                      <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{trj("Custom parties for {name} ({length})", { name: boss.name, length: linked.length })}</p>
                       {linked.map(renderParty)}
                       <button
                         onClick={() => setShowAllStatic(true)}
                         className="w-full mt-3 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#3f3f46] text-[11px] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition">
-                        <Shield className="w-3 h-3" />
-                        View all static parties
-                      </button>
+                        <Shield className="w-3 h-3" />{tr("View all static parties")}</button>
                     </div>
                   );
                 }
@@ -1035,14 +992,10 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 if (nonEmpty.length === 0) {
                   return (
                     <div className="space-y-3">
-                      <p className="text-xs text-[#52525b] text-center py-8">
-                        No parties yet. Create one in the Members → Parties tab.
-                      </p>
+                      <p className="text-xs text-[#52525b] text-center py-8">{tr("No parties yet. Create one in the Members → Parties tab.")}</p>
                       {linked.length > 0 && (
                         <button onClick={() => setShowAllStatic(false)}
-                          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#3f3f46] text-[11px] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition">
-                          Back to custom parties
-                        </button>
+                          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#3f3f46] text-[11px] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition">{tr("Back to custom parties")}</button>
                       )}
                     </div>
                   );
@@ -1104,7 +1057,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                             await unlinkParty(party.id, serverId ?? undefined, party.name, party.guild_name ?? undefined, isActivity ? activity?.name : boss.name).catch(() => {});
                             setParties(prev => prev.map(p => p.id === party.id ? { ...p, boss_id: null, activity_id: null } : p));
                           }}
-                          className="w-full text-center px-2 py-1 text-[11px] text-[#71717a] hover:text-[#f87171] rounded hover:bg-[#27272a] transition">Unlink</button>
+                          className="w-full text-center px-2 py-1 text-[11px] text-[#71717a] hover:text-[#f87171] rounded hover:bg-[#27272a] transition">{tr("Unlink")}</button>
                       ) : (
                         <button
                           onClick={async () => {
@@ -1117,7 +1070,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                               setParties(prev => prev.map(p => p.id === party.id ? { ...p, boss_id: boss.id, boss_name: boss.name } : p));
                             }
                           }}
-                          className="w-full text-center px-2 py-1.5 rounded text-[11px] font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition">Assign to {isActivity ? activity?.name : boss.name}</button>
+                          className="w-full text-center px-2 py-1.5 rounded text-[11px] font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition">{trj("Assign to {v1}", { v1: isActivity ? activity?.name : boss.name })}</button>
                       )}
                     </div>
                   );
@@ -1127,9 +1080,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                   <div className="space-y-3">
                     {linked.length > 0 && (
                       <button onClick={() => setShowAllStatic(false)}
-                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#3f3f46] text-[11px] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition">
-                        Back to custom parties
-                      </button>
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#3f3f46] text-[11px] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition">{tr("Back to custom parties")}</button>
                     )}
                     <div className={guildKeys.length > 1 ? "grid grid-cols-2 gap-3" : "space-y-2"}>
                       {guildKeys.map(guildName => {
@@ -1144,9 +1095,9 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                                 </span>
                               )}
                               {guildName === "Other" && (
-                                <span className="text-[11px] text-[#52525b] uppercase tracking-wider">Other</span>
+                                <span className="text-[11px] text-[#52525b] uppercase tracking-wider">{tr("Other")}</span>
                               )}
-                              <span className="text-[11px] text-[#3f3f46]">{guildParties.length} {guildParties.length === 1 ? "party" : "parties"}</span>
+                              <span className="text-[11px] text-[#3f3f46]">{guildParties.length} {guildParties.length === 1 ? tr("party") : tr("parties")}</span>
                             </div>
                             {guildParties.map(renderStaticParty)}
                           </div>
@@ -1164,9 +1115,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 onClick={() => { setShowPartyModal(false); setShowCustomPartyModal(true); }}
                 className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#3f3f46] text-[11px] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] hover:bg-[#27272a] transition"
               >
-                <Plus className="w-3 h-3" />
-                Create custom party
-              </button>
+                <Plus className="w-3 h-3" />{tr("Create custom party")}</button>
             </div>
           </div>
         </div>

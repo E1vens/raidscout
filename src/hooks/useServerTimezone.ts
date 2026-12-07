@@ -1,4 +1,5 @@
 import { useServer } from "@/contexts/ServerContext";
+import { LOCALE } from "@/i18n";
 
 /** Returns the current server's timezone, defaulting to Asia/Manila */
 export function useServerTimezone(): string {
@@ -8,7 +9,7 @@ export function useServerTimezone(): string {
 
 /** Format a date in the server's timezone */
 export function formatInTimezone(date: Date | string, timezone: string, options?: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(LOCALE, {
     timeZone: timezone,
     ...options,
   }).format(new Date(date));

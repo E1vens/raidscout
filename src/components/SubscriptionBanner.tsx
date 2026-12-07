@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useServer } from "@/contexts/ServerContext";
 import { AlertTriangle, Clock, ArrowRight } from "lucide-react";
 
+import { tr, LOCALE } from "@/i18n";
 /**
  * Banner showing subscription status for server owners (all states) and moderators (expired only).
  * Links to /billing for plan management and subscription.
@@ -51,8 +52,8 @@ export function SubscriptionBanner() {
       bg: "bg-[#18181b]/60 border-[#27272a]",
       iconBg: "bg-[#27272a]",
       icon: <Clock className="w-4 h-4 text-[#a1a1aa]" />,
-      title: `Free trial — ${trialDaysLeft} day${trialDaysLeft !== 1 ? "s" : ""} remaining`,
-      subtitle: trialEnd ? `Ends ${trialEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}. We hope you're enjoying RaidScout!` : "",
+      title: tr("Free trial — {trialDaysLeft} day{v1} remaining", { trialDaysLeft, v1: trialDaysLeft !== 1 ? "s" : "" }),
+      subtitle: trialEnd ? tr("Ends {toLocaleDateString}. We hope you're enjoying RaidScout!", { toLocaleDateString: trialEnd.toLocaleDateString(LOCALE, { month: "long", day: "numeric", year: "numeric" }) }) : "",
       titleColor: "text-[#d4d4d8]",
       subColor: "text-[#71717a]",
       linkColor: "text-[#a1a1aa] hover:text-white border-[#3f3f46] hover:border-[#52525b]",
@@ -62,11 +63,11 @@ export function SubscriptionBanner() {
       iconBg: "bg-red-900/50",
       icon: <AlertTriangle className="w-4 h-4 text-red-400" />,
       title: isOwner
-        ? (subEnd && subEnd < now ? "Access expired" : "Free trial expired")
-        : "Access expired",
+        ? (subEnd && subEnd < now ? tr("Access expired") : tr("Free trial expired"))
+        : tr("Access expired"),
       subtitle: isOwner
-        ? "Restore full access via the billing dashboard."
-        : "Contact the server owner to restore full access.",
+        ? tr("Restore full access via the billing dashboard.")
+        : tr("Contact the server owner to restore full access."),
       titleColor: "text-red-200",
       subColor: "text-red-400/80",
       linkColor: "text-red-300 hover:text-red-100 border-red-500/30 hover:border-red-500/50",
@@ -90,9 +91,7 @@ export function SubscriptionBanner() {
             <Link
               to="/billing"
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${config.linkColor}`}
-            >
-              Manage Billing
-              <ArrowRight className="w-3 h-3" />
+            >{tr("Manage Billing")}<ArrowRight className="w-3 h-3" />
             </Link>
           )}
         </div>

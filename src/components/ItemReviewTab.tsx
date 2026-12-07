@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { fetchPendingItems, approveItem, rejectItem } from "@/lib/supabase";
 import { Loader2, Check, X, Package } from "lucide-react";
 
+import { tr, trj } from "@/i18n";
 type PendingItem = {
   id: string;
   name: string;
@@ -81,7 +82,7 @@ export function ItemReviewTab({ gameSlug, onCountChange }: { gameSlug: string; o
     return (
       <div className="text-center py-8">
         <Package className="w-8 h-8 text-[#27272a] mx-auto mb-2" />
-        <p className="text-xs text-[#52525b]">No pending items to review.</p>
+        <p className="text-xs text-[#52525b]">{tr("No pending items to review.")}</p>
       </div>
     );
   }
@@ -89,14 +90,13 @@ export function ItemReviewTab({ gameSlug, onCountChange }: { gameSlug: string; o
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <h4 className="text-xs font-semibold text-[#d4d4d8]">Pending Items ({items.length})</h4>
+        <h4 className="text-xs font-semibold text-[#d4d4d8]">{trj("Pending Items ({length})", { length: items.length })}</h4>
         <button
           onClick={handleApproveAll}
           disabled={processing.size > 0}
           className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded bg-emerald-600 hover:bg-emerald-500 text-[#fafafa] transition disabled:opacity-50"
         >
-          <Check className="w-3 h-3" /> Approve All
-        </button>
+          <Check className="w-3 h-3" />{" "}{tr("Approve All")}</button>
       </div>
       <div className="space-y-1">
         {items.map(item => {
@@ -118,7 +118,7 @@ export function ItemReviewTab({ gameSlug, onCountChange }: { gameSlug: string; o
                 <p className="text-[#fafafa] truncate text-[13px]">{item.name}</p>
                 <div className="flex items-center gap-2 text-[11px]">
                   <span style={{ color: rarityColor }} className="uppercase font-semibold">{item.rarity}</span>
-                  {item.created_by_username && <span className="text-[#52525b]">by {item.created_by_username}</span>}
+                  {item.created_by_username && <span className="text-[#52525b]">{trj("by {created_by_username}", { created_by_username: item.created_by_username })}</span>}
                   <span className="text-[#3f3f46]">{new Date(item.created_at).toLocaleDateString()}</span>
                 </div>
               </div>
@@ -127,7 +127,7 @@ export function ItemReviewTab({ gameSlug, onCountChange }: { gameSlug: string; o
                   onClick={() => handleApprove(item.id)}
                   disabled={busy}
                   className="p-1.5 rounded text-emerald-400 hover:text-emerald-300 hover:bg-emerald-400/10 transition disabled:opacity-50"
-                  title="Approve"
+                  title={tr("Approve")}
                 >
                   {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 </button>
@@ -135,7 +135,7 @@ export function ItemReviewTab({ gameSlug, onCountChange }: { gameSlug: string; o
                   onClick={() => handleReject(item.id)}
                   disabled={busy}
                   className="p-1.5 rounded text-[#71717a] hover:text-[#f87171] hover:bg-red-400/10 transition disabled:opacity-50"
-                  title="Reject"
+                  title={tr("Reject")}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

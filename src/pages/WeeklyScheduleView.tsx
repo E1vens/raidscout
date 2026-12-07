@@ -35,6 +35,7 @@ import { copyActivityAttendance } from "@/lib/api/activities";
 import { fetchDeathsInWindow } from "@/lib/api/deaths";
 import type { WeekDaySpawns, SpawnInfo, Boss, BossGuild, Guild, ActivityInstance, ActivityInfo, Activity, DeathRecord } from "@/types";
 
+import { tr, trj, LOCALE } from "@/i18n";
 export function WeeklyScheduleView() {
   const { currentServer } = useServer();
   const { timezone: userTz } = useUserTimezone(currentServer?.timezone);
@@ -240,7 +241,7 @@ export function WeeklyScheduleView() {
   const handleCopyTargetClick = useCallback((deathRecordId: string, bossName: string) => {
     if (!copySource) return;
     if (deathRecordId === copySource.deathRecordId) {
-      setCopyToast({ type: "error", message: "Can't copy to the same boss." });
+      setCopyToast({ type: "error", message: tr("Can't copy to the same boss.") });
       return;
     }
     setCopyConfirm({ deathRecordId, bossName });
@@ -253,9 +254,9 @@ export function WeeklyScheduleView() {
         sourceDeathRecordId: copySource.deathRecordId,
         targetDeathRecordId: copyConfirm.deathRecordId,
       });
-      setCopyToast({ type: "success", message: `Copied ${result.copied} attendance${result.copied !== 1 ? "s" : ""}${result.skipped > 0 ? ` (${result.skipped} already present)` : ""}${result.leadersCopied > 0 ? ` · party leader${result.leadersCopied !== 1 ? "s" : ""} carried over` : ""}.` });
+      setCopyToast({ type: "success", message: tr("Copied {copied} attendance{v1}{v2}{v3}.", { copied: result.copied, v1: result.copied !== 1 ? "s" : "", v2: result.skipped > 0 ? tr(" ({skipped} already present)", { skipped: result.skipped }) : "", v3: result.leadersCopied > 0 ? tr(" · party leader{v1} carried over", { v1: result.leadersCopied !== 1 ? "s" : "" }) : "" }) });
     } catch (err: any) {
-      setCopyToast({ type: "error", message: err?.message ?? "Failed to copy attendance." });
+      setCopyToast({ type: "error", message: err?.message ?? tr("Failed to copy attendance.") });
     }
     setCopySource(null);
     setCopyConfirm(null);
@@ -292,7 +293,7 @@ export function WeeklyScheduleView() {
     e.stopPropagation();
     if (!activityCopySource) return;
     if (targetInstanceId === activityCopySource.activityInstanceId) {
-      setActivityCopyToast({ type: "error", message: "Can't copy to the same activity." });
+      setActivityCopyToast({ type: "error", message: tr("Can't copy to the same activity.") });
       return;
     }
     try {
@@ -304,9 +305,9 @@ export function WeeklyScheduleView() {
       queryClient.invalidateQueries({ queryKey: ["activity_attendance", targetInstanceId] });
       queryClient.invalidateQueries({ queryKey: ["activity_instances"] });
       queryClient.invalidateQueries({ queryKey: ["attendance_counts"] });
-      setActivityCopyToast({ type: "success", message: `Copied ${result.copied} attendance${result.copied !== 1 ? "s" : ""}${result.skipped > 0 ? ` (${result.skipped} already present)` : ""}${result.leadersCopied > 0 ? ` · party leader${result.leadersCopied !== 1 ? "s" : ""} carried over` : ""}.` });
+      setActivityCopyToast({ type: "success", message: tr("Copied {copied} attendance{v1}{v2}{v3}.", { copied: result.copied, v1: result.copied !== 1 ? "s" : "", v2: result.skipped > 0 ? tr(" ({skipped} already present)", { skipped: result.skipped }) : "", v3: result.leadersCopied > 0 ? tr(" · party leader{v1} carried over", { v1: result.leadersCopied !== 1 ? "s" : "" }) : "" }) });
     } catch (err: any) {
-      setActivityCopyToast({ type: "error", message: err?.message ?? "Failed to copy attendance." });
+      setActivityCopyToast({ type: "error", message: err?.message ?? tr("Failed to copy attendance.") });
     }
     setActivityCopySource(null);
   }, [activityCopySource, queryClient]);
@@ -372,10 +373,10 @@ export function WeeklyScheduleView() {
       // windowed query has to be invalidated or the change doesn't show up here.
       queryClient.invalidateQueries({ queryKey: ["deaths_in_window"] });
       setGuildChangeKey(k => k + 1);
-      setEditToast({ type: "success", message: "Guild updated!" });
+      setEditToast({ type: "success", message: tr("Guild updated!") });
       setEditGuildDeath(null);
     } catch (err: any) {
-      setEditToast({ type: "error", message: err?.message ?? "Failed to update guild" });
+      setEditToast({ type: "error", message: err?.message ?? tr("Failed to update guild") });
     } finally {
       setEditGuildSaving(false);
     }
@@ -398,10 +399,10 @@ export function WeeklyScheduleView() {
       // a death time can move a kill into or out of the visible week, so the
       // windowed query has to be invalidated or the change doesn't show up here.
       queryClient.invalidateQueries({ queryKey: ["deaths_in_window"] });
-      setEditToast({ type: "success", message: "Death time updated!" });
+      setEditToast({ type: "success", message: tr("Death time updated!") });
       setEditDeath(null);
     } catch (err: any) {
-      setEditToast({ type: "error", message: err?.message ?? "Failed to update death time" });
+      setEditToast({ type: "error", message: err?.message ?? tr("Failed to update death time") });
     } finally {
       setEditDeathSaving(false);
     }
@@ -441,7 +442,7 @@ export function WeeklyScheduleView() {
       if (!user && !isViewer) return;
       const boss = bosses.find((b) => b.id === bossId);
       if (!boss) return;
-      setSavingMessage("Recording death...");
+      setSavingMessage(tr("Recording death..."));
       try {
         const ownerGuildName = getOwnerGuildName(boss.id) ?? undefined;
         const resolvedGuildId = ownerGuildName ? guilds.find(g => g.name === ownerGuildName)?.id ?? null : null;
@@ -572,7 +573,7 @@ export function WeeklyScheduleView() {
 
       days.push({
         day: dayOfWeek,
-        dayName: DAY_NAMES_SHORT[dayOfWeek],
+        dayName: tr(DAY_NAMES_SHORT[dayOfWeek]),
         date,
         isToday,
         spawns: daySpawns,
@@ -645,14 +646,14 @@ export function WeeklyScheduleView() {
       {savingMessage && <SavingOverlay message={savingMessage} />}
 
       {/* Copy-in-progress overlay */}
-      {copyAttendance.isPending && <SavingOverlay message="Copying attendance..." />}
+      {copyAttendance.isPending && <SavingOverlay message={tr("Copying attendance...")} />}
 
       {/* Copy-mode banner */}
       {copySource && (
         <div className="mb-4 p-3 rounded-lg bg-blue-900/20 border border-blue-700/40 flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[#d4d4d8]">
             <CopyCheck className="w-4 h-4 text-blue-400" />
-            <span>Copying attendance from <span className="font-semibold text-[#fafafa]">{copySource.bossName}</span> ({copySource.deathDate}). Click a killed boss to paste.</span>
+            <span>{tr("Copying attendance from")}{" "}<span className="font-semibold text-[#fafafa]">{copySource.bossName}</span>{" "}{trj("({deathDate}). Click a killed boss to paste.", { deathDate: copySource.deathDate })}</span>
           </div>
           <button onClick={handleCopyCancel} className="shrink-0 p-1 rounded hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] transition">
             <X className="w-4 h-4" />
@@ -679,9 +680,7 @@ export function WeeklyScheduleView() {
       {/* Activity copy banner */}
       {activityCopySource && (
         <div className="mb-4 p-2.5 rounded-lg bg-blue-900/20 border border-blue-700/40 text-blue-400 text-xs font-medium flex items-center gap-2">
-          <Copy className="w-3.5 h-3.5" />
-          Copying attendance from <span className="text-[#fafafa]">{activityCopySource.activityName}</span> — click another completed activity to paste.
-          <button onClick={() => setActivityCopySource(null)} className="ml-auto p-0.5 rounded hover:bg-blue-800/30 transition"><X className="w-3.5 h-3.5" /></button>
+          <Copy className="w-3.5 h-3.5" />{tr("Copying attendance from")}{" "}<span className="text-[#fafafa]">{activityCopySource.activityName}</span>{" "}{tr("— click another completed activity to paste.")}<button onClick={() => setActivityCopySource(null)} className="ml-auto p-0.5 rounded hover:bg-blue-800/30 transition"><X className="w-3.5 h-3.5" /></button>
         </div>
       )}
 
@@ -689,28 +688,25 @@ export function WeeklyScheduleView() {
       {copyConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setCopyConfirm(null)}>
           <div className="bg-[#18181b] border border-[#3f3f46] rounded-xl p-6 max-w-sm w-full mx-4 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <h3 className="text-[#fafafa] font-semibold mb-2">Copy Attendance</h3>
-            <p className="text-sm text-[#a1a1aa] mb-4">
-              Copy all attendance from <span className="text-[#fafafa] font-medium">{copySource?.bossName}</span> to <span className="text-[#fafafa] font-medium">{copyConfirm.bossName}</span>?
+            <h3 className="text-[#fafafa] font-semibold mb-2">{tr("Copy Attendance")}</h3>
+            <p className="text-sm text-[#a1a1aa] mb-4">{tr("Copy all attendance from")}{" "}<span className="text-[#fafafa] font-medium">{copySource?.bossName}</span>{" "}{tr("to")}{" "}<span className="text-[#fafafa] font-medium">{copyConfirm.bossName}</span>?
             </p>
-            <p className="text-[11px] text-[#71717a] mb-5">Members already on the target will be skipped.</p>
+            <p className="text-[11px] text-[#71717a] mb-5">{tr("Members already on the target will be skipped.")}</p>
             <div className="flex gap-3 justify-end">
-              <button onClick={() => setCopyConfirm(null)} disabled={copyAttendance.isPending} className="px-4 py-2 rounded-lg text-sm bg-[#27272a] text-[#d4d4d8] hover:bg-[#3f3f46] transition">Cancel</button>
+              <button onClick={() => setCopyConfirm(null)} disabled={copyAttendance.isPending} className="px-4 py-2 rounded-lg text-sm bg-[#27272a] text-[#d4d4d8] hover:bg-[#3f3f46] transition">{tr("Cancel")}</button>
               <button onClick={handleCopyConfirm} disabled={copyAttendance.isPending} className="px-4 py-2 rounded-lg text-sm bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-60 transition flex items-center gap-2">
-                {copyAttendance.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Copy
-              </button>
+                {copyAttendance.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{tr("Copy")}</button>
             </div>
           </div>
         </div>
       )}
 
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold text-[#fafafa]">Weekly Schedule</h2>
+        <h2 className="text-xl font-bold text-[#fafafa]">{tr("Weekly Schedule")}</h2>
         <div className="flex items-center gap-3">
-          <button onClick={() => { setWeekLoading(true); setWeekOffset(w => w - 1); }} disabled={prevWeekDisabled} className="px-3 py-1.5 rounded-lg text-xs bg-[#18181b] border border-[#27272a] text-[#d4d4d8] hover:bg-[#27272a] disabled:opacity-30 disabled:cursor-not-allowed transition">← Previous Week</button>
-          <span className="text-sm text-[#a1a1aa] font-medium">{weekOffset === 0 ? "This Week" : weekOffset === 1 ? "Next Week" : weekOffset > 0 ? `${weekOffset} weeks ahead` : weekOffset === -1 ? "Last Week" : `${Math.abs(weekOffset)} weeks ago`}</span>
-          <button onClick={() => { setWeekLoading(true); setWeekOffset(w => w + 1); }} disabled={nextWeekDisabled} className="px-3 py-1.5 rounded-lg text-xs bg-[#18181b] border border-[#27272a] text-[#d4d4d8] hover:bg-[#27272a] disabled:opacity-30 disabled:cursor-not-allowed transition">Next Week →</button>
+          <button onClick={() => { setWeekLoading(true); setWeekOffset(w => w - 1); }} disabled={prevWeekDisabled} className="px-3 py-1.5 rounded-lg text-xs bg-[#18181b] border border-[#27272a] text-[#d4d4d8] hover:bg-[#27272a] disabled:opacity-30 disabled:cursor-not-allowed transition">{tr("← Previous Week")}</button>
+          <span className="text-sm text-[#a1a1aa] font-medium">{weekOffset === 0 ? tr("This Week") : weekOffset === 1 ? tr("Next Week") : weekOffset > 0 ? tr("{weekOffset} weeks ahead", { weekOffset }) : weekOffset === -1 ? tr("Last Week") : tr("{weekOffset} weeks ago", { weekOffset: Math.abs(weekOffset) })}</span>
+          <button onClick={() => { setWeekLoading(true); setWeekOffset(w => w + 1); }} disabled={nextWeekDisabled} className="px-3 py-1.5 rounded-lg text-xs bg-[#18181b] border border-[#27272a] text-[#d4d4d8] hover:bg-[#27272a] disabled:opacity-30 disabled:cursor-not-allowed transition">{tr("Next Week →")}</button>
         </div>
       </div>
 
@@ -718,7 +714,7 @@ export function WeeklyScheduleView() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60">
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="w-8 h-8 text-[#a1a1aa] animate-spin" />
-            <span className="text-sm text-[#a1a1aa]">Fetching data...</span>
+            <span className="text-sm text-[#a1a1aa]">{tr("Fetching data...")}</span>
           </div>
         </div>
       ) : null}
@@ -743,19 +739,19 @@ export function WeeklyScheduleView() {
               <div>
                 <span className={`font-semibold ${day.isToday ? "text-[#fafafa]" : "text-[#a1a1aa]"}`}>{day.dayName}</span>
                 <span className="text-[#71717a] text-sm ml-2">
-                  {day.date.toLocaleDateString("en-US", { timeZone: userTz,
+                  {day.date.toLocaleDateString(LOCALE, { timeZone: userTz,
                     month: "short",
                     day: "numeric",
                   })}
                 </span>
               </div>
               {day.isToday && (
-                <span className="text-[11px] font-medium text-[#71717a]">Today</span>
+                <span className="text-[11px] font-medium text-[#71717a]">{tr("Today")}</span>
               )}
             </div>
 
             {day.spawns.length === 0 && day.activities.length === 0 ? (
-              <p className="text-[#52525b] text-sm">No events</p>
+              <p className="text-[#52525b] text-sm">{tr("No events")}</p>
             ) : (
               <div className="space-y-2">
                 {(() => {
@@ -801,8 +797,7 @@ export function WeeklyScheduleView() {
                           <span className={`w-2 h-2 rounded-full ${isDeathEvent ? "bg-[#a1a1aa]" : "bg-[#a1a1aa]"}`} />
                           <span className="text-[#fafafa] text-sm">{s.boss.name}</span>
                           {isDeathEvent && (
-                            <span className="text-[11px] text-red-400 inline-flex items-center gap-1">
-                              Killed <Users className="w-3 h-3" />
+                            <span className="text-[11px] text-red-400 inline-flex items-center gap-1">{tr("Killed")}{" "}<Users className="w-3 h-3" />
                               {attCount > 0 && (
                                 <span className="inline-flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded-full bg-emerald-900/40 border border-emerald-700/50 text-[#6ee7b7] text-[11px] font-bold">
                                   <CheckCheck className="w-2.5 h-2.5" />{attCount}
@@ -813,7 +808,7 @@ export function WeeklyScheduleView() {
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="text-right">
-                            <span className="text-[#a1a1aa] text-sm">{s.nextSpawn?.toLocaleTimeString("en-US", { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}</span>
+                            <span className="text-[#a1a1aa] text-sm">{s.nextSpawn?.toLocaleTimeString(LOCALE, { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}</span>
                             {(() => {
                               let gName: string | null | undefined;
                               if (isDeathEvent && s.deathRecord) {
@@ -828,15 +823,15 @@ export function WeeklyScheduleView() {
                           </div>
                           {isDeathEvent && s.deathRecord && !isCopyTarget && attCount > 0 && !isViewer && isStaff && (
                             <button
-                              onClick={(e) => { e.stopPropagation(); handleCopyStart(s.deathRecord!.id, s.boss.name, new Date(s.deathRecord!.death_time).toLocaleDateString("en-US", { month: "short", day: "numeric" })); }}
+                              onClick={(e) => { e.stopPropagation(); handleCopyStart(s.deathRecord!.id, s.boss.name, new Date(s.deathRecord!.death_time).toLocaleDateString(LOCALE, { month: "short", day: "numeric" })); }}
                               className="p-1 rounded hover:bg-[#27272a] text-[#52525b] hover:text-[#a1a1aa] transition"
-                              title="Copy attendance to another boss"
+                              title={tr("Copy attendance to another boss")}
                             >
                               <Copy className="w-3 h-3" />
                             </button>
                           )}
                           {isCopyTarget && !isViewer && (
-                            <span className="text-[11px] text-blue-400 font-medium">Paste here</span>
+                            <span className="text-[11px] text-blue-400 font-medium">{tr("Paste here")}</span>
                           )}
                         </div>
                       </div>
@@ -866,12 +861,11 @@ export function WeeklyScheduleView() {
                           <span className={`w-2 h-2 rounded-full ${isActive ? "bg-emerald-400" : isFinished ? "bg-[#a1a1aa]" : "bg-blue-400"}`} />
                           <span className="text-[#fafafa] text-sm">{info.activity.name}</span>
                           {isFinished && (
-                            <span className="text-[11px] text-red-400 inline-flex items-center gap-1">
-                              Finished <CheckCheck className="w-3 h-3" />
+                            <span className="text-[11px] text-red-400 inline-flex items-center gap-1">{tr("Finished")}{" "}<CheckCheck className="w-3 h-3" />
                             </span>
                           )}
                           {isActive && (
-                            <span className="text-[11px] text-emerald-400 font-medium">Active</span>
+                            <span className="text-[11px] text-emerald-400 font-medium">{tr("Active")}</span>
                           )}
                           {isFinished && actAttCount > 0 && (
                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-900/40 border border-emerald-700/50 text-[#6ee7b7] text-[11px] font-bold">
@@ -880,13 +874,13 @@ export function WeeklyScheduleView() {
                           )}
                           {isFinished && info.activityInstance?.id && actAttCount > 0 && !isViewer && (
                             activityCopySource?.activityInstanceId === info.activityInstance.id ? (
-                              <span className="text-[11px] text-blue-400 font-medium">Source</span>
+                              <span className="text-[11px] text-blue-400 font-medium">{tr("Source")}</span>
                             ) : activityCopySource ? (
-                              <button onClick={(e) => handleActivityCopyTarget(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-blue-400 hover:text-blue-300 transition" title="Paste attendance here">
+                              <button onClick={(e) => handleActivityCopyTarget(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-blue-400 hover:text-blue-300 transition" title={tr("Paste attendance here")}>
                                 <CopyCheck className="w-3 h-3" />
                               </button>
                             ) : (
-                              <button onClick={(e) => handleActivityCopyStart(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-[#52525b] hover:text-[#a1a1aa] transition" title="Copy attendance to another activity">
+                              <button onClick={(e) => handleActivityCopyStart(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-[#52525b] hover:text-[#a1a1aa] transition" title={tr("Copy attendance to another activity")}>
                                 <Copy className="w-3 h-3" />
                               </button>
                             )
@@ -894,7 +888,7 @@ export function WeeklyScheduleView() {
                         </div>
                         <div className="text-right">
                           <span className="text-[#a1a1aa] text-sm">
-                            {info.startTime.toLocaleTimeString("en-US", { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}
+                            {info.startTime.toLocaleTimeString(LOCALE, { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
                       </div>
@@ -926,7 +920,7 @@ export function WeeklyScheduleView() {
             >
               <div className={`font-semibold text-sm ${day.isToday ? "text-[#fafafa]" : "text-[#a1a1aa]"}`}>{day.dayName}</div>
               <div className="text-[#71717a] text-xs">
-                {day.date.toLocaleDateString("en-US", { timeZone: userTz,
+                {day.date.toLocaleDateString(LOCALE, { timeZone: userTz,
                   month: "short",
                   day: "numeric",
                 })}
@@ -936,7 +930,7 @@ export function WeeklyScheduleView() {
             {/* Spawns & Activities — merged and sorted by time */}
             <div className="p-2 space-y-1.5 min-h-[120px]">
               {(day.spawns.length === 0 && day.activities.length === 0) ? (
-                <p className="text-[#3f3f46] text-xs text-center py-4 italic">No events</p>
+                <p className="text-[#3f3f46] text-xs text-center py-4 italic">{tr("No events")}</p>
               ) : (
                 (() => {
                   // Merge spawns and activities into a single time-sorted list
@@ -995,19 +989,19 @@ export function WeeklyScheduleView() {
                           <div className="flex items-center gap-1.5 shrink-0 ml-1">
                             {isDeathEvent && s.deathRecord && !isCopyTarget && attCount > 0 && !isViewer && isStaff && (
                               <button
-                                onClick={(e) => { e.stopPropagation(); handleCopyStart(s.deathRecord!.id, s.boss.name, new Date(s.deathRecord!.death_time).toLocaleDateString("en-US", { month: "short", day: "numeric" })); }}
+                                onClick={(e) => { e.stopPropagation(); handleCopyStart(s.deathRecord!.id, s.boss.name, new Date(s.deathRecord!.death_time).toLocaleDateString(LOCALE, { month: "short", day: "numeric" })); }}
                                 className="p-0.5 rounded hover:bg-[#3f3f46] text-[#52525b] hover:text-[#a1a1aa] transition"
-                                title="Copy attendance to another boss"
+                                title={tr("Copy attendance to another boss")}
                               >
                                 <Copy className="w-3 h-3" />
                               </button>
                             )}
                             {isCopyTarget && !isViewer && (
-                              <span className="text-[11px] text-blue-400 font-medium">Paste</span>
+                              <span className="text-[11px] text-blue-400 font-medium">{tr("Paste")}</span>
                             )}
                             <div className="text-right">
                               <div className="text-[#a1a1aa]">
-                                {s.nextSpawn?.toLocaleTimeString("en-US", { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}
+                                {s.nextSpawn?.toLocaleTimeString(LOCALE, { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}
                               </div>
                               {(() => {
                                 let gName: string | null | undefined;
@@ -1025,8 +1019,7 @@ export function WeeklyScheduleView() {
                           </div>
                         </div>
                         {isDeathEvent && (
-                          <span className="text-[11px] text-red-400 font-medium flex items-center gap-1">
-                            Killed <Users className="w-3 h-3" />
+                          <span className="text-[11px] text-red-400 font-medium flex items-center gap-1">{tr("Killed")}{" "}<Users className="w-3 h-3" />
                             {attCount > 0 && (
                               <span className="inline-flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded-full bg-emerald-900/40 border border-emerald-700/50 text-[#6ee7b7] text-[11px] font-bold">
                                 <CheckCheck className="w-2.5 h-2.5" />{attCount}
@@ -1060,17 +1053,17 @@ export function WeeklyScheduleView() {
                         <div className="flex items-center justify-between">
                           <span className="text-[#fafafa] font-medium truncate">{info.activity.name}</span>
                           <span className="text-[#a1a1aa] shrink-0 ml-1">
-                            {info.startTime.toLocaleTimeString("en-US", { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}
+                            {info.startTime.toLocaleTimeString(LOCALE, { timeZone: userTz, hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
                         <div className="flex items-center gap-1">
                           <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : isFinished ? "bg-[#a1a1aa]" : "bg-blue-400"}`} />
                           {isFinished ? (
-                            <span className="text-[11px] text-red-400">Finished</span>
+                            <span className="text-[11px] text-red-400">{tr("Finished")}</span>
                           ) : isActive ? (
-                            <span className="text-[11px] text-emerald-400 font-medium">Active</span>
+                            <span className="text-[11px] text-emerald-400 font-medium">{tr("Active")}</span>
                           ) : (
-                            <span className="text-[11px] text-blue-400">Countdown</span>
+                            <span className="text-[11px] text-blue-400">{tr("Countdown")}</span>
                           )}
                           {isFinished && actAttCount > 0 && (
                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-900/40 border border-emerald-700/50 text-[#6ee7b7] text-[11px] font-bold">
@@ -1079,13 +1072,13 @@ export function WeeklyScheduleView() {
                           )}
                           {isFinished && info.activityInstance?.id && actAttCount > 0 && !isViewer && (
                             activityCopySource?.activityInstanceId === info.activityInstance.id ? (
-                              <span className="text-[11px] text-blue-400 font-medium">Source</span>
+                              <span className="text-[11px] text-blue-400 font-medium">{tr("Source")}</span>
                             ) : activityCopySource ? (
-                              <button onClick={(e) => handleActivityCopyTarget(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-blue-400 hover:text-blue-300 transition" title="Paste attendance here">
+                              <button onClick={(e) => handleActivityCopyTarget(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-blue-400 hover:text-blue-300 transition" title={tr("Paste attendance here")}>
                                 <CopyCheck className="w-3 h-3" />
                               </button>
                             ) : (
-                              <button onClick={(e) => handleActivityCopyStart(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-[#52525b] hover:text-[#a1a1aa] transition" title="Copy attendance to another activity">
+                              <button onClick={(e) => handleActivityCopyStart(e, info.activityInstance!.id, info.activity.name)} className="p-0.5 rounded hover:bg-[#27272a] text-[#52525b] hover:text-[#a1a1aa] transition" title={tr("Copy attendance to another activity")}>
                                 <Copy className="w-3 h-3" />
                               </button>
                             )
@@ -1177,13 +1170,12 @@ export function WeeklyScheduleView() {
           <div className="absolute inset-0 bg-black/60" onClick={() => setEditDeath(null)} />
           <div className="relative bg-[#18181b] border border-[#27272a] rounded-xl p-6 w-full max-w-sm shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-[#fafafa]">Edit Death Time</h3>
+              <h3 className="text-lg font-bold text-[#fafafa]">{tr("Edit Death Time")}</h3>
               <button onClick={() => setEditDeath(null)} className="p-1 rounded-md text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-sm text-[#a1a1aa] mb-3">
-              Change the recorded death time for <span className="text-[#fafafa] font-medium">{editDeath.bossName}</span>
+            <p className="text-sm text-[#a1a1aa] mb-3">{tr("Change the recorded death time for")}{" "}<span className="text-[#fafafa] font-medium">{editDeath.bossName}</span>
             </p>
             <input
               type="datetime-local"
@@ -1197,15 +1189,13 @@ export function WeeklyScheduleView() {
                 onClick={() => setEditDeath(null)}
                 className="px-4 py-2 rounded-md text-sm text-[#d4d4d8] hover:bg-[#27272a] transition"
                 disabled={editDeathSaving}
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={handleEditDeathTime}
                 disabled={editDeathSaving}
                 className="px-4 py-2 rounded-md text-sm font-medium bg-blue-600 text-[#fafafa] hover:bg-blue-700 transition disabled:opacity-50"
               >
-                {editDeathSaving ? "Saving..." : "Save"}
+                {editDeathSaving ? tr("Saving...") : tr("Save")}
               </button>
             </div>
           </div>
@@ -1235,24 +1225,21 @@ export function WeeklyScheduleView() {
           <div className="absolute inset-0 bg-black/60" onClick={() => setEditGuildDeath(null)} />
           <div className="relative bg-[#18181b] border border-[#27272a] rounded-xl p-6 w-full max-w-xs shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-[#fafafa]">Change Guild</h3>
+              <h3 className="text-lg font-bold text-[#fafafa]">{tr("Change Guild")}</h3>
               <button onClick={() => setEditGuildDeath(null)} className="p-1 rounded-md text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-sm text-[#a1a1aa] mb-3">
-              Select who killed <span className="text-[#fafafa] font-medium">{editGuildDeath.bossName}</span>
+            <p className="text-sm text-[#a1a1aa] mb-3">{tr("Select who killed")}{" "}<span className="text-[#fafafa] font-medium">{editGuildDeath.bossName}</span>
             </p>
-            <p className="text-[11px] text-[#71717a] mb-3">This does not affect the guild rotation sequence.</p>
+            <p className="text-[11px] text-[#71717a] mb-3">{tr("This does not affect the guild rotation sequence.")}</p>
             <div className="space-y-1 max-h-48 overflow-y-auto">
               <button
                 onClick={() => handleSetDisplayGuild(null)}
                 disabled={editGuildSaving}
                 className={`w-full text-left px-3 py-2 rounded-md text-sm transition flex items-center gap-2 ${editGuildDeath.currentGuildId === null ? "bg-violet-500/10 text-violet-300 font-medium" : "text-[#a1a1aa] hover:bg-[#27272a]"}`}
               >
-                {editGuildDeath.currentGuildId === null && <Check className="w-3.5 h-3.5 shrink-0" />}
-                None (use rotation)
-              </button>
+                {editGuildDeath.currentGuildId === null && <Check className="w-3.5 h-3.5 shrink-0" />}{tr("None (use rotation)")}</button>
               {guilds.map((g) => {
                 const isSelected = editGuildDeath.currentGuildId === g.id;
                 return (

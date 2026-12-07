@@ -7,6 +7,7 @@ import { Clock, Shield } from "lucide-react";
 import { guildColor } from "@/lib/constants";
 import type { BossWithSpawn } from "@/types";
 
+import { tr } from "@/i18n";
 /**
  * Compact horizontal strip showing the next 3 upcoming bosses.
  * Dark "Priority Lane" with threat-level color coding.
@@ -24,9 +25,7 @@ export function UpcomingStrip({ ownerGuildName }: { ownerGuildName: (bossId: str
   if (upcoming.length === 0) {
     return (
       <div className="rounded-xl border border-[#27272a] bg-[#18181b] p-6 text-center">
-        <p className="text-[#52525b] text-sm">
-          No upcoming spawns — record some deaths to start timers
-        </p>
+        <p className="text-[#52525b] text-sm">{tr("No upcoming spawns — record some deaths to start timers")}</p>
       </div>
     );
   }
@@ -39,7 +38,7 @@ export function UpcomingStrip({ ownerGuildName }: { ownerGuildName: (bossId: str
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-3 border-b border-[#27272a]">
         <Clock className="w-4 h-4 text-[#71717a]" />
-        <span className="text-sm font-medium text-[#fafafa]">Upcoming</span>
+        <span className="text-sm font-medium text-[#fafafa]">{tr("Upcoming")}</span>
       </div>
 
       {/* 3-column strip — threat-level colors */}
@@ -68,9 +67,9 @@ export function UpcomingStrip({ ownerGuildName }: { ownerGuildName: (bossId: str
 }
 
 const threatStyles = {
-  critical: { dot: "bg-red-500", label: "Now", labelColor: "text-red-400" },
-  warning: { dot: "bg-amber-500", label: "Soon", labelColor: "text-amber-400" },
-  normal: { dot: "bg-[#52525b]", label: "Upcoming", labelColor: "text-[#71717a]" },
+  critical: { dot: "bg-red-500", label: tr("Now"), labelColor: "text-red-400" },
+  warning: { dot: "bg-amber-500", label: tr("Soon"), labelColor: "text-amber-400" },
+  normal: { dot: "bg-[#52525b]", label: tr("Upcoming"), labelColor: "text-[#71717a]" },
 } as const;
 
 function UpcomingSlot({

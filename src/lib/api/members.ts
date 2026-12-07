@@ -2,6 +2,7 @@ import { supabase, getCurrentServerId, getCurrentViewerKey } from "./client";
 import { writeAuditEntry, AuditAction } from "./audit";
 import type { Member } from "@/types";
 
+import { tr } from "@/i18n";
 // ── Members ─────────────────────────────────────────────────
 
 export async function fetchMembers(serverId?: string | null, opts?: { includeInactive?: boolean }): Promise<Member[]> {
@@ -69,7 +70,7 @@ export async function upsertMember(name: string, guildId?: string | null, combat
     return member;
   }
 
-  throw new Error("Not authenticated");
+  throw new Error(tr("Not authenticated"));
 }
 
 export async function bulkAddMembers(names: string[], guildId?: string | null, guildName?: string): Promise<number> {
@@ -110,7 +111,7 @@ export async function bulkAddMembers(names: string[], guildId?: string | null, g
     return added;
   }
 
-  throw new Error("Not authenticated");
+  throw new Error(tr("Not authenticated"));
 }
 
 export async function updateMemberName(id: string, name: string, oldName?: string): Promise<void> {

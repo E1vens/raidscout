@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import type { Guild, Member } from "@/types";
 
+import { tr, trj } from "@/i18n";
 // ── Helpers ─────────────────────────────────────────────────
 
 function levenshtein(a: string, b: string): number {
@@ -118,14 +119,14 @@ function LooterSearch({
         value={open ? search : (selectedName ?? "")}
         onChange={(e) => { setSearch(e.target.value); setOpen(true); }}
         onFocus={() => { setSearch(""); setOpen(true); }}
-        placeholder={selectedName ?? "Search looter…"}
+        placeholder={selectedName ?? tr("Search looter…")}
         className={`w-full px-2 py-1 pr-6 bg-[#18181b] border rounded text-xs placeholder-[#52525b] focus:outline-none focus:ring-1 focus:ring-[#27272a] ${selectedId ? "border-amber-500/30 text-amber-400" : "border-[#27272a] text-[#fafafa]"}`}
       />
       {selectedId && (
         <button
           onClick={() => { setSearch(""); setOpen(false); onSelect(null); }}
           className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#52525b] hover:text-[#f87171]"
-          title="Clear looter"
+          title={tr("Clear looter")}
         >
           <X className="w-3 h-3" />
         </button>
@@ -133,7 +134,7 @@ function LooterSearch({
       {open && (
         <div className="absolute z-20 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-[#18181b] border border-[#27272a] rounded shadow-lg">
           {filtered.length === 0 ? (
-            <p className="px-2 py-1.5 text-[11px] text-[#52525b]">No attending member matches.</p>
+            <p className="px-2 py-1.5 text-[11px] text-[#52525b]">{tr("No attending member matches.")}</p>
           ) : (
             filtered.slice(0, 30).map((m) => (
               <button
@@ -536,7 +537,7 @@ export function ParticipantModal({
       const names = [...allNames];
 
       if (names.length === 0) {
-        setAiError("No player names detected in the image.");
+        setAiError(tr("No player names detected in the image."));
         setAiDetectedNames(null);
         return;
       }
@@ -615,7 +616,7 @@ export function ParticipantModal({
         queryClient.invalidateQueries({ queryKey: ["attendance"] });
       }
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : "AI scan failed");
+      setAiError(err instanceof Error ? err.message : tr("AI scan failed"));
     } finally {
       setAiLoading(false);
     }
@@ -722,25 +723,19 @@ export function ParticipantModal({
               <button
                 onClick={onChangeGuild}
                 className="text-xs text-[#a1a1aa]/80 hover:text-violet-300 transition px-2 py-1 rounded hover:bg-[#27272a]"
-              >
-                Change Guild
-              </button>
+              >{tr("Change Guild")}</button>
             )}
             {onEditDeathTime && (
               <button
                 onClick={onEditDeathTime}
                 className="text-xs text-[#a1a1aa]/80 hover:text-cyan-300 transition px-2 py-1 rounded hover:bg-[#27272a]"
-              >
-                Edit Time
-              </button>
+              >{tr("Edit Time")}</button>
             )}
             {onDelete && (
               <button
                 onClick={onDelete}
                 className="text-xs text-[#a1a1aa]/80 hover:text-red-300 transition px-2 py-1 rounded hover:bg-[#18181b]"
-              >
-                Remove
-              </button>
+              >{tr("Remove")}</button>
             )}
             <button
               onClick={onClose}
@@ -761,9 +756,7 @@ export function ParticipantModal({
               {/* Rally Screenshot (AI) */}
               {!readOnly && (
                 <div>
-                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-1">
-                    Rally Screenshot (AI)
-                  </p>
+                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-1">{tr("Rally Screenshot (AI)")}</p>
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -779,7 +772,7 @@ export function ParticipantModal({
                           <div key={i} className="relative group">
                             <img
                               src={preview}
-                              alt={`Rally ${i + 1}`}
+                              alt={tr("Rally {v1}", { v1: i + 1 })}
                               className="w-16 h-16 object-cover rounded-lg border border-[#27272a] cursor-pointer hover:border-[#52525b] transition"
                               onClick={() => setFullscreenPreviewIndex(i)}
                             />
@@ -808,9 +801,7 @@ export function ParticipantModal({
                       </div>
                       {aiLoading && (
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#27272a] text-[#a1a1aa]">
-                          <Loader2 className="w-3 h-3 animate-spin" />{" "}
-                          Scanning...
-                        </span>
+                          <Loader2 className="w-3 h-3 animate-spin" />{" "}{tr("Scanning...")}</span>
                       )}
                       {aiError && (
                         <p className="text-[11px] text-[#a1a1aa]">{aiError}</p>
@@ -820,19 +811,13 @@ export function ParticipantModal({
                           {/* Already attended — gray */}
                           {alreadyAttendedNames.length > 0 && (
                             <div className="text-[11px] text-[#71717a] px-1">
-                              <Sparkles className="w-2.5 h-2.5 inline mr-1" />
-                              {alreadyAttendedNames.length} already attending
-                            </div>
+                              <Sparkles className="w-2.5 h-2.5 inline mr-1" />{trj("{length} already attending", { length: alreadyAttendedNames.length })}</div>
                           )}
 
                           {/* Unmatched — amber, individual add + edit */}
                           {unmatchedNames.length > 0 && (
                             <div className="px-2 py-1.5 rounded bg-[#18181b] border border-[#27272a]">
-                              <span className="text-xs font-medium text-[#a1a1aa]">
-                                {unmatchedNames.length} new name
-                                {unmatchedNames.length !== 1 ? "s" : ""} — click
-                                + to add, name to edit
-                              </span>
+                              <span className="text-xs font-medium text-[#a1a1aa]">{trj("{length} new name{v1} — click + to add, name to edit", { length: unmatchedNames.length, v1: unmatchedNames.length !== 1 ? "s" : "" })}</span>
                               <div className="flex flex-wrap gap-1.5 mt-1.5">
                                 {unmatchedNames.map((name) =>
                                   editingUnmatched === name ? (
@@ -886,14 +871,14 @@ export function ParticipantModal({
                                           } catch (err) { console.error("[ParticipantModal] unmatched attendance operation failed:", err); }
                                         }}
                                         className="px-1.5 py-1.5 hover:bg-[#27272a] transition"
-                                        title="Add to attendance"
+                                        title={tr("Add to attendance")}
                                       >
                                         <Plus className="w-3.5 h-3.5" />
                                       </button>
                                       <button
                                         onClick={() => startEditUnmatched(name)}
                                         className="flex items-center gap-1 px-2 py-1.5 hover:bg-[#27272a] transition border-l border-[#27272a]"
-                                        title="Click to edit name"
+                                        title={tr("Click to edit name")}
                                       >
                                         {name}
                                         <Pencil className="w-3 h-3 text-amber-500/60" />
@@ -916,9 +901,7 @@ export function ParticipantModal({
                                 <Loader2 className="w-3 h-3 animate-spin" />
                               ) : (
                                 <Plus className="w-3 h-3" />
-                              )}
-                              Create & add all {unmatchedNames.length} new
-                            </button>
+                              )}{trj("Create & add all {length} new", { length: unmatchedNames.length })}</button>
                           )}
                         </div>
                       )}
@@ -928,9 +911,7 @@ export function ParticipantModal({
                       onClick={() => fileInputRef.current?.click()}
                       className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border-2 border-dashed border-[#27272a] text-[#71717a] hover:text-[#a1a1aa] hover:border-[#3f3f46] transition text-xs"
                     >
-                      <ImagePlus className="w-3.5 h-3.5" />
-                      Upload rally screenshot for AI scan
-                    </button>
+                      <ImagePlus className="w-3.5 h-3.5" />{tr("Upload rally screenshot for AI scan")}</button>
                   )}
                 </div>
               )}
@@ -938,15 +919,13 @@ export function ParticipantModal({
               {/* Saved rally images from DB */}
               {savedRallyUrls.length > 0 && (
                 <div className="mb-3">
-                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-1">
-                    Rally Screenshots ({savedRallyUrls.length})
-                  </p>
+                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-1">{trj("Rally Screenshots ({length})", { length: savedRallyUrls.length })}</p>
                   <div className="flex flex-wrap gap-2">
                     {savedRallyUrls.map((url, i) => (
                       <div key={i} className="relative group">
                         <img
                           src={url}
-                          alt={`Rally ${i + 1}`}
+                          alt={tr("Rally {v1}", { v1: i + 1 })}
                           className="h-20 w-auto rounded-lg object-cover border border-[#27272a] cursor-pointer hover:border-[#3f3f46] transition"
                           onClick={() => {
                             setFullscreenPreviewIndex(i);
@@ -979,23 +958,17 @@ export function ParticipantModal({
               {/* All Members — check = attending, uncheck = not */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider">
-                    Participants ({attendance.length})
-                  </p>
+                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{trj("Participants ({length})", { length: attendance.length })}</p>
                   {/* Looted by — boss kills only (activities have no drop) */}
                   {!activityInstanceId && !partyLeadersLoading && (
                     readOnly ? (
                       lootedBy && (
                         <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400 font-medium">
-                          <Gem className="w-3 h-3" />
-                          Looted by: {members.find((m) => m.id === lootedBy)?.name ?? "—"}
-                        </span>
+                          <Gem className="w-3 h-3" />{trj("Looted by: {name}", { name: members.find((m) => m.id === lootedBy)?.name ?? "—" })}</span>
                       )
                     ) : (
                       <label className="inline-flex items-center gap-1.5 text-xs text-[#a1a1aa]">
-                        <Gem className="w-3 h-3 text-amber-400" />
-                        Looted by
-                        <LooterSearch
+                        <Gem className="w-3 h-3 text-amber-400" />{tr("Looted by")}<LooterSearch
                           // Strictly the kill's checked attendees. If the stored
                           // looter's attendance is later unchecked, the box shows
                           // its placeholder until a new looter is picked.
@@ -1013,16 +986,14 @@ export function ParticipantModal({
                 </div>
                 <input
                   type="text"
-                  placeholder="Search members…"
+                  placeholder={tr("Search members…")}
                   value={memberSearch}
                   onChange={(e) => setMemberSearch(e.target.value)}
                   className="w-full bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-sm text-[#fafafa] placeholder-[#52525b] outline-none focus:border-[#52525b] focus:ring-1 focus:ring-[#27272a] transition mb-2"
                 />
                 <div className="max-h-96 overflow-y-auto rounded-lg border border-[#27272a] bg-[#18181b] p-2 space-y-2">
                   {guildGroups.length === 0 ? (
-                    <p className="text-xs text-[#52525b] text-center py-3">
-                      No members found.
-                    </p>
+                    <p className="text-xs text-[#52525b] text-center py-3">{tr("No members found.")}</p>
                   ) : (
                     guildGroups.map((group) => {
                       // Per-guild checked-attendance counter, so staff can
@@ -1048,13 +1019,10 @@ export function ParticipantModal({
                               (readOnly ? (
                                 <span
                                   className={`text-xs px-2 py-1 rounded border font-medium ${group.color.text} ${group.color.border} bg-[#18181b]`}
-                                >
-                                  Leader:{" "}
-                                  {members.find(
+                                >{trj("Leader: {name}", { name: members.find(
                                     (m) =>
                                       m.id === partyLeaders[group.guildId!],
-                                  )?.name || "—"}
-                                </span>
+                                  )?.name || "—" })}</span>
                               ) : (
                                 <select
                                   value={partyLeaders[group.guildId!] ?? ""}
@@ -1069,7 +1037,7 @@ export function ParticipantModal({
                                   }}
                                   className={`text-xs px-2 py-1 rounded border font-medium bg-[#18181b] focus:outline-none focus:ring-1 focus:ring-[#27272a] ${group.color.text} ${group.color.border}`}
                                 >
-                                  <option value="">No leader</option>
+                                  <option value="">{tr("No leader")}</option>
                                   {group.members
                                     .filter((m) => attendedIds.has(m.id))
                                     .map((m) => (
@@ -1081,18 +1049,16 @@ export function ParticipantModal({
                               ))}
                             <span
                               className={`text-[11px] font-semibold px-1.5 py-0.5 rounded tabular-nums ${checkedCount > 0 ? "bg-emerald-500/10 text-emerald-400" : "bg-[#27272a] text-[#71717a]"}`}
-                              title={`${checkedCount} of ${guildMembers.length} members checked`}
+                              title={tr("{checkedCount} of {length} members checked", { checkedCount, length: guildMembers.length })}
                             >
                               ✓ {checkedCount}
                             </span>
                           </div>
                         )}
                         {!group.guildId && guilds.length > 0 && (
-                          <p className="flex items-center gap-2 text-[11px] font-medium text-[#71717a] uppercase tracking-wider mb-1 px-1">
-                            No Guild
-                            <span
+                          <p className="flex items-center gap-2 text-[11px] font-medium text-[#71717a] uppercase tracking-wider mb-1 px-1">{tr("No Guild")}<span
                               className={`font-semibold px-1.5 py-0.5 rounded tabular-nums normal-case tracking-normal ${checkedCount > 0 ? "bg-emerald-500/10 text-emerald-400" : "bg-[#27272a] text-[#71717a]"}`}
-                              title={`${checkedCount} of ${guildMembers.length} members checked`}
+                              title={tr("{checkedCount} of {length} members checked", { checkedCount, length: guildMembers.length })}
                             >
                               ✓ {checkedCount}
                             </span>
@@ -1107,7 +1073,7 @@ export function ParticipantModal({
                                 key={m.id}
                                 title={
                                   readOnly
-                                    ? "Only moderators can update participants"
+                                    ? tr("Only moderators can update participants")
                                     : undefined
                                 }
                                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded transition text-sm ${readOnly ? "cursor-default" : "cursor-pointer"} ${isAttending ? "bg-[#27272a] text-emerald-300 border border-[#27272a]" : "text-[#a1a1aa] hover:bg-[#27272a] border border-transparent"}`}
@@ -1119,7 +1085,7 @@ export function ParticipantModal({
                                     type="checkbox"
                                     checked={isAttending}
                                     disabled={readOnly}
-                                    title={readOnly ? "Only moderators can update participants" : undefined}
+                                    title={readOnly ? tr("Only moderators can update participants") : undefined}
                                     onChange={() => toggleAttendance(m.id, m.name, isAttending, readOnly)}
                                     className="w-4 h-4 rounded border-[#3f3f46] bg-[#27272a] text-emerald-500 focus:ring-[#27272a] cursor-pointer"
                                   />
@@ -1154,7 +1120,7 @@ export function ParticipantModal({
               </button>
               <RallyImageOverlay
                 src={rallyPreviews[fullscreenPreviewIndex]}
-                alt="Rally screenshot"
+                alt={tr("Rally screenshot")}
                 attendingNames={attendance.map(a => memberMap.get(a.member_id)).filter(Boolean) as string[]}
                 className="max-w-full max-h-[90vh] object-contain rounded-lg"
                 onClick={(e) => e.stopPropagation()}

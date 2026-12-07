@@ -22,7 +22,9 @@ async function signUp(page, email) {
   await page.locator("input[type=email]").first().fill(email);
   const pw = page.locator("input[type=password]");
   for (let i = 0; i < (await pw.count()); i++) await pw.nth(i).fill(PASS);
-  await page.locator("input[type=checkbox]").first().check();
+  // The SaaS landing page asks to accept its terms; the self-hosted sign-in page has no checkbox.
+  const terms = page.locator("input[type=checkbox]");
+  if (await terms.count()) await terms.first().check();
   await page.locator("form button[type=submit]").first().click();
   await page.getByText("Claim your existing profile").waitFor({ timeout: 15000 });
 }

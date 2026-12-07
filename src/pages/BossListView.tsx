@@ -46,6 +46,7 @@ import { getOwnerGuildName, getRotationInfo } from "@/lib/rotation";
 import { Skull, Loader2, X, CheckCircle, AlertTriangle, CheckSquare, Megaphone, Volume2, VolumeX, Eye, Copy, Settings, Search, Plus } from "lucide-react";
 import type { BossWithSpawn, BossGuild, Guild, DeathRecord, SpawnStatus, Activity, ActivityInstance, ActivityGuild } from "@/types";
 
+import { tr, trj, LOCALE } from "@/i18n";
 const sentAlerts = new Set<string>();
 
 // ── Lazy Card Wrapper ──
@@ -199,7 +200,7 @@ export function BossListView() {
       writeAuditEntry({ action: AuditAction.VIEWER_EDIT_TOGGLE, server_id: sid, details: { enabled: !previous } });
     } catch (err: any) {
       setViewerCanEdit(previous);
-      setToast({ type: "error", message: err?.message ?? "Failed to toggle setting" });
+      setToast({ type: "error", message: err?.message ?? tr("Failed to toggle setting") });
     }
   };
 
@@ -213,7 +214,7 @@ export function BossListView() {
       writeAuditEntry({ action: AuditAction.VIEWER_MARK_DIED_TOGGLE, server_id: sid, details: { enabled: !previous } });
     } catch (err: any) {
       setViewerCanMarkDied(previous);
-      setToast({ type: "error", message: err?.message ?? "Failed to toggle setting" });
+      setToast({ type: "error", message: err?.message ?? tr("Failed to toggle setting") });
     }
   };
 
@@ -383,32 +384,32 @@ export function BossListView() {
         // Daily mode: update the last death record's owner_guild_id directly
         const targetGuildName = info.guilds[targetIndex]?.name;
         if (!targetGuildName) {
-          setToast({ type: "error", message: "Target guild not found." });
+          setToast({ type: "error", message: tr("Target guild not found.") });
           return;
         }
         const targetGuildId = guilds.find(g => g.name === targetGuildName)?.id;
         if (!targetGuildId) {
-          setToast({ type: "error", message: `Guild "${targetGuildName}" not found in server.` });
+          setToast({ type: "error", message: tr("Guild \"{targetGuildName}\" not found in server.", { targetGuildName }) });
           return;
         }
         const lastDeath = deathRecords
           .filter(dr => dr.boss_id === bossId && !dr.is_initial_spawn)
           .sort((a, b) => new Date(b.death_time).getTime() - new Date(a.death_time).getTime())[0];
         if (!lastDeath) {
-          setToast({ type: "error", message: "No death record found for this boss. Record a kill first." });
+          setToast({ type: "error", message: tr("No death record found for this boss. Record a kill first.") });
           return;
         }
         await setDeathDisplayGuild(lastDeath.id, targetGuildId);
         const bossName = spawns.find(s => s.boss.id === bossId)?.boss.name || bossId;
         writeAuditEntry({ action: AuditAction.BOSS_ROTATION_ADVANCE, server_id: getCurrentServerId()!, target_id: bossId, details: { boss_name: bossName, mode: "daily", target_guild: targetGuildName } });
-        setToast({ type: "success", message: `Rotation set to ${targetGuildName}.` });
+        setToast({ type: "success", message: tr("Rotation set to {targetGuildName}.", { targetGuildName }) });
       } else {
         // Rotation (per kill) mode: set rotation_counter directly
         const targetGuildName = info.guilds[targetIndex]?.name;
         await setBossRotation(bossId, targetIndex);
         const bossName2 = spawns.find(s => s.boss.id === bossId)?.boss.name || bossId;
         writeAuditEntry({ action: AuditAction.BOSS_ROTATION_ADVANCE, server_id: getCurrentServerId()!, target_id: bossId, details: { boss_name: bossName2, mode: "per kill", target_guild: targetGuildName } });
-        setToast({ type: "success", message: `Rotation set to ${targetGuildName ?? "next guild"}.` });
+        setToast({ type: "success", message: tr("Rotation set to {targetGuildName}.", { targetGuildName: targetGuildName ?? tr("next guild") }) });
       }
       await queryClient.invalidateQueries({ queryKey: ["bosses"] });
       await queryClient.refetchQueries({ queryKey: ["bosses"] });
@@ -416,7 +417,7 @@ export function BossListView() {
       await queryClient.refetchQueries({ queryKey: ["death_records"] });
       setRefreshKey(k => k + 1);
     } catch (err: any) {
-      setToast({ type: "error", message: err?.message ?? "Failed to set rotation" });
+      setToast({ type: "error", message: err?.message ?? tr("Failed to set rotation") });
     }
   }, [bossRotationInfo, queryClient, guilds, deathRecords, setToast]);
 
@@ -428,7 +429,7 @@ export function BossListView() {
       if (!boss) return;
 
       if (currentServer?.isExpired) {
-        setToast({ type: "error", message: "Access expired. Extend in Billing to record kills." });
+        setToast({ type: "error", message: tr("Access expired. Extend in Billing to record kills.") });
         return;
       }
 
@@ -457,10 +458,10 @@ export function BossListView() {
           debouncedInvalidateLeaderboard();
         } catch (err: any) {
           console.error("Failed to record death:", err);
-          setToast({ type: "error", message: err?.message || err?.details || "Failed to save death record. Check the console for details." });
+          setToast({ type: "error", message: err?.message || err?.details || tr("Failed to save death record. Check the console for details.") });
         }
       } else {
-        setToast({ type: "error", message: "Supabase not configured. Cannot record death." });
+        setToast({ type: "error", message: tr("Supabase not configured. Cannot record death.") });
       }
     },
     [user, isViewer, currentServer?.isExpired, queryClient, spawns, ownerGuildName, recordDeath, setToast, debouncedInvalidateLeaderboard],
@@ -472,9 +473,9 @@ export function BossListView() {
         await finishActivity(activityId);
         await queryClient.invalidateQueries({ queryKey: ["activities"] });
         await queryClient.invalidateQueries({ queryKey: ["activity_instances"] });
-        setToast({ type: "success", message: "Activity finished!" });
+        setToast({ type: "success", message: tr("Activity finished!") });
       } catch (err: any) {
-        setToast({ type: "error", message: err?.message ?? "Failed to finish activity" });
+        setToast({ type: "error", message: err?.message ?? tr("Failed to finish activity") });
       }
     },
     [queryClient]
@@ -488,10 +489,10 @@ export function BossListView() {
         await queryClient.invalidateQueries({ queryKey: ["activity_instances"] });
         setToast({
           type: "success",
-          message: `Activity ended${attendeeIds.length > 0 ? ` with ${attendeeIds.length} attendee${attendeeIds.length !== 1 ? "s" : ""}` : ""}!`,
+          message: tr("Activity ended{v1}!", { v1: attendeeIds.length > 0 ? tr(" with {length} attendee{v1}", { length: attendeeIds.length, v1: attendeeIds.length !== 1 ? "s" : "" }) : "" }),
         });
       } catch (err: any) {
-        setToast({ type: "error", message: err?.message ?? "Failed to record activity end" });
+        setToast({ type: "error", message: err?.message ?? tr("Failed to record activity end") });
       }
     },
     [queryClient]
@@ -507,9 +508,9 @@ export function BossListView() {
         writeAuditEntry({ action: AuditAction.ACTIVITY_TIME_EDIT, server_id: getCurrentServerId()!, target_id: activityId, details: { activity_name: actName, schedule } });
         await queryClient.invalidateQueries({ queryKey: ["activities"] });
         await queryClient.invalidateQueries({ queryKey: ["activity_instances"] });
-        setToast({ type: "success", message: "Activity time updated!" });
+        setToast({ type: "success", message: tr("Activity time updated!") });
       } catch (err: any) {
-        setToast({ type: "error", message: err?.message ?? "Failed to update time" });
+        setToast({ type: "error", message: err?.message ?? tr("Failed to update time") });
       }
     },
     [queryClient, currentServer?.timezone]
@@ -517,14 +518,14 @@ export function BossListView() {
 
   const handleSetSpawnDate = useCallback(
     async (bossId: string, spawnDate: Date) => {
-      setSavingMessage("Updating spawn time...");
+      setSavingMessage(tr("Updating spawn time..."));
       try {
         await setBossSpawnTime(bossId, spawnDate);
         await queryClient.invalidateQueries({ queryKey: ["spawn_overrides"] });
         setRefreshKey(k => k + 1);
       } catch (err: any) {
         console.error("Failed to set spawn date:", err);
-        setToast({ type: "error", message: err?.message ?? "Failed to set spawn date" });
+        setToast({ type: "error", message: err?.message ?? tr("Failed to set spawn date") });
       } finally {
         setSavingMessage(null);
       }
@@ -534,7 +535,7 @@ export function BossListView() {
 
   const handleBulkRecordDeath = useCallback(
     async (deathTime: Date, rallyImages: File[], attendeeIds: string[], attendeeNames: string[] = [], partyLeaders?: Record<string, string> | null) => {
-      setSavingMessage("Recording deaths...");
+      setSavingMessage(tr("Recording deaths..."));
       const bossIds = [...selectedIds];
       let successCount = 0;
       for (const bossId of bossIds) {
@@ -547,7 +548,7 @@ export function BossListView() {
       }
       setToast({
         type: "success",
-        message: `${successCount}/${bossIds.length} boss${bossIds.length !== 1 ? "es" : ""} marked as died${attendeeIds.length > 0 ? ` with ${attendeeIds.length} attendee${attendeeIds.length !== 1 ? "s" : ""}` : ""}!`,
+        message: tr("{successCount}/{length} boss{v1} marked as died{v2}!", { successCount, length: bossIds.length, v1: bossIds.length !== 1 ? "es" : "", v2: attendeeIds.length > 0 ? tr(" with {length} attendee{v1}", { length: attendeeIds.length, v1: attendeeIds.length !== 1 ? "s" : "" }) : "" }),
       });
       clearSelection();
       setMultiMode(false);
@@ -576,13 +577,13 @@ export function BossListView() {
 
       const result = await announceSpawns(sid, bosses);
       if (result.skipped > 0 || result.failed > 0) {
-        setToast({ type: "error", message: `${result.failed} failed, ${result.skipped} skipped — check bot status and use ;notifhere in Discord.` });
+        setToast({ type: "error", message: tr("{failed} failed, {skipped} skipped — check bot status and use ;notifhere in Discord.", { failed: result.failed, skipped: result.skipped }) });
       } else {
-        setToast({ type: "success", message: `${bosses.length} boss spawns announced to Discord!` });
+        setToast({ type: "success", message: tr("{length} boss spawns announced to Discord!", { length: bosses.length }) });
       }
     } catch (err) {
       console.error("Announce spawns failed:", err);
-      setToast({ type: "error", message: "Failed to announce to Discord. Check webhook configuration." });
+      setToast({ type: "error", message: tr("Failed to announce to Discord. Check webhook configuration.") });
     } finally {
       setAnnounceLoading(false);
       setShowAnnounceConfirm(false);
@@ -601,7 +602,7 @@ export function BossListView() {
     const groups: { label: string; date: Date; spawns: BossWithSpawn[] }[] = [];
 
     // Always create "Today" group first
-    const todayGroup: { label: string; date: Date; spawns: BossWithSpawn[] } = { label: "Today", date: today, spawns: [] };
+    const todayGroup: { label: string; date: Date; spawns: BossWithSpawn[] } = { label: tr("Today"), date: today, spawns: [] };
     groups.push(todayGroup);
 
     for (const s of filteredSpawns) {
@@ -619,8 +620,8 @@ export function BossListView() {
       let group = groups.find((g) => g.date.getTime() === dayKey);
       if (!group) {
         const label = dayKey === tomorrow.getTime()
-          ? "Tomorrow"
-          : spawnDay.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+          ? tr("Tomorrow")
+          : spawnDay.toLocaleDateString(LOCALE, { weekday: "long", month: "short", day: "numeric" });
         group = { label, date: spawnDay, spawns: [] };
         groups.push(group);
       }
@@ -635,7 +636,7 @@ export function BossListView() {
     // Add unknown spawns at the top
     const unknownSpawns = filteredSpawns.filter((s) => !s.nextSpawn);
     if (unknownSpawns.length > 0) {
-      groups.unshift({ label: "Unknown", date: new Date(0), spawns: unknownSpawns });
+      groups.unshift({ label: tr("Unknown"), date: new Date(0), spawns: unknownSpawns });
     }
 
     return groups;
@@ -658,7 +659,7 @@ export function BossListView() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090b]/80">
           <div className="flex flex-col items-center gap-3">
             <div className="w-8 h-8 border-2 border-[#27272a] border-t-[#a1a1aa] rounded-full animate-spin" />
-            <span className="text-sm text-[#71717a]">Loading guild data...</span>
+            <span className="text-sm text-[#71717a]">{tr("Loading guild data...")}</span>
           </div>
         </div>
       )}
@@ -672,22 +673,18 @@ export function BossListView() {
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#18181b] border border-[#27272a] flex items-center justify-center">
             <Skull className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#a1a1aa]" />
           </div>
-          <span className="text-[#fafafa] font-bold text-xs sm:text-sm">
-            {spawns.length} Boss{spawns.length !== 1 ? "es" : ""}{enabledActivityCount > 0 ? ` · ${enabledActivityCount} Activit${enabledActivityCount !== 1 ? "ies" : "y"}` : ""}
-          </span>
+          <span className="text-[#fafafa] font-bold text-xs sm:text-sm">{trj("{length} Boss{v1}{v2}", { length: spawns.length, v1: spawns.length !== 1 ? "es" : "", v2: enabledActivityCount > 0 ? tr(" · {enabledActivityCount} Activit{v1}", { enabledActivityCount, v1: enabledActivityCount !== 1 ? "ies" : "y" }) : "" })}</span>
         </div>
         <span className="w-px h-5 sm:h-6 bg-[#27272a]" />
         <div className="flex gap-2 sm:gap-4 text-[11px] sm:text-xs">
           <span className="flex items-center gap-1 sm:gap-1.5 text-[#a1a1aa]">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 " />
-            {spawns.filter((s) => s.status === "alive" && !(s as any).activity).length} Alive
-          </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 " />{trj("{length} Alive", { length: spawns.filter((s) => s.status === "alive" && !(s as any).activity).length })}</span>
         </div>
 
         {/* Right side: volume + viewer controls */}
         <div className="flex items-center gap-3 ml-auto flex-wrap">
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="hidden sm:inline text-[#71717a] font-mono">VOL</span>
+            <span className="hidden sm:inline text-[#71717a] font-mono">{tr("VOL")}</span>
             <input
               type="range"
               min="0"
@@ -721,7 +718,7 @@ export function BossListView() {
             <button
               onClick={() => { const m = localStorage.getItem("raidscout-alert-muted") !== "true"; localStorage.setItem("raidscout-alert-muted", String(m)); setIsMuted(m); }}
               className={`p-1 rounded transition ${isMuted ? "text-[#a1a1aa] hover:text-[#a1a1aa]" : "text-[#71717a] hover:text-[#a1a1aa]"}`}
-              title={isMuted ? "Unmute alerts" : "Mute alerts"}
+              title={isMuted ? tr("Unmute alerts") : tr("Mute alerts")}
             >
               {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
@@ -735,25 +732,25 @@ export function BossListView() {
                 <Eye className="w-3.5 h-3.5 text-[#71717a]" />
                 <code className="text-xs text-[#a1a1aa] font-mono select-all">{window.location.origin}/view/{viewerKey}</code>
                 <button
-                  onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/view/${viewerKey}`); setToast({ type: "success", message: "Viewer link copied!" }); }}
+                  onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/view/${viewerKey}`); setToast({ type: "success", message: tr("Viewer link copied!") }); }}
                   className="p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition"
-                  title="Copy viewer link"
+                  title={tr("Copy viewer link")}
                 >
                   <Copy className="w-3 h-3" />
                 </button>
               </div>
             )}
             <div className="flex items-center gap-3 ml-auto">
-            <span className="text-[11px] text-[#52525b] uppercase tracking-wider font-mono hidden lg:inline">Viewer Permissions</span>
+            <span className="text-[11px] text-[#52525b] uppercase tracking-wider font-mono hidden lg:inline">{tr("Viewer Permissions")}</span>
             <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] cursor-pointer hover:border-[#3f3f46] transition">
-              <span className="text-[11px] text-[#a1a1aa]">Allow editing spawn time</span>
+              <span className="text-[11px] text-[#a1a1aa]">{tr("Allow editing spawn time")}</span>
               <div className="relative">
                 <input type="checkbox" checked={viewerCanEdit} onChange={handleToggleViewerEdit} className="sr-only peer" />
                 <div className="w-8 h-4 bg-[#27272a] rounded-full peer-checked:bg-white transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:bg-white after:rounded-full after:transition peer-checked:after:translate-x-4 peer-checked:after:bg-[#09090b]" />
               </div>
             </label>
             <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] cursor-pointer hover:border-[#3f3f46] transition">
-              <span className="text-[11px] text-[#a1a1aa]">Allow marking as died</span>
+              <span className="text-[11px] text-[#a1a1aa]">{tr("Allow marking as died")}</span>
               <div className="relative">
                 <input type="checkbox" checked={viewerCanMarkDied} onChange={handleToggleViewerMarkDied} className="sr-only peer" />
                 <div className="w-8 h-4 bg-[#27272a] rounded-full peer-checked:bg-white transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:bg-white after:rounded-full after:transition peer-checked:after:translate-x-4 peer-checked:after:bg-[#09090b]" />
@@ -792,16 +789,12 @@ export function BossListView() {
                   onClick={() => setShowAddBoss(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#18181b] border border-[#27272a] text-[#71717a] hover:text-[#d4d4d8] hover:border-[#3f3f46] transition"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Boss
-                </button>
+                  <Plus className="w-3.5 h-3.5" />{tr("Add Boss")}</button>
                 <button
                   onClick={() => setShowAddActivity(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#18181b] border border-[#27272a] text-[#71717a] hover:text-[#d4d4d8] hover:border-[#3f3f46] transition"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Activity
-                </button>
+                  <Plus className="w-3.5 h-3.5" />{tr("Add Activity")}</button>
               </>
             )}
             {!currentServer?.isExpired && isStaff && (
@@ -814,7 +807,7 @@ export function BossListView() {
               }`}
             >
               <CheckSquare className="w-3.5 h-3.5" />
-              {multiMode ? `Selecting (${selectedIds.size})` : "Select Multiple"}
+              {multiMode ? tr("Selecting ({size})", { size: selectedIds.size }) : tr("Select Multiple")}
             </button>
             )}
           </>
@@ -828,7 +821,7 @@ export function BossListView() {
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[#18181b] border border-[#27272a] flex items-center justify-center mb-4">
             <Search className="w-6 h-6 text-[#52525b]" />
           </div>
-          <p className="text-[#71717a] text-lg">No bosses match your filters</p>
+          <p className="text-[#71717a] text-lg">{tr("No bosses match your filters")}</p>
           <button
             onClick={() => {
               setSearchText("");
@@ -836,26 +829,20 @@ export function BossListView() {
               setFilterWindow(null);
             }}
             className="mt-2 text-[#a1a1aa] hover:text-cyan-300 text-sm transition"
-          >
-            Clear filters
-          </button>
+          >{tr("Clear filters")}</button>
         </div>
         ) : (
         <div className="text-center py-16 space-y-4">
           <div className="flex items-center justify-center w-16 h-16 mx-auto rounded-2xl bg-[#18181b] border border-[#27272a]">
             <span className="text-2xl">📋</span>
           </div>
-          <p className="text-[#71717a] text-lg">Nothing to track yet</p>
-          <p className="text-[#52525b] text-sm max-w-sm mx-auto">
-            Add bosses or activities in Server Settings to get started.
-          </p>
+          <p className="text-[#71717a] text-lg">{tr("Nothing to track yet")}</p>
+          <p className="text-[#52525b] text-sm max-w-sm mx-auto">{tr("Add bosses or activities in Server Settings to get started.")}</p>
           <button
             onClick={() => navigate("/server-settings")}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-[#27272a] border border-[#27272a] text-[#a1a1aa] hover:bg-violet-500/20 transition"
           >
-            <Settings className="w-4 h-4" />
-            Go to Server Settings
-          </button>
+            <Settings className="w-4 h-4" />{tr("Go to Server Settings")}</button>
         </div>
         )
       ) : (
@@ -869,8 +856,8 @@ export function BossListView() {
                 const bossCount = group.spawns.filter(s => !(s as any)._isActivity).length;
                 const activityCount = group.spawns.filter(s => (s as any)._isActivity).length;
                 const parts: string[] = [];
-                if (bossCount > 0) parts.push(`${bossCount} boss${bossCount !== 1 ? "es" : ""}`);
-                if (activityCount > 0) parts.push(`${activityCount} activit${activityCount !== 1 ? "ies" : "y"}`);
+                if (bossCount > 0) parts.push(bossCount === 1 ? tr("{count} boss", { count: bossCount }) : tr("{count} bosses", { count: bossCount }));
+                if (activityCount > 0) parts.push(activityCount === 1 ? tr("{count} activity", { count: activityCount }) : tr("{count} activities", { count: activityCount }));
                 return (
                   <h3 className="text-xs font-bold uppercase tracking-[0.15em] mb-4 flex items-center gap-2 text-[#a1a1aa]">
                     <span className={`w-2 h-2 rounded-full ${dotColor}`} />
@@ -963,20 +950,16 @@ export function BossListView() {
       {/* Floating multi-select action bar */}
       {multiMode && selectedIds.size > 0 && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-[#11161e] border border-[#3f3f46] rounded-xl px-4 py-3 shadow-2xl shadow-black/50 backdrop-blur-xl">
-          <span className="text-sm text-[#fafafa] font-semibold">{selectedIds.size} selected</span>
+          <span className="text-sm text-[#fafafa] font-semibold">{trj("{size} selected", { size: selectedIds.size })}</span>
           <button
             onClick={clearSelection}
             className="text-xs text-[#71717a] hover:text-[#fafafa] transition"
-          >
-            Clear
-          </button>
+          >{tr("Clear")}</button>
           <button
             onClick={() => setShowBulkDeathModal(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#27272a] border border-[#3f3f46] text-[#a1a1aa] text-sm font-semibold hover:bg-red-500/25 hover: transition"
           >
-            <Skull className="w-3.5 h-3.5" />
-            Mark as Died
-          </button>
+            <Skull className="w-3.5 h-3.5" />{tr("Mark as Died")}</button>
         </div>
       )}
 

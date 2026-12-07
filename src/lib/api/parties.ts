@@ -1,6 +1,7 @@
 import { supabase, getCurrentServerId } from "./client";
 import { writeAuditEntry, AuditAction } from "./audit";
 
+import { tr } from "@/i18n";
 // ── Static Parties ─────────────────────────────────────────
 
 export interface StaticParty {
@@ -26,7 +27,7 @@ export async function fetchStaticParties(serverId?: string | null): Promise<Stat
 
 export async function createParty(name: string, guildId: string | null, bossId: string | null = null, activityId: string | null = null, bossName?: string | null, activityName?: string | null, guildName?: string | null): Promise<string> {
   const sid = getCurrentServerId();
-  if (!sid) throw new Error("No server selected");
+  if (!sid) throw new Error(tr("No server selected"));
   const { data, error } = await supabase.rpc("create_static_party", {
     p_server_id: sid, p_name: name.trim(), p_guild_id: guildId,
     p_boss_id: bossId, p_activity_id: activityId,

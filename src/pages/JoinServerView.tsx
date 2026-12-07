@@ -5,6 +5,7 @@ import { useServer } from "@/contexts/ServerContext";
 import { supabase, submitClaimRequest, getMyClaims, type ClaimRequest } from "@/lib/supabase";
 import { Search, Shield, Clock, CheckCircle, XCircle, Loader2, Users, AlertTriangle } from "lucide-react";
 
+import { tr, trj } from "@/i18n";
 export function JoinServerView() {
   const { user, isViewer } = useAuth();
   const { currentServer } = useServer();
@@ -63,7 +64,7 @@ export function JoinServerView() {
       if (searchErr) throw searchErr;
       setSearchResults(data ?? []);
     } catch (err: any) {
-      setError(err?.message || "Search failed");
+      setError(err?.message || tr("Search failed"));
     } finally {
       setSearching(false);
     }
@@ -72,20 +73,20 @@ export function JoinServerView() {
   // Submit a claim request
   const handleSubmitClaim = async (serverId: string) => {
     if (!requestedName.trim()) {
-      setError("Please enter your in-game character name.");
+      setError(tr("Please enter your in-game character name."));
       return;
     }
     setSubmitting(serverId);
     setError(null);
     try {
       await submitClaimRequest(serverId, requestedName.trim());
-      setSuccess(`Claim submitted for "${requestedName.trim()}". Waiting for approval.`);
+      setSuccess(tr("Claim submitted for \"{trim}\". Waiting for approval.", { trim: requestedName.trim() }));
       setRequestedName("");
       // Refresh claims
       const claims = await getMyClaims();
       setMyClaims(claims);
     } catch (err: any) {
-      setError(err?.message || "Failed to submit claim.");
+      setError(err?.message || tr("Failed to submit claim."));
     } finally {
       setSubmitting(null);
     }
@@ -94,8 +95,8 @@ export function JoinServerView() {
   if (isViewer) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-20 text-center">
-        <h2 className="text-xl font-bold text-[#fafafa] mb-2">Join a Server</h2>
-        <p className="text-sm text-[#71717a]">Viewer mode cannot join servers. Sign in to claim your profile.</p>
+        <h2 className="text-xl font-bold text-[#fafafa] mb-2">{tr("Join a Server")}</h2>
+        <p className="text-sm text-[#71717a]">{tr("Viewer mode cannot join servers. Sign in to claim your profile.")}</p>
       </div>
     );
   }
@@ -103,8 +104,8 @@ export function JoinServerView() {
   if (!user) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-20 text-center">
-        <h2 className="text-xl font-bold text-[#fafafa] mb-2">Join a Server</h2>
-        <p className="text-sm text-[#71717a] mb-4">Sign in to claim your profile and join a server.</p>
+        <h2 className="text-xl font-bold text-[#fafafa] mb-2">{tr("Join a Server")}</h2>
+        <p className="text-sm text-[#71717a] mb-4">{tr("Sign in to claim your profile and join a server.")}</p>
       </div>
     );
   }
@@ -112,8 +113,8 @@ export function JoinServerView() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
       <div>
-        <h2 className="text-xl font-bold text-[#fafafa]">Join a Server</h2>
-        <p className="text-sm text-[#71717a] mt-1">Claim your in-game profile to access boss timers, DKP, and more.</p>
+        <h2 className="text-xl font-bold text-[#fafafa]">{tr("Join a Server")}</h2>
+        <p className="text-sm text-[#71717a] mt-1">{tr("Claim your in-game profile to access boss timers, DKP, and more.")}</p>
       </div>
 
       {/* Success / Error */}
@@ -134,25 +135,20 @@ export function JoinServerView() {
       {unlinkNotice && (
         <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 space-y-1">
           <p className="text-xs text-amber-400 font-medium flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Profile Unlinked
-          </p>
+            <AlertTriangle className="w-3.5 h-3.5" />{tr("Profile Unlinked")}</p>
           <p className="text-[11px] text-amber-400/80 leading-relaxed">
-            <strong>{unlinkNotice.member_name}</strong> was unlinked from your account by a server moderator. You can submit a new claim below to regain access.
-          </p>
+            <strong>{unlinkNotice.member_name}</strong>{" "}{tr("was unlinked from your account by a server moderator. You can submit a new claim below to regain access.")}</p>
         </div>
       )}
 
       {/* Search */}
       <div className="bg-[#0d0d11] border border-[#1e1e2a] rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2">
-          <Search className="w-4 h-4 text-[#52525b]" />
-          Find your server
-        </h3>
+          <Search className="w-4 h-4 text-[#52525b]" />{tr("Find your server")}</h3>
         <div className="flex gap-2">
           <input
             type="text"
-            placeholder="Search server name..."
+            placeholder={tr("Search server name...")}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleSearch()}
@@ -163,7 +159,7 @@ export function JoinServerView() {
             disabled={searching || !searchQuery.trim()}
             className="px-4 py-2 rounded-lg bg-[#27272a] text-sm text-[#fafafa] hover:bg-[#3f3f46] disabled:opacity-40 transition"
           >
-            {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
+            {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : tr("Search")}
           </button>
         </div>
 
@@ -180,15 +176,15 @@ export function JoinServerView() {
                 <div key={srv.id} className="flex items-center justify-between p-3 rounded-lg bg-[#18181b] border border-[#27272a]">
                   <div>
                     <p className="text-sm text-[#fafafa] font-medium">{srv.name}</p>
-                    {isPending && <p className="text-[11px] text-amber-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Pending approval</p>}
-                    {isAccepted && <p className="text-[11px] text-emerald-400 flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Accepted — you now have access!</p>}
-                    {isDeclined && <p className="text-[11px] text-red-400 flex items-center gap-1"><XCircle className="w-3 h-3" /> Declined{existingClaim?.decline_reason ? `: ${existingClaim.decline_reason}` : ""}</p>}
+                    {isPending && <p className="text-[11px] text-amber-400 flex items-center gap-1"><Clock className="w-3 h-3" />{" "}{tr("Pending approval")}</p>}
+                    {isAccepted && <p className="text-[11px] text-emerald-400 flex items-center gap-1"><CheckCircle className="w-3 h-3" />{" "}{tr("Accepted — you now have access!")}</p>}
+                    {isDeclined && <p className="text-[11px] text-red-400 flex items-center gap-1"><XCircle className="w-3 h-3" />{" "}{trj("Declined{v1}", { v1: existingClaim?.decline_reason ? `: ${existingClaim.decline_reason}` : "" })}</p>}
                   </div>
                   {!isPending && !isAccepted && (
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
-                        placeholder="Your in-game name"
+                        placeholder={tr("Your in-game name")}
                         value={requestedName}
                         onChange={e => setRequestedName(e.target.value)}
                         className="bg-[#0d0d11] border border-[#27272a] rounded px-2 py-1 text-xs text-[#fafafa] outline-none focus:border-[#52525b] w-36 placeholder:text-[#52525b]"
@@ -198,7 +194,7 @@ export function JoinServerView() {
                         disabled={submitting === srv.id || !requestedName.trim()}
                         className="px-3 py-1 rounded text-xs font-medium bg-[#27272a] text-[#fafafa] hover:bg-[#3f3f46] disabled:opacity-40 transition"
                       >
-                        {submitting === srv.id ? <Loader2 className="w-3 h-3 animate-spin" /> : "Claim"}
+                        {submitting === srv.id ? <Loader2 className="w-3 h-3 animate-spin" /> : tr("Claim")}
                       </button>
                     </div>
                   )}
@@ -209,34 +205,32 @@ export function JoinServerView() {
         )}
 
         {searchResults.length === 0 && !searching && searchQuery && (
-          <p className="text-xs text-[#52525b] text-center py-2">No servers found. Try a different name.</p>
+          <p className="text-xs text-[#52525b] text-center py-2">{tr("No servers found. Try a different name.")}</p>
         )}
       </div>
 
       {/* My Claims */}
       <div className="bg-[#0d0d11] border border-[#1e1e2a] rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2">
-          <Shield className="w-4 h-4 text-[#52525b]" />
-          My Claims
-        </h3>
+          <Shield className="w-4 h-4 text-[#52525b]" />{tr("My Claims")}</h3>
         {claimsLoading ? (
           <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 text-[#52525b] animate-spin" /></div>
         ) : myClaims.length === 0 ? (
-          <p className="text-xs text-[#71717a] text-center py-4">No claims yet. Search for a server above to get started.</p>
+          <p className="text-xs text-[#71717a] text-center py-4">{tr("No claims yet. Search for a server above to get started.")}</p>
         ) : (
           <div className="space-y-2">
             {myClaims.map(claim => (
               <div key={claim.id} className="flex items-center justify-between p-3 rounded-lg bg-[#18181b] border border-[#27272a]">
                 <div>
                   <p className="text-sm text-[#fafafa]">{claim.server_name}</p>
-                  <p className="text-xs text-[#71717a]">as "{claim.requested_name}"</p>
+                  <p className="text-xs text-[#71717a]">{trj("as \"{requested_name}\"", { requested_name: claim.requested_name })}</p>
                 </div>
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
                   claim.status === "pending" ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
                   claim.status === "accepted" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
                   "bg-red-500/10 text-red-400 border border-red-500/20"
                 }`}>
-                  {claim.status === "pending" ? "Pending" : claim.status === "accepted" ? "Accepted" : "Declined"}
+                  {claim.status === "pending" ? tr("Pending") : claim.status === "accepted" ? tr("Accepted") : tr("Declined")}
                 </span>
               </div>
             ))}

@@ -2,6 +2,7 @@ import { useState, useMemo, Fragment } from "react";
 import type { Boss, Guild, BossGuild, BossAssist } from "@/types";
 import { Loader2, Minus, Plus, Search, Shield } from "lucide-react";
 
+import { tr } from "@/i18n";
 const BOSS_PRIORITY_LIST = [
   "Venatus", "Viorent", "Ego", "Clemantis", "Livera", "Araneo", "Undomiel",
   "Saphirus", "Neutro", "Lady Dalia", "General Aquleus", "Thymele", "Amentis",
@@ -80,8 +81,8 @@ export function BossPointsMatrix({
     return (
       <div className="text-center py-16">
         <Shield className="w-10 h-10 text-[#3f3f46] mx-auto mb-3" />
-        <p className="text-[#71717a]">No guilds created yet.</p>
-        <p className="text-[#52525b] text-sm mt-1">Create guilds in the Guilds tab first.</p>
+        <p className="text-[#71717a]">{tr("No guilds created yet.")}</p>
+        <p className="text-[#52525b] text-sm mt-1">{tr("Create guilds in the Guilds tab first.")}</p>
       </div>
     );
   }
@@ -90,16 +91,16 @@ export function BossPointsMatrix({
     <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-3 sm:p-4 max-w-full">
       <div className="flex items-center gap-2 sm:gap-3 mb-3 flex-wrap">
         <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-[11px] text-[#71717a] flex-wrap">
-          <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Fixed Hours</span>
-          <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-violet-400" /> Schedule</span>
-          <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> One-time</span>
+          <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />{" "}{tr("Fixed Hours")}</span>
+          <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-violet-400" />{" "}{tr("Schedule")}</span>
+          <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-400" />{" "}{tr("One-time")}</span>
         </div>
         <div className="flex-1 hidden sm:block" />
         <div className="relative">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-[#52525b]" />
           <input
             type="text"
-            placeholder="Search bosses..."
+            placeholder={tr("Search bosses...")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-32 sm:w-40 bg-[#18181b] border border-[#27272a] rounded pl-7 pr-2 py-1 text-[11px] sm:text-xs text-[#fafafa] placeholder-[#52525b] outline-none focus:border-[#52525b] transition"
@@ -110,9 +111,7 @@ export function BossPointsMatrix({
       <table className="w-full text-[11px] sm:text-xs">
         <thead>
           <tr>
-            <th className="sticky left-0 bg-[#09090b] px-2 sm:px-3 py-1.5 sm:py-2 text-left text-[#a1a1aa] font-medium border-b border-r border-[#27272a]/50 z-10 min-w-[120px] sm:min-w-[160px]">
-              Boss
-            </th>
+            <th className="sticky left-0 bg-[#09090b] px-2 sm:px-3 py-1.5 sm:py-2 text-left text-[#a1a1aa] font-medium border-b border-r border-[#27272a]/50 z-10 min-w-[120px] sm:min-w-[160px]">{tr("Boss")}</th>
             {guilds.map(g => (
               <th key={g.id} colSpan={3} className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-center text-[#a1a1aa] font-medium border-b border-[#27272a]/50 border-l border-[#27272a]/30">
                 <span className="text-[11px] sm:text-xs">{g.name}</span>
@@ -123,19 +122,19 @@ export function BossPointsMatrix({
             <th className="sticky left-0 bg-[#09090b] px-3 py-1 border-r border-[#27272a]/50 z-10" />
             {guilds.map(g => (
               <Fragment key={g.id}>
-                <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">Pts</th>
+                <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">{tr("Pts")}</th>
                 <th className="px-2 py-1 text-center border-l-0">
-                  <label className="flex items-center justify-center gap-1 cursor-pointer" title="Check/uncheck all salaries for this guild">
+                  <label className="flex items-center justify-center gap-1 cursor-pointer" title={tr("Check/uncheck all salaries for this guild")}>
                     <input
                       type="checkbox"
                       checked={guildAllChecked.get(g.id) ?? false}
                       onChange={() => handleCheckAllSalary(g.id)}
                       className="w-3 h-3 rounded border-[#3f3f46] bg-[#18181b] text-[#a1a1aa] focus:ring-[#52525b]/50 cursor-pointer"
                     />
-                    <span className="text-[11px] text-[#71717a] font-normal">Salary</span>
+                    <span className="text-[11px] text-[#71717a] font-normal">{tr("Salary")}</span>
                   </label>
                 </th>
-                <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">Ast</th>
+                <th className="px-2 py-1 text-center text-[11px] text-[#71717a] font-normal border-l border-[#27272a]/30">{tr("Ast")}</th>
               </Fragment>
             ))}
           </tr>
@@ -238,9 +237,7 @@ export function BossPointsMatrix({
         </tbody>
       </table>
       </div>
-      <p className="text-[11px] text-[#52525b] mt-2 text-center">
-        Points default to server-wide value if not overridden. Salary is per-guild.
-      </p>
+      <p className="text-[11px] text-[#52525b] mt-2 text-center">{tr("Points default to server-wide value if not overridden. Salary is per-guild.")}</p>
     </div>
   );
 }

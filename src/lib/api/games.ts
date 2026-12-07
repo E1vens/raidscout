@@ -1,6 +1,7 @@
 import { supabase } from "./client";
 import { writeAuditEntry, AuditAction, GLOBAL_AUDIT_SERVER_ID } from "./audit";
 
+import { tr } from "@/i18n";
 // ── Games ───────────────────────────────────────────────────
 
 export async function fetchGames(): Promise<any[]> {
@@ -202,7 +203,7 @@ export async function createItemCatalogItem(item: {
   category_id?: string;
 }): Promise<any> {
   const { data: userData } = await supabase.auth.getUser();
-  if (!userData.user?.id) throw new Error("You must be logged in to create items.");
+  if (!userData.user?.id) throw new Error(tr("You must be logged in to create items."));
   const username = userData.user?.email?.split("@")[0] || userData.user?.id?.slice(0, 8) || "unknown";
 
   const { data, error } = await supabase

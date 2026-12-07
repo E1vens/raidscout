@@ -5,6 +5,7 @@ import { useServer } from "@/contexts/ServerContext";
 import { useMembers } from "@/hooks/useMembers";
 import { ExternalLink, X, Users } from "lucide-react";
 
+import { tr } from "@/i18n";
 /**
  * Persistent warning banner shown to server owners/moderators
  * when no raid members have been added yet.
@@ -36,13 +37,8 @@ export function NoMembersBanner() {
 
         {/* Message */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-blue-200 font-medium">
-            No raid members added yet
-          </p>
-          <p className="text-xs text-blue-400/80">
-            Add your guild members so you can track participants on boss kills.
-            This is required for attendance and leaderboard scoring.
-          </p>
+          <p className="text-sm text-blue-200 font-medium">{tr("No raid members added yet")}</p>
+          <p className="text-xs text-blue-400/80">{tr("Add your guild members so you can track participants on boss kills. This is required for attendance and leaderboard scoring.")}</p>
         </div>
 
         {/* Actions */}
@@ -51,13 +47,11 @@ export function NoMembersBanner() {
             onClick={() => navigate("/members?highlight=add-member")}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-[#fafafa] hover:bg-blue-500 transition"
           >
-            <ExternalLink className="w-3 h-3" />
-            Add Members
-          </button>
+            <ExternalLink className="w-3 h-3" />{tr("Add Members")}</button>
           <button
             onClick={() => setDismissed(true)}
             className="p-1.5 text-blue-500 hover:text-blue-300 hover:bg-blue-900/40 rounded-md transition"
-            title="Dismiss (will reappear on next visit)"
+            title={tr("Dismiss (will reappear on next visit)")}
           >
             <X className="w-3.5 h-3.5" />
           </button>

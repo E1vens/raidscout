@@ -4,7 +4,8 @@ import { fetchBossGuilds, setBossGuilds } from "@/lib/supabase";
 import { Loader2, ChevronUp, ChevronDown, Plus, Minus, X, CheckSquare, Square } from "lucide-react";
 import { useToast } from "@/contexts/ToastContext";
 
-const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import { tr, trj } from "@/i18n";
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => tr(d));
 
 interface Props {
   bosses: Boss[];
@@ -57,7 +58,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
       } else {
         onBossGuildsChange(bossGuilds.filter(bg => bg.boss_id !== bossId));
       }
-    } catch (err: any) { toast("error", err?.message ?? "Failed to set mode"); }
+    } catch (err: any) { toast("error", err?.message ?? tr("Failed to set mode")); }
     finally { setSavingBossId(null); }
   };
 
@@ -70,7 +71,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
       await setBossGuilds(bossId, newAssignments, "rotation", serverId);
       const updated = await fetchBossGuilds(serverId);
       onBossGuildsChange(updated);
-    } catch (err: any) { toast("error", err?.message ?? "Failed to add guild"); }
+    } catch (err: any) { toast("error", err?.message ?? tr("Failed to add guild")); }
     finally { setSavingBossId(null); }
   };
 
@@ -105,7 +106,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
       await setBossGuilds(bossId, newAssignments, "daily", serverId);
       const updated = await fetchBossGuilds(serverId);
       onBossGuildsChange(updated);
-    } catch (err: any) { toast("error", err?.message ?? "Failed to add guild"); }
+    } catch (err: any) { toast("error", err?.message ?? tr("Failed to add guild")); }
     finally { setSavingBossId(null); }
   };
 
@@ -141,7 +142,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
   };
 
   if (guilds.length === 0) {
-    return <div className="text-center py-16"><p className="text-[#71717a]">No guilds created yet.</p><p className="text-[#52525b] text-sm mt-1">Create guilds in the Guilds tab first.</p></div>;
+    return <div className="text-center py-16"><p className="text-[#71717a]">{tr("No guilds created yet.")}</p><p className="text-[#52525b] text-sm mt-1">{tr("Create guilds in the Guilds tab first.")}</p></div>;
   }
 
   return (
@@ -152,10 +153,10 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
           className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition ${
             bossMultiMode ? "bg-[#27272a] text-[#fafafa]" : "bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa]"
           }`}>
-          <CheckSquare className="w-3.5 h-3.5" />{bossMultiMode ? "Exit Multi-Select" : "Multi-Select"}
+          <CheckSquare className="w-3.5 h-3.5" />{bossMultiMode ? tr("Exit Multi-Select") : "Multi-Select"}
         </button>
         {bossMultiMode && selectedBossIds.size > 0 && (
-          <span className="text-xs text-[#a1a1aa]">{selectedBossIds.size} selected</span>
+          <span className="text-xs text-[#a1a1aa]">{trj("{size} selected", { size: selectedBossIds.size })}</span>
         )}
       </div>
 
@@ -163,7 +164,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
       {bossMultiMode && selectedBossIds.size > 0 && (
         <div className="bg-[#18181b] border border-[#27272a] rounded-lg p-3 space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-[#a1a1aa]">Bulk set mode:</span>
+            <span className="text-xs text-[#a1a1aa]">{tr("Bulk set mode:")}</span>
             {(["rotation", "daily", "schedule", "none"] as const).map(m => (
               <button key={m} onClick={() => { setBulkMode(m === "none" ? null : m); }}
                 disabled={bulkProcessing}
@@ -174,29 +175,29 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
           </div>
           {bulkMode === "rotation" && (
             <div>
-              <p className="text-xs text-[#71717a] mb-1">Add guilds to rotation (in order):</p>
+              <p className="text-xs text-[#71717a] mb-1">{tr("Add guilds to rotation (in order):")}</p>
               <div className="flex flex-wrap gap-1 mb-2">
                 {bulkRotationAdded.map((gid, i) => { const g = guilds.find(x => x.id === gid); return <span key={i} className="text-xs bg-blue-900/30 border border-blue-700/50 rounded px-2 py-0.5 text-blue-300">{g?.name}</span>; })}
               </div>
               <select value="" onChange={e => { if (e.target.value) { setBulkRotationAdded(prev => [...prev, e.target.value]); e.target.value = ""; }}}
                 className="bg-[#27272a] border border-[#3f3f46] rounded px-2 py-1 text-xs text-[#fafafa]">
-                <option value="">+ Add guild...</option>
+                <option value="">{tr("+ Add guild...")}</option>
                 {guilds.filter(g => !bulkRotationAdded.includes(g.id)).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
               {bulkRotationAdded.length > 0 && (
-                <button onClick={() => setBulkRotationAdded([])} className="ml-2 text-xs text-[#a1a1aa] hover:text-[#f87171]">Clear</button>
+                <button onClick={() => setBulkRotationAdded([])} className="ml-2 text-xs text-[#a1a1aa] hover:text-[#f87171]">{tr("Clear")}</button>
               )}
             </div>
           )}
           {bulkMode === "daily" && (
             <div>
-              <p className="text-xs text-[#71717a] mb-1">Add guilds to daily rotation:</p>
+              <p className="text-xs text-[#71717a] mb-1">{tr("Add guilds to daily rotation:")}</p>
               <div className="flex flex-wrap gap-1 mb-2">
                 {bulkDailyAdded.map((gid, i) => { const g = guilds.find(x => x.id === gid); return <span key={i} className="text-xs bg-cyan-900/30 border border-cyan-700/50 rounded px-2 py-0.5 text-cyan-300">{g?.name}</span>; })}
               </div>
               <select value="" onChange={e => { if (e.target.value) { setBulkDailyAdded(prev => [...prev, e.target.value]); e.target.value = ""; }}}
                 className="bg-[#27272a] border border-[#3f3f46] rounded px-2 py-1 text-xs text-[#fafafa]">
-                <option value="">+ Add guild...</option>
+                <option value="">{tr("+ Add guild...")}</option>
                 {guilds.filter(g => !bulkDailyAdded.includes(g.id)).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </div>
@@ -205,7 +206,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
             <button onClick={() => { if (bulkMode === "rotation") bulkRotationAdded.forEach(gid => { selectedBossIds.forEach(bid => { handleAddRotationGuild(bid, gid); }); }); clearBossSelection(); }}
               disabled={bulkProcessing}
               className="px-3 py-1.5 rounded text-xs font-medium bg-[#27272a] text-[#fafafa] hover:bg-[#3f3f46] disabled:opacity-50">
-              {bulkProcessing ? "Applying..." : `Apply ${bulkMode} to ${selectedBossIds.size} bosses`}
+              {bulkProcessing ? tr("Applying...") : tr("Apply {bulkMode} to {size} bosses", { bulkMode, size: selectedBossIds.size })}
             </button>
           )}
         </div>
@@ -245,19 +246,19 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
             {!bossMultiMode && isExpanded && (
               <div className="px-4 py-3 space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-[#71717a] w-12">Mode:</span>
+                  <span className="text-xs text-[#71717a] w-12">{tr("Mode:")}</span>
                   <select value={mode} onChange={e => handleSetBossMode(boss.id, e.target.value as any)}
                     className="bg-[#27272a] border border-[#3f3f46] rounded px-2 py-1 text-xs text-[#fafafa] outline-none">
-                    <option value="none">None</option>
-                    <option value="rotation">Rotation (per kill)</option>
-                    <option value="daily">Daily (per day)</option>
-                    <option value="schedule">Schedule</option>
+                    <option value="none">{tr("None")}</option>
+                    <option value="rotation">{tr("Rotation (per kill)")}</option>
+                    <option value="daily">{tr("Daily (per day)")}</option>
+                    <option value="schedule">{tr("Schedule")}</option>
                   </select>
                 </div>
 
                 {mode === "rotation" && (
                   <div className="space-y-1.5">
-                    <p className="text-xs text-[#71717a]">Guild rotation order (first → last):</p>
+                    <p className="text-xs text-[#71717a]">{tr("Guild rotation order (first → last):")}</p>
                     {bossAssignments.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((bg, idx) => {
                       const guild = guilds.find(g => g.id === bg.guild_id);
                       return (
@@ -271,11 +272,11 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
                       );
                     })}
                     {isSaving ? (
-                      <div className="flex items-center gap-2 text-xs text-[#a1a1aa] py-1"><Loader2 className="w-3 h-3 animate-spin" />Adding...</div>
+                      <div className="flex items-center gap-2 text-xs text-[#a1a1aa] py-1"><Loader2 className="w-3 h-3 animate-spin" />{tr("Adding...")}</div>
                     ) : (
                       <select value="" onChange={e => { if (e.target.value) handleAddRotationGuild(boss.id, e.target.value); }}
                         className="w-full bg-[#18181b] border border-[#27272a] rounded px-2 py-1.5 text-xs text-[#a1a1aa] outline-none">
-                        <option value="">+ Add guild to rotation...</option>
+                        <option value="">{tr("+ Add guild to rotation...")}</option>
                         {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                       </select>
                     )}
@@ -284,7 +285,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
 
                 {mode === "daily" && (
                   <div className="space-y-1.5">
-                    <p className="text-xs text-[#71717a]">Daily rotation order:</p>
+                    <p className="text-xs text-[#71717a]">{tr("Daily rotation order:")}</p>
                     {bossAssignments.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((bg, idx) => {
                       const guild = guilds.find(g => g.id === bg.guild_id);
                       return (
@@ -298,11 +299,11 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
                       );
                     })}
                     {isSaving ? (
-                      <div className="flex items-center gap-2 text-xs text-[#a1a1aa] py-1"><Loader2 className="w-3 h-3 animate-spin" />Adding...</div>
+                      <div className="flex items-center gap-2 text-xs text-[#a1a1aa] py-1"><Loader2 className="w-3 h-3 animate-spin" />{tr("Adding...")}</div>
                     ) : (
                       <select value="" onChange={e => { if (e.target.value) handleAddDailyGuild(boss.id, e.target.value); }}
                         className="w-full bg-[#18181b] border border-[#27272a] rounded px-2 py-1.5 text-xs text-[#a1a1aa] outline-none">
-                        <option value="">+ Add guild to daily rotation...</option>
+                        <option value="">{tr("+ Add guild to daily rotation...")}</option>
                         {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                       </select>
                     )}
@@ -311,7 +312,7 @@ export function BossGuildsTab({ bosses, guilds, bossGuilds, onBossGuildsChange, 
 
                 {mode === "schedule" && (
                   <div className="space-y-1.5">
-                    <p className="text-xs text-[#71717a]">Assign guild per day:</p>
+                    <p className="text-xs text-[#71717a]">{tr("Assign guild per day:")}</p>
                     <div className="grid grid-cols-7 gap-1">
                       {DAY_LABELS.map((label, dow) => {
                         const bg = bossAssignments.find(a => a.day_of_week === dow);

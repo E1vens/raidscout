@@ -14,6 +14,7 @@ import {
 import { writeAuditEntry, AuditAction } from "@/lib/supabase";
 import { awardDkpOnKill } from "@/lib/supabase";
 
+import { tr } from "@/i18n";
 interface RecordDeathOptions {
   bossId: string;
   bossName: string;
@@ -198,9 +199,9 @@ export function useRecordDeath(
 
     // 10. Toast
     if (attendanceErrors.length > 0) {
-      toast("error", `Attendance partially saved: ${attendeeIds.length - attendanceErrors.length}/${attendeeIds.length} succeeded.`);
+      toast("error", tr("Attendance partially saved: {v1}/{length} succeeded.", { v1: attendeeIds.length - attendanceErrors.length, length: attendeeIds.length }));
     } else {
-      toast("success", `Death recorded${attendeeIds.length > 0 ? ` with ${attendeeIds.length} attendee${attendeeIds.length !== 1 ? "s" : ""}` : ""}!`);
+      toast("success", tr("Death recorded{v1}!", { v1: attendeeIds.length > 0 ? tr(" with {length} attendee{v1}", { length: attendeeIds.length, v1: attendeeIds.length !== 1 ? "s" : "" }) : "" }));
     }
 
     // 11. Discord notification
@@ -219,7 +220,7 @@ export function useRecordDeath(
         if (result.skipped) {
           console.warn("[useRecordDeath] Discord notify skipped — commands channel may not be set via ;cmdhere");
         } else if (!result.ok) {
-          toast("error", "Discord notification failed. Check bot status.");
+          toast("error", tr("Discord notification failed. Check bot status."));
         }
       } catch (err) {
         console.error("[useRecordDeath] Discord notification failed:", err);

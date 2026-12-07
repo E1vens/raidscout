@@ -4,7 +4,8 @@ import { localSlotToUtc, utcSlotToLocal, type ScheduleSlot } from "@/lib/schedul
 import { toUtcTime } from "@/lib/activityCalculator";
 import { updateActivityTemplate, uploadActivityImage, updateCustomActivity } from "@/lib/supabase";
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import { tr, trj } from "@/i18n";
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => tr(d));
 const ACTIVITY_CATEGORIES = ["Guild War", "Siege", "Arena", "Dungeon Run", "World Event", "Farming", "Trading", "Crafting"];
 const ACTIVITY_TAGS = ["pvp", "pve", "guild", "solo", "party", "weekly", "daily", "competitive", "casual", "scheduled"];
 
@@ -123,51 +124,51 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
   return (
     <div className="border-t border-[#27272a] px-3 py-3 space-y-2 bg-[#18181b]">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-[#fafafa]">Edit: {activity.name}</span>
+        <span className="text-xs font-medium text-[#fafafa]">{trj("Edit: {name}", { name: activity.name })}</span>
         <button onClick={onCancel} className="text-[#71717a] hover:text-[#fafafa]"><X className="w-3 h-3" /></button>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Name</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Name")}</label>
           <input value={name} onChange={e => setName(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
         </div>
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Schedule Type</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Schedule Type")}</label>
           <select value={scheduleType} onChange={e => setScheduleType(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
-            <option value="fixed_hours">Fixed Hours</option>
-            <option value="fixed_schedule">Fixed Schedule</option>
-            <option value="one_time">One Time</option>
+            <option value="fixed_hours">{tr("Fixed Hours")}</option>
+            <option value="fixed_schedule">{tr("Fixed Schedule")}</option>
+            <option value="one_time">{tr("One Time")}</option>
           </select>
         </div>
         {(scheduleType === "fixed_hours" || scheduleType === "one_time") && (
           <>
           <div>
-            <label className="block text-xs text-[#71717a] mb-0.5">Start Date</label>
+            <label className="block text-xs text-[#71717a] mb-0.5">{tr("Start Date")}</label>
             <input type="date" min={todayStr} value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b] [color-scheme:dark]" />
           </div>
           <div>
-            <label className="block text-xs text-[#71717a] mb-0.5">Start Time</label>
+            <label className="block text-xs text-[#71717a] mb-0.5">{tr("Start Time")}</label>
             <div className="flex items-center gap-1">
               <select value={startHours} onChange={e => setStartHours(e.target.value)} className="w-20 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                 {Array.from({ length: 24 }, (_, i) => i)
                   .filter(h => !isToday || h >= nowHour)
-                  .map(h => <option key={h} value={h}>{String(h).padStart(2,"0")}h</option>)}
+                  .map(h => <option key={h} value={h}>{trj("{padStart}h", { padStart: String(h).padStart(2,"0") })}</option>)}
               </select>
               <select value={startMinutes} onChange={e => setStartMinutes(e.target.value)} className="w-16 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                 {Array.from({ length: 60 }, (_, i) => i)
                   .filter(m => !isToday || Number(startHours) > nowHour || m >= nowMin)
-                  .map(m => <option key={m} value={m}>{String(m).padStart(2,"0")}m</option>)}
+                  .map(m => <option key={m} value={m}>{trj("{padStart}m", { padStart: String(m).padStart(2,"0") })}</option>)}
               </select>
             </div>
           </div>
           {scheduleType === "fixed_hours" && (
             <div>
-              <label className="block text-xs text-[#71717a] mb-0.5">Recurs every</label>
+              <label className="block text-xs text-[#71717a] mb-0.5">{tr("Recurs every")}</label>
               <div className="flex items-center gap-1">
                 <input type="number" min="0" max="168" value={recurHours} onChange={e => setRecurHours(e.target.value)} className="w-16 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
-                <span className="text-xs text-[#71717a]">h</span>
+                <span className="text-xs text-[#71717a]">{tr("h")}</span>
                 <select value={recurMinutes} onChange={e => setRecurMinutes(e.target.value)} className="w-16 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
-                  {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{m}m</option>)}
+                  {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{trj("{m}m", { m })}</option>)}
                 </select>
               </div>
             </div>
@@ -176,7 +177,7 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
         )}
         {scheduleType === "fixed_schedule" && (
           <div className="col-span-2">
-            <label className="block text-xs text-[#71717a] mb-1">Weekly Schedule <span className="text-[#52525b] ml-1">(your local time — saved as UTC)</span></label>
+            <label className="block text-xs text-[#71717a] mb-1">{tr("Weekly Schedule")}{" "}<span className="text-[#52525b] ml-1">{tr("(your local time — saved as UTC)")}</span></label>
             <div className="space-y-1.5">
               {(Array.isArray(schedule) ? schedule : []).map((slot: ScheduleSlot, i: number) => (
                 <div key={i} className="flex items-center gap-1.5">
@@ -198,35 +199,34 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
                 </div>
               ))}
               <button type="button" onClick={() => setSchedule([...(Array.isArray(schedule) ? schedule : []), { day: 0, time: "21:00" }])} className="flex items-center gap-1 text-xs text-[#a1a1aa] hover:text-[#d4d4d8] transition">
-                <Plus className="w-3 h-3" /> Add time slot
-              </button>
+                <Plus className="w-3 h-3" />{" "}{tr("Add time slot")}</button>
             </div>
           </div>
         )}
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Points per Participant</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Points per Participant")}</label>
           <input value={pointsPerParticipant} onChange={e => setPointsPerParticipant(e.target.value === "" ? 0 : Number(e.target.value))} type="number" className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
         </div>
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Category</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Category")}</label>
           {(() => {
             const isCustom = category && !ACTIVITY_CATEGORIES.includes(category);
             return (
               <>
                 <select value={isCustom ? "__custom__" : category} onChange={e => setCategory(e.target.value === "__custom__" ? "" : e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
-                  <option value="">None</option>
-                  {ACTIVITY_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  <option value="__custom__">Other...</option>
+                  <option value="">{tr("None")}</option>
+                  {ACTIVITY_CATEGORIES.map(c => <option key={c} value={c}>{tr(c)}</option>)}
+                  <option value="__custom__">{tr("Other...")}</option>
                 </select>
                 {(isCustom || category === "") && (
-                  <input value={category} onChange={e => setCategory(e.target.value)} placeholder="Type custom category..." className="mt-1 w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
+                  <input value={category} onChange={e => setCategory(e.target.value)} placeholder={tr("Type custom category...")} className="mt-1 w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
                 )}
               </>
             );
           })()}
         </div>
         <div className="col-span-2">
-          <label className="block text-xs text-[#71717a] mb-1">Tags</label>
+          <label className="block text-xs text-[#71717a] mb-1">{tr("Tags")}</label>
           <div className="flex flex-wrap gap-1.5">
             {ACTIVITY_TAGS.map(t => (
               <label key={t} className={`flex items-center gap-1 px-2 py-1 rounded text-xs cursor-pointer transition ${tags.includes(t) ? "bg-[#18181b] text-[#d4d4d8] border-[#27272a]" : "bg-[#18181b] text-[#71717a] border border-[#27272a] hover:text-[#d4d4d8]"}`}>
@@ -241,14 +241,14 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
       </div>
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#27272a] hover:bg-[#3f3f46] text-[#d4d4d8] cursor-pointer transition">
-          <Image className="w-3.5 h-3.5" /> {imageUrl ? "Replace Image" : "Add Image"}
+          <Image className="w-3.5 h-3.5" /> {imageUrl ? tr("Replace Image") : tr("Add Image")}
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={e => { const file = e.target.files?.[0]; if (file) handleImageUpload(file); }}
             className="hidden" />
         </label>
         {imageUrl && (
           <div className="relative">
-            <img src={imageUrl} alt="Activity" className="w-8 h-8 rounded object-cover border border-[#3f3f46]" />
+            <img src={imageUrl} alt={tr("Activity")} className="w-8 h-8 rounded object-cover border border-[#3f3f46]" />
             <button onClick={() => setImageUrl(null)} className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#3f3f46] text-[#fafafa] flex items-center justify-center hover:bg-[#52525b] transition">
               <X className="w-2.5 h-2.5" />
             </button>
@@ -256,7 +256,7 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
         )}
       </div>
       <button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] transition disabled:opacity-50 disabled:cursor-not-allowed">
-        {saving ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...</> : <><Save className="w-3.5 h-3.5" /> Save</>}
+        {saving ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />{" "}{tr("Saving...")}</> : <><Save className="w-3.5 h-3.5" />{" "}{tr("Save")}</>}
       </button>
     </div>
   );

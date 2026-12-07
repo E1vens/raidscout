@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useServerId } from "@/contexts/ServerContext";
 import { Package, Star, Shield } from "lucide-react";
 
+import { tr, trj } from "@/i18n";
 const RARITY_COLORS: Record<string, string> = {
   legendary: "#f59e0b",
   epic: "#a855f7",
@@ -76,9 +77,9 @@ export function GearPlanner({ memberId }: Props) {
       <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3">
           <Package className="w-4 h-4 text-[#a1a1aa]" />
-          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Gear Planner</h2>
+          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Gear Planner")}</h2>
         </div>
-        <p className="text-sm text-[#52525b] py-4 text-center">No gear template configured for this game.</p>
+        <p className="text-sm text-[#52525b] py-4 text-center">{tr("No gear template configured for this game.")}</p>
       </div>
     );
   }
@@ -111,8 +112,8 @@ export function GearPlanner({ memberId }: Props) {
     <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
       <div className="flex items-center gap-2 mb-4">
         <Package className="w-4 h-4 text-amber-400" />
-        <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Gear Planner</h2>
-        <span className="text-[11px] text-[#52525b] ml-auto">{equippedSlots.length}/{totalSlots} equipped</span>
+        <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Gear Planner")}</h2>
+        <span className="text-[11px] text-[#52525b] ml-auto">{trj("{length}/{totalSlots} equipped", { length: equippedSlots.length, totalSlots })}</span>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-5">
@@ -165,17 +166,17 @@ export function GearPlanner({ memberId }: Props) {
         {/* Right: Stats panel */}
         <div className="lg:w-56 shrink-0">
           <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-4 space-y-3">
-            <h3 className="text-[11px] text-[#71717a] uppercase tracking-wider font-medium">Gear Stats</h3>
+            <h3 className="text-[11px] text-[#71717a] uppercase tracking-wider font-medium">{tr("Gear Stats")}</h3>
 
             <div className="space-y-2">
-              <StatRow label="Equipped" value={`${equippedSlots.length}/${totalSlots}`} />
-              <StatRow label="Avg Enhance" value={`+${avgEnh}`} highlight />
-              <StatRow label="Total Score" value={totalScore.toLocaleString()} highlight />
+              <StatRow label={tr("Equipped")} value={`${equippedSlots.length}/${totalSlots}`} />
+              <StatRow label={tr("Avg Enhance")} value={`+${avgEnh}`} highlight />
+              <StatRow label={tr("Total Score")} value={totalScore.toLocaleString()} highlight />
             </div>
 
             {/* Rarity breakdown */}
             <div className="pt-2 border-t border-[#27272a]">
-              <p className="text-[11px] text-[#52525b] uppercase tracking-wider mb-1.5">Rarity Breakdown</p>
+              <p className="text-[11px] text-[#52525b] uppercase tracking-wider mb-1.5">{tr("Rarity Breakdown")}</p>
               <div className="space-y-1">
                 {["legendary", "epic", "rare", "uncommon", "common"].map(rarity => {
                   const count = equippedSlots.filter(s => {
@@ -218,7 +219,7 @@ function GearSlotCard({
   return (
     <div
       className="group relative"
-      title={item ? `${item.name}${enhancement > 0 ? ` +${enhancement}` : ""}` : `${label} — Not Equipped`}
+      title={item ? `${item.name}${enhancement > 0 ? ` +${enhancement}` : ""}` : tr("{label} — Not Equipped", { label })}
     >
       <div
         className={`w-[72px] h-[72px] rounded-xl flex flex-col items-center justify-center transition-all duration-200 ${
@@ -253,7 +254,7 @@ function GearSlotCard({
             <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-[#18181b]">
               <Shield className="w-4 h-4 text-[#3f3f46]" />
             </div>
-            <p className="text-[7px] text-[#3f3f46] mt-0.5">Empty</p>
+            <p className="text-[7px] text-[#3f3f46] mt-0.5">{tr("Empty")}</p>
           </div>
         )}
       </div>

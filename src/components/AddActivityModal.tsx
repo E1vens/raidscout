@@ -8,6 +8,7 @@ import { fetchGuilds, setActivityGuilds } from "@/lib/supabase";
 import { X, ChevronUp, ChevronDown, Loader2 } from "lucide-react";
 import type { Guild } from "@/types";
 
+import { tr } from "@/i18n";
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -96,7 +97,7 @@ export function AddActivityModal({ open, onClose }: Props) {
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-2xl shadow-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-[#27272a]">
-          <h2 className="text-base font-semibold text-[#fafafa]">Add Custom Activity</h2>
+          <h2 className="text-base font-semibold text-[#fafafa]">{tr("Add Custom Activity")}</h2>
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition"
@@ -120,14 +121,11 @@ export function AddActivityModal({ open, onClose }: Props) {
           {/* Guild Assignment Section */}
           {guilds.length > 0 && (
             <div className="bg-[#18181b] border border-[#27272a] rounded-lg p-3 space-y-2">
-              <h3 className="text-xs font-medium text-[#fafafa]">Guild Assignment</h3>
-              <p className="text-[11px] text-[#71717a]">
-                Optionally assign this activity to a guild now.
-                You can change this later in Server Settings.
-              </p>
+              <h3 className="text-xs font-medium text-[#fafafa]">{tr("Guild Assignment")}</h3>
+              <p className="text-[11px] text-[#71717a]">{tr("Optionally assign this activity to a guild now. You can change this later in Server Settings.")}</p>
 
               <div className="flex items-center gap-2">
-                <span className="text-[11px] text-[#71717a] w-10">Mode:</span>
+                <span className="text-[11px] text-[#71717a] w-10">{tr("Mode:")}</span>
                 <select
                   value={guildMode}
                   onChange={(e) => {
@@ -137,23 +135,23 @@ export function AddActivityModal({ open, onClose }: Props) {
                   }}
                   className="flex-1 bg-[#18181b] border border-[#3f3f46] rounded px-2 py-1.5 text-xs text-[#fafafa] outline-none focus:ring-1 focus:ring-[#52525b]"
                 >
-                  <option value="none">None</option>
-                  <option value="rotation">Rotation (per finish)</option>
-                  <option value="daily">Daily (per day)</option>
-                  <option value="schedule">Schedule</option>
-                  <option value="all">All Guilds</option>
+                  <option value="none">{tr("None")}</option>
+                  <option value="rotation">{tr("Rotation (per finish)")}</option>
+                  <option value="daily">{tr("Daily (per day)")}</option>
+                  <option value="schedule">{tr("Schedule")}</option>
+                  <option value="all">{tr("All Guilds")}</option>
                 </select>
               </div>
 
               {(guildMode === "rotation" || guildMode === "daily") && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] text-[#71717a]">Guild order (first → last):</p>
+                  <p className="text-[11px] text-[#71717a]">{tr("Guild order (first → last):")}</p>
                   {selectedGuildIds.map((gid, idx) => {
                     const guild = guilds.find(g => g.id === gid);
                     return (
                       <div key={`${gid}-${idx}`} className="flex items-center gap-1 bg-[#09090b]/50 rounded px-2 py-1.5">
                         <span className="text-[11px] text-[#71717a] w-4">{idx + 1}.</span>
-                        <span className="text-xs text-[#e4e4e7] flex-1">{guild?.name ?? "Unknown"}</span>
+                        <span className="text-xs text-[#e4e4e7] flex-1">{guild?.name ?? tr("Unknown")}</span>
                         <button onClick={() => moveGuild(gid, "up")} disabled={idx === 0} className="p-0.5 text-[#71717a] hover:text-[#a1a1aa] disabled:opacity-30"><ChevronUp className="w-3 h-3" /></button>
                         <button onClick={() => moveGuild(gid, "down")} disabled={idx === selectedGuildIds.length - 1} className="p-0.5 text-[#71717a] hover:text-[#a1a1aa] disabled:opacity-30"><ChevronDown className="w-3 h-3" /></button>
                         <button onClick={() => removeGuild(gid)} className="p-0.5 text-[#71717a] hover:text-[#f87171]"><X className="w-3 h-3" /></button>
@@ -165,7 +163,7 @@ export function AddActivityModal({ open, onClose }: Props) {
                       onChange={(e) => addGuild(e.target.value)}
                       className="w-full bg-[#18181b] border border-[#3f3f46] rounded px-2 py-1.5 text-xs text-[#a1a1aa] outline-none focus:ring-1 focus:ring-[#52525b]"
                     >
-                      <option value="">+ Add guild...</option>
+                      <option value="">{tr("+ Add guild...")}</option>
                       {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </select>
                 </div>
@@ -173,10 +171,10 @@ export function AddActivityModal({ open, onClose }: Props) {
 
               {guildMode === "schedule" && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] text-[#71717a]">Assign a guild per day:</p>
+                  <p className="text-[11px] text-[#71717a]">{tr("Assign a guild per day:")}</p>
                   {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => (
                     <div key={i} className="flex items-center gap-2">
-                      <span className="text-[11px] text-[#71717a] w-8">{day}</span>
+                      <span className="text-[11px] text-[#71717a] w-8">{tr(day)}</span>
                       <select
                         value={scheduleDays[i] ?? ""}
                         onChange={(e) => setScheduleDays(prev => ({ ...prev, [i]: e.target.value || null }))}
@@ -191,7 +189,7 @@ export function AddActivityModal({ open, onClose }: Props) {
               )}
 
               {submitting && (
-                <p className="text-[11px] text-[#71717a] mt-1">Assigning guilds to activity...</p>
+                <p className="text-[11px] text-[#71717a] mt-1">{tr("Assigning guilds to activity...")}</p>
               )}
             </div>
           )}
@@ -204,7 +202,7 @@ export function AddActivityModal({ open, onClose }: Props) {
             disabled={submitting}
             className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Creating...</> : "Add Activity"}
+            {submitting ? <><Loader2 className="w-4 h-4 animate-spin" />{" "}{tr("Creating...")}</> : tr("Add Activity")}
           </button>
         </div>
       </div>

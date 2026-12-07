@@ -1,5 +1,6 @@
 import { supabase, getCurrentServerId } from "./client";
 
+import { LOCALE } from "@/i18n";
 // ── Analytics ───────────────────────────────────────────────
 
 export interface AnalyticsData {
@@ -39,7 +40,7 @@ export async function fetchAnalytics(since: string, serverId?: string | null, ti
   // Helper: get day of week (0=Sun...6=Sat) in the given timezone
   const toDayOfWeek = (iso: string): number => {
     const d = new Date(iso);
-    const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).formatToParts(d);
+    const parts = new Intl.DateTimeFormat("en-US" /* fixed: parsed below */, { timeZone: tz, weekday: "short" }).formatToParts(d);
     const dow = parts.find(p => p.type === "weekday")?.value || "";
     return { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[dow] ?? 0;
   };
@@ -279,7 +280,7 @@ export async function fetchAnalytics(since: string, serverId?: string | null, ti
     const day = dt.getDay();
     const monday = new Date(dt);
     monday.setDate(dt.getDate() - (day === 0 ? 6 : day - 1));
-    const label = monday.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const label = monday.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
     weekMap.set(label, (weekMap.get(label) || 0) + 1);
   }
   const killsByWeek = [...weekMap.entries()]

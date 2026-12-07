@@ -17,6 +17,7 @@ import {
   Target, Wand, Heart, Zap, Flame, Snowflake, Anchor, Footprints, Crown, Tag,
 } from "lucide-react";
 
+import { tr, trj, LOCALE } from "@/i18n";
 const RARITY_COLORS: Record<ItemRarity, string> = {
   common: "#71717a",
   uncommon: "#22c55e",
@@ -45,7 +46,7 @@ function ScoreGauge({ score }: { score: number }) {
 // ── Gear Slot Card ──
 function GearSlot({ slotName, item, enh, rc }: { slotName: string; item: any; enh: number; rc: string }) {
   return (
-    <div className="group relative" title={item ? `${item.name}${enh > 0 ? ` +${enh}` : ""}` : `${slotName} — Not Equipped`}>
+    <div className="group relative" title={item ? `${item.name}${enh > 0 ? ` +${enh}` : ""}` : tr("{slotName} — Not Equipped", { slotName })}>
       <div className={`w-[88px] rounded-lg flex flex-col items-center justify-center border border-[#27272a] transition-all duration-200 ${
         item ? "hover:scale-[1.03] cursor-default" : "border-dashed"
       }`}>
@@ -361,18 +362,18 @@ export function MemberProfileView() {
   const fmtCp = (cp: number | null | undefined) => cp != null ? cp.toLocaleString() : "—";
   const fmtDateTime = (d: string) => {
     const date = new Date(d);
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + " · " +
-      date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleDateString(LOCALE, { month: "short", day: "numeric", year: "numeric" }) + " · " +
+      date.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
   };
-  const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
+  const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString(LOCALE, { month: "short", day: "numeric", year: "numeric" }) : "—";
   const timeAgo = (d: string | null) => {
     if (!d) return "Never";
     const ms = Date.now() - new Date(d).getTime();
     const days = Math.floor(ms / 86400000);
     if (days === 0) return "Today";
     if (days === 1) return "Yesterday";
-    if (days < 7) return `${days}d ago`;
-    if (days < 30) return `${Math.floor(days / 7)}w ago`;
+    if (days < 7) return tr("{days}d ago", { days });
+    if (days < 30) return tr("{v1}w ago", { v1: Math.floor(days / 7) });
     return fmtDate(d);
   };
 
@@ -435,8 +436,8 @@ export function MemberProfileView() {
   // Use the server-scoped RPC value for weekly display (matches MembersView progress tab)
   const serverWeekEvents = memberAttendanceWeek;
   const eventsDisplay = eventsRange === "weekly" ? serverWeekEvents : eventsRange === "monthly" ? monthEvents : totalEvents;
-  const eventsLabel = eventsRange === "weekly" ? "This Week" : eventsRange === "monthly" ? "This Month" : "All Time";
-  const fmtShortDate = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const eventsLabel = eventsRange === "weekly" ? tr("This Week") : eventsRange === "monthly" ? tr("This Month") : tr("All Time");
+  const fmtShortDate = (d: Date) => d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
   // Period-specific absences (use server-scoped value for weekly)
   const weekAbsences = Math.max(0, totalEventsWeek - serverWeekEvents);
   const monthAbsences = Math.max(0, totalEventsMonth - monthEvents);
@@ -502,7 +503,7 @@ export function MemberProfileView() {
       const pct = prev && prev > 0 ? ((u.new_cp - prev) / prev * 100) : null;
       return {
         cp: u.new_cp,
-        date: new Date(u.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        date: new Date(u.submitted_at).toLocaleDateString(LOCALE, { month: "short", day: "numeric" }),
         change: pct != null ? (pct >= 0 ? `+${pct.toFixed(1)}%` : `${pct.toFixed(1)}%`) : null,
       };
     });
@@ -532,46 +533,46 @@ export function MemberProfileView() {
 
     // CP progress commentary
     if (cpTrend === "up" && cpPctChange != null) {
-      lines.push({ text: `CP is trending up +${cpPctChange.toFixed(1)}% over your last ${cpSparkData.length} updates — great progress!`, colorClass: "text-green-400" });
+      lines.push({ text: tr("CP is trending up +{cpPctChange}% over your last {length} updates — great progress!", { cpPctChange: cpPctChange.toFixed(1), length: cpSparkData.length }), colorClass: "text-green-400" });
     } else if (cpTrend === "down" && cpPctChange != null) {
-      lines.push({ text: `CP is down ${cpPctChange.toFixed(1)}% — time to gear up and catch up!`, colorClass: "text-red-400" });
+      lines.push({ text: tr("CP is down {cpPctChange}% — time to gear up and catch up!", { cpPctChange: cpPctChange.toFixed(1) }), colorClass: "text-red-400" });
     } else if (cpTrend === "flat") {
-      lines.push({ text: `CP has been steady — keep pushing to grow stronger.`, colorClass: "text-[#a1a1aa]" });
+      lines.push({ text: tr("CP has been steady — keep pushing to grow stronger."), colorClass: "text-[#a1a1aa]" });
     }
 
     // Attendance commentary — based on weekly performance (uses server-scoped RPC value)
     if (totalEventsWeek > 0) {
       const pct = Math.round((serverWeekEvents / totalEventsWeek) * 100);
       if (pct >= 80) {
-        lines.push({ text: `Excellent attendance — ${serverWeekEvents}/${totalEventsWeek} events this week (${pct}%).`, colorClass: "text-green-400" });
+        lines.push({ text: tr("Excellent attendance — {serverWeekEvents}/{totalEventsWeek} events this week ({pct}%).", { serverWeekEvents, totalEventsWeek, pct }), colorClass: "text-green-400" });
       } else if (pct >= 50) {
-        lines.push({ text: `Good attendance — ${serverWeekEvents}/${totalEventsWeek} events this week (${pct}%).`, colorClass: "text-amber-400" });
+        lines.push({ text: tr("Good attendance — {serverWeekEvents}/{totalEventsWeek} events this week ({pct}%).", { serverWeekEvents, totalEventsWeek, pct }), colorClass: "text-amber-400" });
       } else if (serverWeekEvents > 0) {
-        lines.push({ text: `Low attendance — only ${serverWeekEvents}/${totalEventsWeek} events this week (${pct}%).`, colorClass: "text-[#a1a1aa]" });
+        lines.push({ text: tr("Low attendance — only {serverWeekEvents}/{totalEventsWeek} events this week ({pct}%).", { serverWeekEvents, totalEventsWeek, pct }), colorClass: "text-[#a1a1aa]" });
       } else {
-        lines.push({ text: `Missed all ${totalEventsWeek} events this week — time to catch up!`, colorClass: "text-red-400" });
+        lines.push({ text: tr("Missed all {totalEventsWeek} events this week — time to catch up!", { totalEventsWeek }), colorClass: "text-red-400" });
       }
     } else if (totalEvents > 0) {
       if (totalEvents >= 20) {
-        lines.push({ text: `Very active — ${totalEvents} events attended. Keep it up!`, colorClass: "text-green-400" });
+        lines.push({ text: tr("Very active — {totalEvents} events attended. Keep it up!", { totalEvents }), colorClass: "text-green-400" });
       } else if (totalEvents >= 5) {
-        lines.push({ text: `Moderately active with ${totalEvents} events attended.`, colorClass: "text-amber-400" });
+        lines.push({ text: tr("Moderately active with {totalEvents} events attended.", { totalEvents }), colorClass: "text-amber-400" });
       } else {
-        lines.push({ text: `Just getting started — ${totalEvents} event${totalEvents !== 1 ? "s" : ""} attended so far.`, colorClass: "text-[#a1a1aa]" });
+        lines.push({ text: tr("Just getting started — {totalEvents} event{v1} attended so far.", { totalEvents, v1: totalEvents !== 1 ? "s" : "" }), colorClass: "text-[#a1a1aa]" });
       }
     }
 
     if (daysSinceActive >= 7 && daysSinceActive < 999) {
-      lines.push({ text: `Last seen ${daysSinceActive} days ago — time to check in!`, colorClass: "text-red-400" });
+      lines.push({ text: tr("Last seen {daysSinceActive} days ago — time to check in!", { daysSinceActive }), colorClass: "text-red-400" });
     }
 
     // Score commentary
     if (score >= 75) {
-      lines.push({ text: `Excellent performance score of ${score}/100.`, colorClass: "text-green-400" });
+      lines.push({ text: tr("Excellent performance score of {score}/100.", { score }), colorClass: "text-green-400" });
     } else if (score >= 50) {
-      lines.push({ text: `Decent score of ${score}/100 — room to grow.`, colorClass: "text-amber-400" });
+      lines.push({ text: tr("Decent score of {score}/100 — room to grow.", { score }), colorClass: "text-amber-400" });
     } else if (score > 0) {
-      lines.push({ text: `Low score of ${score}/100 — focus on attendance and CP growth.`, colorClass: "text-red-400" });
+      lines.push({ text: tr("Low score of {score}/100 — focus on attendance and CP growth.", { score }), colorClass: "text-red-400" });
     }
 
     if (risks.length > 0) {
@@ -579,7 +580,7 @@ export function MemberProfileView() {
     }
 
     if (lines.length === 0) {
-      lines.push({ text: "Not enough data yet — start attending events and updating CP to see your summary.", colorClass: "text-[#a1a1aa]" });
+      lines.push({ text: tr("Not enough data yet — start attending events and updating CP to see your summary."), colorClass: "text-[#a1a1aa]" });
     }
 
     return lines;
@@ -615,7 +616,7 @@ export function MemberProfileView() {
         const t = new Date(l.distributed_at).getTime(); return t >= start && t < end;
       }).length;
       const total = Math.round(Math.min(100, attCount * 20) * 0.4 + Math.min(100, growthVal / 10) * 0.4 + Math.min(100, actCount * 20) * 0.2);
-      weeks.push({ label: new Date(end).toLocaleDateString("en-US", { month: "short", day: "numeric" }), score: total });
+      weeks.push({ label: new Date(end).toLocaleDateString(LOCALE, { month: "short", day: "numeric" }), score: total });
     }
     return weeks.filter(w => w.score > 0);
   }, [profile, approvedUpdates]);
@@ -623,10 +624,10 @@ export function MemberProfileView() {
   // ── Daily Activity (filterable) ──
   const [activityDays, setActivityDays] = useState<number>(7);
   const activityRanges = [
-    { days: 7, label: "This Week" },
-    { days: 30, label: "30d" },
-    { days: 60, label: "60d" },
-    { days: 90, label: "90d" },
+    { days: 7, label: tr("This Week") },
+    { days: 30, label: tr("30d") },
+    { days: 60, label: tr("60d") },
+    { days: 90, label: tr("90d") },
     { days: 0, label: "Max" },
   ];
 
@@ -659,8 +660,8 @@ export function MemberProfileView() {
       const end = Math.min(now, start + bucketDays * 86400000);
       buckets.push({
         label: bucketDays >= 7
-          ? new Date(start).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-          : new Date(start).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          ? new Date(start).toLocaleDateString(LOCALE, { month: "short", day: "numeric" })
+          : new Date(start).toLocaleDateString(LOCALE, { month: "short", day: "numeric" }),
         hunts: (profile.attendance_history || []).filter((a: any) => { const t = attEventTime(a); return t >= start && t < end; }).length,
         activities: (profile.activity_attendance || []).filter((a: any) => { const t = attEventTime(a); return t >= start && t < end; }).length,
         loot: (profile.loot_history || []).filter((l: any) => { const t = new Date(l.distributed_at).getTime(); return t >= start && t < end; }).length,
@@ -692,21 +693,21 @@ export function MemberProfileView() {
   }, [profile]);
 
   if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-[#71717a] animate-spin"/></div>;
-  if (!profile) return <div className="text-center py-20"><p className="text-[#71717a]">Member not found.</p><button onClick={() => (isViewer || !isStaff) ? navigate("/") : navigate(-1)} className="mt-4 text-[#a1a1aa] hover:text-[#fafafa] text-sm">← Go back</button></div>;
+  if (!profile) return <div className="text-center py-20"><p className="text-[#71717a]">{tr("Member not found.")}</p><button onClick={() => (isViewer || !isStaff) ? navigate("/") : navigate(-1)} className="mt-4 text-[#a1a1aa] hover:text-[#fafafa] text-sm">{tr("← Go back")}</button></div>;
 
   const filteredTimeline = timelineFilter === "all" ? timeline : timeline.filter(e => e.type === timelineFilter);
 
   const typeConfig: Record<string, { icon: React.ReactNode; dot: string; label: string }> = {
-    cp: { icon: <TrendingUp className="w-3.5 h-3.5"/>, dot: "bg-green-500", label: "CP Update" },
-    attendance: { icon: <Skull className="w-3.5 h-3.5"/>, dot: "bg-blue-500", label: "Attendance" },
-    note: { icon: <ScrollText className="w-3.5 h-3.5"/>, dot: "bg-purple-500", label: "Note" },
+    cp: { icon: <TrendingUp className="w-3.5 h-3.5"/>, dot: "bg-green-500", label: tr("CP Update") },
+    attendance: { icon: <Skull className="w-3.5 h-3.5"/>, dot: "bg-blue-500", label: tr("Attendance") },
+    note: { icon: <ScrollText className="w-3.5 h-3.5"/>, dot: "bg-purple-500", label: tr("Note") },
   };
 
   return (
     <div className="w-full max-w-[100%] 2xl:max-w-[1600px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
       {/* Back */}
       <button onClick={() => (isViewer || !isStaff) ? navigate("/") : navigate(-1)} className="flex items-center gap-1.5 text-[#a1a1aa] hover:text-[#fafafa] text-sm transition">
-        <ArrowLeft className="w-4 h-4"/>{(isViewer || !isStaff) ? "Back to RaidScout" : "Back to Members"}
+        <ArrowLeft className="w-4 h-4"/>{(isViewer || !isStaff) ? tr("Back to RaidScout") : tr("Back to Members")}
       </button>
 
       {/* ── Profile Header ── */}
@@ -735,8 +736,8 @@ export function MemberProfileView() {
                     </span>
                   );
                 })()}
-                {profile.discord_user_id && <span className="text-[11px] text-[#52525b] flex items-center gap-1"><MessageSquare className="w-2.5 h-2.5"/>Discord linked</span>}
-                <span className="text-[11px] text-[#52525b] flex items-center gap-1"><Calendar className="w-2.5 h-2.5"/>Joined {fmtDate(profile.created_at)}</span>
+                {profile.discord_user_id && <span className="text-[11px] text-[#52525b] flex items-center gap-1"><MessageSquare className="w-2.5 h-2.5"/>{tr("Discord linked")}</span>}
+                <span className="text-[11px] text-[#52525b] flex items-center gap-1"><Calendar className="w-2.5 h-2.5"/>{trj("Joined {fmtDate}", { fmtDate: fmtDate(profile.created_at) })}</span>
               </div>
             </div>
           </div>
@@ -756,10 +757,10 @@ export function MemberProfileView() {
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
           <div className="bg-[#09090b] rounded-lg p-3 flex items-center gap-3">
             <ScoreGauge score={score}/>
-            <div><p className="text-[11px] text-[#71717a] uppercase tracking-wider">Score</p><p className="text-xs text-[#52525b]">/100</p></div>
+            <div><p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Score")}</p><p className="text-xs text-[#52525b]">/100</p></div>
           </div>
           <div className="bg-[#09090b] rounded-lg p-3">
-            <p className="text-[11px] text-[#71717a] uppercase tracking-wider">Combat Power</p>
+            <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Combat Power")}</p>
             <p className="text-lg font-bold text-[#fafafa] mt-0.5">{fmtCp(profile.current_cp)}</p>
             {(() => {
               const growth = profile.cp_growth_30d ?? 0;
@@ -769,19 +770,19 @@ export function MemberProfileView() {
                 <p className={`text-[11px] font-medium mt-0.5 ${growth > 0 ? "text-green-400" : growth < 0 ? "text-red-400" : "text-[#52525b]"}`}>
                   {growth > 0 ? "+" : ""}{growth.toLocaleString()}
                   {pct > 0 && pct < 500 && <span className="ml-1 opacity-60">{pct.toFixed(1)}%</span>}
-                  <span className="text-[#52525b] font-normal ml-0.5">30d</span>
+                  <span className="text-[#52525b] font-normal ml-0.5">{tr("30d")}</span>
                 </p>
               );
             })()}
           </div>
           <div className="bg-[#09090b] rounded-lg p-3 col-span-2 sm:col-span-1">
             <div className="flex items-center justify-between mb-1.5">
-              <p className="text-[11px] text-[#71717a] uppercase tracking-wider">Events</p>
+              <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Events")}</p>
               <div className="flex gap-0.5">
                 {(["weekly", "monthly", "all"] as const).map(r => (
                   <button key={r} onClick={() => setEventsRange(r)}
                     className={`text-[11px] px-1.5 py-0.5 rounded transition ${eventsRange === r ? "bg-[#27272a] text-[#fafafa]" : "text-[#52525b] hover:text-[#a1a1aa]"}`}>
-                    {r === "weekly" ? "Week" : r === "monthly" ? "Month" : "All"}
+                    {r === "weekly" ? tr("Week") : r === "monthly" ? tr("Month") : tr("All")}
                   </button>
                 ))}
               </div>
@@ -798,31 +799,31 @@ export function MemberProfileView() {
                 const parts: string[] = [];
                 if (hunts > 0) parts.push(`${hunts} bosses`);
                 if (acts > 0) parts.push(`${acts} activities`);
-                const label = eventsRange === "weekly" ? `This Week · ${fmtShortDate(weekStart)}–today` : eventsRange === "monthly" ? `This Month · ${fmtShortDate(monthStart)}–today` : "All Time";
+                const label = eventsRange === "weekly" ? tr("This Week · {fmtShortDate}–today", { fmtShortDate: fmtShortDate(weekStart) }) : eventsRange === "monthly" ? tr("This Month · {fmtShortDate}–today", { fmtShortDate: fmtShortDate(monthStart) }) : tr("All Time");
                 const detail = parts.length > 0 ? parts.join(" · ") + " · " : "";
                 return `${label}${detail ? " · " + detail : ""}`;
               })()}
-              {displayAbsences > 0 && <span className="ml-1.5 text-red-400">−{displayAbsences} missed</span>}
+              {displayAbsences > 0 && <span className="ml-1.5 text-red-400">{trj("−{displayAbsences} missed", { displayAbsences })}</span>}
             </p>
           </div>
           <div
             className="bg-[#09090b] rounded-lg p-3 col-span-2 sm:col-span-1 overflow-hidden cursor-pointer hover:bg-[#0f0f12] transition"
             onClick={() => document.getElementById("loot-history")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           >
-            <p className="text-[11px] text-[#71717a] uppercase tracking-wider">Items Received</p>
+            <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Items Received")}</p>
             <p className="text-2xl font-bold text-[#fafafa] mt-0.5">{(profile.loot_history || []).length}</p>
             <div className="flex items-end gap-1.5 mt-2" style={{ height: 40 }}>
               {[
-                { label: "2w", count: loot14d },
-                { label: "3mo", count: loot3mo },
-                { label: "6mo", count: loot6mo },
-                { label: "1y", count: loot1yr },
-                { label: "2y", count: loot2yr },
+                { label: tr("2w"), count: loot14d },
+                { label: tr("3mo"), count: loot3mo },
+                { label: tr("6mo"), count: loot6mo },
+                { label: tr("1y"), count: loot1yr },
+                { label: tr("2y"), count: loot2yr },
               ].map(b => {
                 const max = Math.max(loot2yr, 1);
                 const barH = Math.max(3, Math.min(24, Math.round((b.count / max) * 12)));
                 return (
-                  <div key={b.label} className="flex-1 flex flex-col items-center gap-0.5" title={`${b.label}: ${b.count} items`}>
+                  <div key={b.label} className="flex-1 flex flex-col items-center gap-0.5" title={tr("{label}: {count} items", { label: b.label, count: b.count })}>
                     <span className="text-[11px] text-[#a1a1aa] font-medium tabular-nums">{b.count}</span>
                     <div className="w-full bg-[#a78bfa]/50 rounded-t" style={{ height: barH }} />
                     <span className="text-[11px] text-[#52525b]">{b.label}</span>
@@ -840,8 +841,8 @@ export function MemberProfileView() {
           <div className="mt-3 bg-[#09090b] rounded-lg p-2.5 sm:p-3">
             <div className="flex items-center gap-1.5 sm:gap-2 mb-1 flex-wrap">
               {cpTrend === "up" ? <TrendingUp className="w-3.5 h-3.5 text-green-400 shrink-0"/> : cpTrend === "down" ? <TrendingUp className="w-3.5 h-3.5 text-red-400 rotate-180 shrink-0"/> : <TrendingUp className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0"/>}
-              <span className="text-[11px] text-[#71717a] uppercase tracking-wider">CP Trend</span>
-              <span className="hidden sm:inline text-[11px] text-[#52525b]">(last {cpSparkData.length})</span>
+              <span className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("CP Trend")}</span>
+              <span className="hidden sm:inline text-[11px] text-[#52525b]">{trj("(last {length})", { length: cpSparkData.length })}</span>
               <span className="flex-1 hidden sm:block"/>
               <span className="text-xs sm:text-sm font-bold font-mono" style={{ color: cpTrendColor }}>{fmtCp(lastCp)}</span>
               {cpPctChange != null && (
@@ -895,10 +896,8 @@ export function MemberProfileView() {
         <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-3">
             <Package className="w-4 h-4 text-amber-400 shrink-0" />
-            <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Equipment</h2>
-            <span className="text-[11px] text-[#52525b] ml-auto">
-              {gearSlotDefs.filter((s: any) => gearMap[s.name]?.catalog_item_id).length}/{gearSlotDefs.length} slots equipped
-            </span>
+            <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Equipment")}</h2>
+            <span className="text-[11px] text-[#52525b] ml-auto">{trj("{length}/{length2} slots equipped", { length: gearSlotDefs.filter((s: any) => gearMap[s.name]?.catalog_item_id).length, length2: gearSlotDefs.length })}</span>
           </div>
           <div className="flex flex-wrap gap-1 justify-center">
             {gearSlotDefs.map((slot: any) => {
@@ -919,7 +918,7 @@ export function MemberProfileView() {
       <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3 flex-wrap">
           <Activity className="w-4 h-4 text-blue-400"/>
-          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Activity</h2>
+          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Activity")}</h2>
           <div className="flex gap-0.5 ml-auto">
             {activityRanges.map(r => (
               <button
@@ -960,7 +959,7 @@ export function MemberProfileView() {
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="text-sm text-[#52525b] py-4 text-center">No activity data yet</p>
+          <p className="text-sm text-[#52525b] py-4 text-center">{tr("No activity data yet")}</p>
         )}
       </div>
 
@@ -970,7 +969,7 @@ export function MemberProfileView() {
         <div className="bg-[#18181b] border border-[#27272a] rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-[#27272a] flex items-center gap-2 flex-wrap">
             <Clock className="w-4 h-4 text-[#a1a1aa]"/>
-            <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Activity Timeline</h2>
+            <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Activity Timeline")}</h2>
             <div className="flex gap-1 ml-auto">
               {["all","cp","attendance","note"].map(f => (
                 <button key={f} onClick={() => setTimelineFilter(f)}
@@ -982,7 +981,7 @@ export function MemberProfileView() {
           </div>
           <div className="p-3 sm:p-4 max-h-96 overflow-y-auto">
             {filteredTimeline.length === 0 ? (
-              <p className="text-sm text-[#52525b] text-center py-8">No activity yet</p>
+              <p className="text-sm text-[#52525b] text-center py-8">{tr("No activity yet")}</p>
             ) : (
               <div className="space-y-1">
                 {filteredTimeline.slice(0, timelineVisible).map((entry, i) => {
@@ -999,9 +998,7 @@ export function MemberProfileView() {
                           const change = cpChronoChange.get(entry.data.id) ?? null;
                           return (
                           <>
-                            <p className="text-sm text-[#fafafa] mt-0.5">
-                              CP: {fmtCp(entry.data.new_cp)}
-                              {change != null && (
+                            <p className="text-sm text-[#fafafa] mt-0.5">{trj("CP: {fmtCp}", { fmtCp: fmtCp(entry.data.new_cp) })}{change != null && (
                                 <span className={`ml-1.5 text-xs ${change > 0 ? "text-green-400" : change < 0 ? "text-red-400" : "text-[#a1a1aa]"}`}>
                                   {change > 0 ? "+" : ""}{change.toLocaleString()}
                                 </span>
@@ -1011,7 +1008,7 @@ export function MemberProfileView() {
                               </span>
                             </p>
                             {entry.data.screenshot_url && (
-                              <img src={entry.data.screenshot_url} alt="Screenshot"
+                              <img src={entry.data.screenshot_url} alt={tr("Screenshot")}
                                 onClick={() => setFullScreenImage(entry.data.screenshot_url)}
                                 className="mt-1.5 rounded-md max-h-24 object-contain bg-[#09090b] border border-[#27272a] cursor-pointer hover:border-[#52525b] transition"
                               />
@@ -1039,8 +1036,8 @@ export function MemberProfileView() {
                               />
                             )}
                             <p className="text-sm text-[#d4d4d8]">
-                              {bossName || actName || "Event"}
-                              {" — "}{entry.data.present === false ? <span className="text-red-400">Absent ✗</span> : <span className="text-green-400">Attended ✓</span>}
+                              {bossName || actName || tr("Event")}
+                              {" — "}{entry.data.present === false ? <span className="text-red-400">{tr("Absent ✗")}</span> : <span className="text-green-400">{tr("Attended ✓")}</span>}
                             </p>
                           </div>
                           );
@@ -1056,9 +1053,7 @@ export function MemberProfileView() {
                   <button
                     onClick={() => setTimelineVisible(v => Math.min(v + 20, filteredTimeline.length))}
                     className="w-full py-2 mt-2 text-xs text-[#a1a1aa] hover:text-[#fafafa] bg-[#09090b] border border-[#27272a] rounded-lg hover:border-[#52525b] transition"
-                  >
-                    Load More ({timelineVisible}/{filteredTimeline.length})
-                  </button>
+                  >{trj("Load More ({timelineVisible}/{length})", { timelineVisible, length: filteredTimeline.length })}</button>
                 )}
               </div>
             )}
@@ -1070,8 +1065,8 @@ export function MemberProfileView() {
           <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
             <div className="flex items-center gap-2 mb-3">
               <TrendingUp className="w-4 h-4 text-purple-400"/>
-              <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Performance Score</h2>
-              <span className="text-[11px] text-[#52525b] ml-auto">{weeklyPerf.length} weeks</span>
+              <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Performance Score")}</h2>
+              <span className="text-[11px] text-[#52525b] ml-auto">{trj("{length} weeks", { length: weeklyPerf.length })}</span>
             </div>
             {weeklyPerf.length > 1 ? (
               <div style={{ height: 180, minHeight: 180, minWidth: 200 }}>
@@ -1096,11 +1091,10 @@ export function MemberProfileView() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-sm text-[#52525b] py-4 text-center">Collecting data for performance tracking</p>
+              <p className="text-sm text-[#52525b] py-4 text-center">{tr("Collecting data for performance tracking")}</p>
             )}
             <p className="text-[11px] text-[#52525b] mt-2 leading-relaxed border-t border-[#27272a] pt-2">
-              <span className="text-[#a1a1aa] font-medium">How it works:</span> Your score is based on <span className="text-blue-400">attendance (40%)</span>, <span className="text-purple-400">CP growth (40%)</span>, and <span className="text-amber-400">activity (20%)</span> each week. Score increases as you attend more events, grow your combat power, and stay active.
-            </p>
+              <span className="text-[#a1a1aa] font-medium">{tr("How it works:")}</span>{" "}{tr("Your score is based on")}{" "}<span className="text-blue-400">{tr("attendance (40%)")}</span>, <span className="text-purple-400">{tr("CP growth (40%)")}</span>{tr(", and")}{" "}<span className="text-amber-400">{tr("activity (20%)")}</span>{" "}{tr("each week. Score increases as you attend more events, grow your combat power, and stay active.")}</p>
             {accountSummary && accountSummary.length > 0 && (
               <div className="border-t border-[#27272a] pt-2 mt-2 space-y-1">
                 {accountSummary.map((line, i) => (
@@ -1116,8 +1110,8 @@ export function MemberProfileView() {
           <div className="bg-[#18181b] border border-[#27272a] rounded-xl overflow-hidden">
             <div id="loot-history" className="px-4 py-3 border-b border-[#27272a] flex items-center gap-2">
               <Package className="w-4 h-4 text-amber-400"/>
-              <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Loot History</h2>
-              <span className="text-[11px] text-[#52525b] ml-auto">{(profile.loot_history || []).length} items</span>
+              <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Loot History")}</h2>
+              <span className="text-[11px] text-[#52525b] ml-auto">{trj("{length} items", { length: (profile.loot_history || []).length })}</span>
             </div>
             <div className="p-3 sm:p-4 max-h-96 overflow-y-auto">
               <div className="space-y-1">
@@ -1137,7 +1131,7 @@ export function MemberProfileView() {
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm truncate" style={{ color: rc }}>{loot.item_name || loot.items?.name || "Unknown Item"}</p>
+                    <p className="text-sm truncate" style={{ color: rc }}>{loot.item_name || loot.items?.name || tr("Unknown Item")}</p>
                     <p className="text-[11px] text-[#52525b]">{timeAgo(loot.distributed_at)}{loot.reason ? ` · ${loot.reason}` : ""}</p>
                   </div>
                   <span className="text-[11px] font-mono text-[#a1a1aa]">×{loot.quantity}</span>
@@ -1155,8 +1149,8 @@ export function MemberProfileView() {
       <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3">
           <TrendingUp className="w-4 h-4 text-purple-400"/>
-          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Performance Score</h2>
-          <span className="text-[11px] text-[#52525b] ml-auto">{weeklyPerf.length} weeks</span>
+          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Performance Score")}</h2>
+          <span className="text-[11px] text-[#52525b] ml-auto">{trj("{length} weeks", { length: weeklyPerf.length })}</span>
         </div>
         {weeklyPerf.length > 1 ? (
           <div style={{ height: 180, minHeight: 180, minWidth: 200 }}>
@@ -1181,11 +1175,10 @@ export function MemberProfileView() {
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="text-sm text-[#52525b] py-4 text-center">Collecting data for performance tracking</p>
+          <p className="text-sm text-[#52525b] py-4 text-center">{tr("Collecting data for performance tracking")}</p>
         )}
         <p className="text-[11px] text-[#52525b] mt-2 leading-relaxed border-t border-[#27272a] pt-2">
-          <span className="text-[#a1a1aa] font-medium">How it works:</span> Your score is based on <span className="text-blue-400">attendance (40%)</span>, <span className="text-purple-400">CP growth (40%)</span>, and <span className="text-amber-400">activity (20%)</span> each week. Score increases as you attend more events, grow your combat power, and stay active.
-        </p>
+          <span className="text-[#a1a1aa] font-medium">{tr("How it works:")}</span>{" "}{tr("Your score is based on")}{" "}<span className="text-blue-400">{tr("attendance (40%)")}</span>, <span className="text-purple-400">{tr("CP growth (40%)")}</span>{tr(", and")}{" "}<span className="text-amber-400">{tr("activity (20%)")}</span>{" "}{tr("each week. Score increases as you attend more events, grow your combat power, and stay active.")}</p>
         {accountSummary && accountSummary.length > 0 && (
           <div className="border-t border-[#27272a] pt-2 mt-2 space-y-1">
             {accountSummary.map((line, i) => (
@@ -1204,16 +1197,16 @@ export function MemberProfileView() {
       <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-3">
             <ScrollText className="w-4 h-4 text-purple-400"/>
-            <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">Notes</h2>
+            <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Notes")}</h2>
           </div>
           <div className="flex gap-2 mb-3">
             <input value={newNote} onChange={(e) => setNewNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleAddNote()}
-              placeholder="Add a note..." className="flex-1 px-3 py-1.5 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]"/>
+              placeholder={tr("Add a note...")} className="flex-1 px-3 py-1.5 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]"/>
             <button onClick={handleAddNote} disabled={!newNote.trim() || addingNote}
               className="px-3 py-1.5 bg-[#27272a] text-[#fafafa] rounded-lg text-sm hover:bg-[#3f3f46] transition disabled:opacity-50"><Plus className="w-4 h-4"/></button>
           </div>
           {profile.notes.length === 0 ? (
-            <p className="text-sm text-[#52525b] py-4 text-center">No notes yet</p>
+            <p className="text-sm text-[#52525b] py-4 text-center">{tr("No notes yet")}</p>
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {profile.notes.map((note: any) => (
@@ -1240,22 +1233,22 @@ export function MemberProfileView() {
               <span className="text-sm font-semibold capitalize text-[#fafafa]">{selectedUpdate.status}</span>
             </div>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-[#71717a]">CP</span><span className="text-[#fafafa] font-mono">{fmtCp(selectedUpdate.new_cp)}</span></div>
+              <div className="flex justify-between"><span className="text-[#71717a]">{tr("CP")}</span><span className="text-[#fafafa] font-mono">{fmtCp(selectedUpdate.new_cp)}</span></div>
               {selectedUpdate.old_cp != null && (
-                <div className="flex justify-between"><span className="text-[#71717a]">Previous</span><span className="text-[#fafafa] font-mono">{fmtCp(selectedUpdate.old_cp)}</span></div>
+                <div className="flex justify-between"><span className="text-[#71717a]">{tr("Previous")}</span><span className="text-[#fafafa] font-mono">{fmtCp(selectedUpdate.old_cp)}</span></div>
               )}
-              <div className="flex justify-between"><span className="text-[#71717a]">Submitted</span><span className="text-[#fafafa]">{fmtDate(selectedUpdate.submitted_at)}</span></div>
+              <div className="flex justify-between"><span className="text-[#71717a]">{tr("Submitted")}</span><span className="text-[#fafafa]">{fmtDate(selectedUpdate.submitted_at)}</span></div>
               {selectedUpdate.discord_username && (
-                <div className="flex justify-between"><span className="text-[#71717a]">By</span><span className="text-[#fafafa]">{selectedUpdate.discord_username}</span></div>
+                <div className="flex justify-between"><span className="text-[#71717a]">{tr("By")}</span><span className="text-[#fafafa]">{selectedUpdate.discord_username}</span></div>
               )}
             </div>
             {selectedUpdate.screenshot_url && (
-              <img src={selectedUpdate.screenshot_url} alt="Screenshot proof"
+              <img src={selectedUpdate.screenshot_url} alt={tr("Screenshot proof")}
                 onClick={() => setFullScreenImage(selectedUpdate.screenshot_url!)}
                 className="mt-3 rounded-lg w-full max-h-48 object-contain bg-[#09090b] cursor-pointer hover:opacity-90 transition"
               />
             )}
-            <button onClick={() => setSelectedUpdate(null)} className="w-full mt-4 py-2 bg-[#27272a] text-[#fafafa] rounded-lg text-sm hover:bg-[#3f3f46] transition">Close</button>
+            <button onClick={() => setSelectedUpdate(null)} className="w-full mt-4 py-2 bg-[#27272a] text-[#fafafa] rounded-lg text-sm hover:bg-[#3f3f46] transition">{tr("Close")}</button>
           </div>
         </div>
       )}
@@ -1272,7 +1265,7 @@ export function MemberProfileView() {
           </button>
           <img
             src={fullScreenImage}
-            alt="Screenshot full view"
+            alt={tr("Screenshot full view")}
             className="max-w-[95vw] max-h-[95vh] object-contain rounded-lg"
             onClick={(e) => e.stopPropagation()}
           />

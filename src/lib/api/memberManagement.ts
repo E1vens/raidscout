@@ -15,6 +15,7 @@ import type {
   TopRecipient,
 } from "@/types";
 
+import { tr } from "@/i18n";
 // ── CP Updates ──────────────────────────────────────────────
 
 export async function fetchCpUpdates(
@@ -54,7 +55,7 @@ export async function submitCpUpdate(update: {
   discord_message_id?: string;
 }): Promise<CpUpdate> {
   const sid = update.server_id || getCurrentServerId();
-  if (!sid) throw new Error("No server selected");
+  if (!sid) throw new Error(tr("No server selected"));
 
   // Find or create member
   const { data: member } = await supabase
@@ -148,7 +149,7 @@ export async function addBackdatedCpUpdate(update: {
   submitted_at: string; // ISO date
 }): Promise<CpUpdate> {
   const sid = update.server_id || getCurrentServerId();
-  if (!sid) throw new Error("No server selected");
+  if (!sid) throw new Error(tr("No server selected"));
 
   // Get old_cp from member's current combat_power
   const { data: member } = await supabase
@@ -321,7 +322,7 @@ export async function fetchMemberProfile(memberId: string): Promise<MemberWithPr
     supabase.from("distributions").select("id", { count: "exact", head: true }).eq("member_id", memberId),
   ]);
 
-  if (!member) throw new Error("Member not found");
+  if (!member) throw new Error(tr("Member not found"));
 
   const updates = (cpUpdates || []) as CpUpdate[];
   const approvedUpdates = updates.filter(u => u.status === "approved");

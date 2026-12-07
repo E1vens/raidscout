@@ -1,6 +1,7 @@
 import { useRef, useEffect } from "react";
 import { useTimer } from "@/hooks/useTimer";
 
+import { tr } from "@/i18n";
 interface CountdownTimerProps {
   target: Date | null;
   bossName?: string;
@@ -48,7 +49,7 @@ export function CountdownTimer({ target, bossName, onUrgent, onCritical, onSpawn
   if (timer.isPast) {
     return (
       <span className="text-emerald-400 font-mono font-medium text-base animate-pulse">
-        {isActivity ? "Active" : "Spawned"}
+        {isActivity ? tr("Active") : tr("Spawned")}
       </span>
     );
   }

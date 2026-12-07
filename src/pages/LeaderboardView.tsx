@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { BossImage } from "@/components/BossImage";
 import { ExpiredGate } from "@/components/ExpiredGate";
 
+import { tr, trj, LOCALE } from "@/i18n";
 const rankColors: Record<number, { icon: React.ReactNode; text: string; bg: string }> = {
   1: {
     icon: <Crown className="w-5 h-5 text-[#fafafa]" />,
@@ -43,7 +44,7 @@ function getUtcDayRange(startDateStr: string, endDateStr: string, timezone: stri
     const [y, m, d] = dateStr.split("-").map(Number);
     // Use noon UTC on that date to determine the timezone offset (handles DST)
     const utcNoon = Date.UTC(y, m - 1, d, 12, 0, 0);
-    const tzTime = new Date(utcNoon).toLocaleTimeString("en-US", {
+    const tzTime = new Date(utcNoon).toLocaleTimeString("en-US" /* fixed: parsed below */, {
       timeZone: timezone, hour: "2-digit", minute: "2-digit", hour12: false,
     });
     const [tzH, tzM] = tzTime.split(":").map(Number);
@@ -62,7 +63,7 @@ function getUtcDayRange(startDateStr: string, endDateStr: string, timezone: stri
  *  "rendered fewer hooks than expected". */
 export function LeaderboardView() {
   const { currentServer } = useServer();
-  if (currentServer?.isExpired) return <ExpiredGate page="Leaderboard" />;
+  if (currentServer?.isExpired) return <ExpiredGate page={tr("Leaderboard")} />;
   return <LeaderboardViewContent />;
 }
 
@@ -202,26 +203,26 @@ function LeaderboardViewContent() {
   }, [serverId]);
 
   const CLASS_ICONS: { name: string; icon: React.ElementType; label: string }[] = [
-    { name: "Sword", icon: Sword, label: "Sword / Greatsword" },
-    { name: "Swords", icon: Swords, label: "Dual Daggers / Blades" },
-    { name: "HandMetal", icon: HandMetal, label: "Knuckles / Fist" },
-    { name: "ShieldIcon", icon: Shield, label: "Tank / Defense" },
-    { name: "ShieldHalf", icon: ShieldHalf, label: "Sword & Shield" },
-    { name: "ShieldCheck", icon: ShieldCheck, label: "Battle Shield / Paladin" },
-    { name: "Gavel", icon: Gavel, label: "Hammer / Warhammer" },
-    { name: "Axe", icon: Axe, label: "Axe / Great Axe" },
-    { name: "Crosshair", icon: Crosshair, label: "Ranger / Crossbow" },
-    { name: "Target", icon: Target, label: "Bow / Marksman" },
-    { name: "Wand", icon: Wand, label: "Staff / Battlestaff" },
-    { name: "Heart", icon: Heart, label: "Healer / Support" },
-    { name: "Zap", icon: Zap, label: "Lightning / Elemental" },
-    { name: "Flame", icon: Flame, label: "Fire Mage / Pyro" },
-    { name: "Snowflake", icon: Snowflake, label: "Ice Mage / Cryo" },
-    { name: "SkullIcon", icon: Skull, label: "Dark / Necromancer" },
-    { name: "Star", icon: Star, label: "Rare / Special" },
-    { name: "Crown", icon: Crown, label: "Leader / Officer" },
-    { name: "Anchor", icon: Anchor, label: "Defense / Anchor" },
-    { name: "Footprints", icon: Footprints, label: "Scout / Rogue" },
+    { name: "Sword", icon: Sword, label: tr("Sword / Greatsword") },
+    { name: "Swords", icon: Swords, label: tr("Dual Daggers / Blades") },
+    { name: "HandMetal", icon: HandMetal, label: tr("Knuckles / Fist") },
+    { name: "ShieldIcon", icon: Shield, label: tr("Tank / Defense") },
+    { name: "ShieldHalf", icon: ShieldHalf, label: tr("Sword & Shield") },
+    { name: "ShieldCheck", icon: ShieldCheck, label: tr("Battle Shield / Paladin") },
+    { name: "Gavel", icon: Gavel, label: tr("Hammer / Warhammer") },
+    { name: "Axe", icon: Axe, label: tr("Axe / Great Axe") },
+    { name: "Crosshair", icon: Crosshair, label: tr("Ranger / Crossbow") },
+    { name: "Target", icon: Target, label: tr("Bow / Marksman") },
+    { name: "Wand", icon: Wand, label: tr("Staff / Battlestaff") },
+    { name: "Heart", icon: Heart, label: tr("Healer / Support") },
+    { name: "Zap", icon: Zap, label: tr("Lightning / Elemental") },
+    { name: "Flame", icon: Flame, label: tr("Fire Mage / Pyro") },
+    { name: "Snowflake", icon: Snowflake, label: tr("Ice Mage / Cryo") },
+    { name: "SkullIcon", icon: Skull, label: tr("Dark / Necromancer") },
+    { name: "Star", icon: Star, label: tr("Rare / Special") },
+    { name: "Crown", icon: Crown, label: tr("Leader / Officer") },
+    { name: "Anchor", icon: Anchor, label: tr("Defense / Anchor") },
+    { name: "Footprints", icon: Footprints, label: tr("Scout / Rogue") },
   ];
   const getClassIcon = (iconName: string) => {
     const entry = CLASS_ICONS.find(c => c.name === iconName);
@@ -366,7 +367,7 @@ function LeaderboardViewContent() {
   }
 
   const buildSnapshotShareText = (snap: LeaderboardSnapshot) => {
-    const periodLabel = snap.period.startsWith("weekly") ? "Weekly" : snap.period.startsWith("monthly") ? "Monthly" : "All Time";
+    const periodLabel = snap.period.startsWith("weekly") ? "Weekly" : snap.period.startsWith("monthly") ? "Monthly" : tr("All Time");
     // Compute date range for display
     const finalized = new Date(snap.finalized_at);
     const rawPs = (snap as any).period_start;
@@ -378,13 +379,13 @@ function LeaderboardViewContent() {
       if (prevSnap) { ps = new Date(prevSnap.finalized_at); }
       else { ps = new Date(finalized); ps.setDate(ps.getDate() - 7); ps.setHours(0, 0, 0, 0); }
     }
-    const fmtDate = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const fmtDate = (d: Date) => d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
     const range = `${fmtDate(ps)} → ${fmtDate(finalized)}`;
     const lines = snap.rankings.map((r, i) => {
       const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`;
-      return `${medal} ${r.memberName} — ${r.points} pts`;
+      return tr("{medal} {memberName} — {points} pts", { medal, memberName: r.memberName, points: r.points });
     });
-    return `🏆 ${currentServer?.name} — ${periodLabel} Results (${range})\n\n${lines.join("\n")}\n\n📊 raidscout.com`;
+    return tr("🏆 {name} — {periodLabel} Results ({range})\n\n{join}\n\n📊 raidscout.com", { name: currentServer?.name, periodLabel, range, join: lines.join("\n") });
   };
 
   // ── Attendance Export ─────────────────────────────────────
@@ -395,7 +396,7 @@ function LeaderboardViewContent() {
     setExportLoading(true);
     try {
       const guild = guilds.find(g => g.name === guildName);
-      if (!guild) { alert("Guild not found."); setExportLoading(false); return; }
+      if (!guild) { alert(tr("Guild not found.")); setExportLoading(false); return; }
 
       // Interpret dates as server-timezone calendar days, then convert to UTC for DB comparison
       const { start: startISO, end: endISO } = getUtcDayRange(exportStartDate, exportEndDate, serverTimezone);
@@ -406,7 +407,7 @@ function LeaderboardViewContent() {
         .select("id,name")
         .eq("guild_id", guild.id)
         .eq("server_id", serverId);
-      if (!guildMembers?.length) { alert("No members in this guild."); setExportLoading(false); return; }
+      if (!guildMembers?.length) { alert(tr("No members in this guild.")); setExportLoading(false); return; }
       const memberMap = new Map(guildMembers.map((m: any) => [m.id, m.name]));
       const memberIds = guildMembers.map((m: any) => m.id);
 
@@ -438,7 +439,7 @@ function LeaderboardViewContent() {
           .eq("present", true)
           .limit(1);
         if (!actCheck?.length) {
-          alert("No boss kills or activities for " + guildName + " members in this date range.");
+          alert(tr("No boss kills or activities for ") + guildName + tr(" members in this date range."));
           setExportLoading(false);
           return;
         }
@@ -456,7 +457,7 @@ function LeaderboardViewContent() {
           .gte("death_time", startISO)
           .lte("death_time", endISO)
           .order("death_time", { ascending: true });
-        if (deathsErr) throw new Error(`Death records: ${deathsErr.message}`);
+        if (deathsErr) throw new Error(tr("Death records: {message}", { message: deathsErr.message }));
         deaths = d || [];
         deathIds = deaths.map((d: any) => d.id);
         bossIds = [...new Set(deaths.map((d: any) => d.boss_id))];
@@ -538,7 +539,7 @@ function LeaderboardViewContent() {
       const getMultiplier = (deathTime: string): number => {
         if (!guildMultipliers.length) return 1;
         const tz = serverTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const hour = parseInt(new Date(deathTime).toLocaleString("en-US", { timeZone: tz, hour: "2-digit", hour12: false }), 10);
+        const hour = parseInt(new Date(deathTime).toLocaleString("en-US" /* fixed: parsed below */, { timeZone: tz, hour: "2-digit", hour12: false }), 10);
         let mult = 1;
         for (const r of guildMultipliers) {
           const match = r.start_hour <= r.end_hour
@@ -587,8 +588,8 @@ function LeaderboardViewContent() {
       // Fetch activity instances in date range for this server's activities that guild members attended
       let activityRows: any[][] = [];
       {
-        const actDateFmt = new Intl.DateTimeFormat("en-US", { timeZone: serverTimezone, month: "short", day: "numeric", year: "numeric" });
-        const actTimeFmt = new Intl.DateTimeFormat("en-US", { timeZone: serverTimezone, hour: "2-digit", minute: "2-digit" });
+        const actDateFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: serverTimezone, month: "short", day: "numeric", year: "numeric" });
+        const actTimeFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: serverTimezone, hour: "2-digit", minute: "2-digit" });
         const { data: actAtt } = await supabase
           .from("activity_attendance")
           .select("activity_instance_id,member_id")
@@ -705,8 +706,8 @@ function LeaderboardViewContent() {
 
       html += `<table>`;
 
-      const dateFmt = new Intl.DateTimeFormat("en-US", { timeZone: serverTimezone, month: "short", day: "numeric", year: "numeric" });
-      const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: serverTimezone, hour: "2-digit", minute: "2-digit" });
+      const dateFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: serverTimezone, month: "short", day: "numeric", year: "numeric" });
+      const timeFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: serverTimezone, hour: "2-digit", minute: "2-digit" });
 
       if (exportRankingsOnly) {
         // ── Rankings only ──
@@ -748,7 +749,7 @@ function LeaderboardViewContent() {
           const isConfiguredAssist = assistCombos.has(assistKey);
           const ownerGuildName = isAssist ? (guildNameMap.get(death.owner_guild_id) || "?") : "";
           const assistLabel = isAssist
-            ? (isConfiguredAssist ? `Assist (${ownerGuildName})` : `Attended (${ownerGuildName})`)
+            ? (isConfiguredAssist ? tr("Assist ({ownerGuildName})", { ownerGuildName }) : tr("Attended ({ownerGuildName})", { ownerGuildName }))
             : "Own";
           const assistStyle = isAssist
             ? (isConfiguredAssist ? "color:#60A5FA" : "color:#9CA3AF")
@@ -812,7 +813,7 @@ function LeaderboardViewContent() {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error("Export failed:", err);
-      alert("Export failed. Check console for details.");
+      alert(tr("Export failed. Check console for details."));
     } finally {
       setExportLoading(false);
     }
@@ -827,12 +828,8 @@ function LeaderboardViewContent() {
             <Trophy className="w-5 h-5 text-[#fafafa]" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-[#fafafa]">Leaderboard</h2>
-            <p className="text-sm text-[#a1a1aa]">
-              {entries.length} member{entries.length !== 1 ? "s" : ""}
-              {period === "all" ? "" : " · Since Reset"}
-              {" · "}Points per boss set in Settings
-            </p>
+            <h2 className="text-xl font-bold text-[#fafafa]">{tr("Leaderboard")}</h2>
+            <p className="text-sm text-[#a1a1aa]">{trj("{length} member{v1}{v2} · Points per boss set in Settings", { length: entries.length, v1: entries.length !== 1 ? "s" : "", v2: period === "all" ? "" : tr(" · Since Reset") })}</p>
           </div>
         </div>
       </div>
@@ -841,7 +838,7 @@ function LeaderboardViewContent() {
       <div className="flex items-center gap-1 border-b border-[#27272a] pb-2">
         {(["weekly", "all"] as LeaderboardPeriod[]).map((p) => (
           <button key={p} onClick={() => setPeriod(p)} className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition ${period === p ? "bg-[#18181b] text-[#fafafa] border border-[#27272a] border-b-transparent" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>
-            {p === "all" ? "All Time" : "Since Reset"}
+            {p === "all" ? tr("All Time") : tr("Since Reset")}
           </button>
         ))}
       </div>
@@ -849,10 +846,8 @@ function LeaderboardViewContent() {
       {entries.length === 0 ? (
         <div className="text-center py-16">
           <Users className="w-12 h-12 text-[#71717a] mx-auto mb-3" />
-          <p className="text-[#71717a] text-lg">No members yet</p>
-          <p className="text-[#52525b] text-sm mt-1">
-            Record a boss death with attendees to start the leaderboard.
-          </p>
+          <p className="text-[#71717a] text-lg">{tr("No members yet")}</p>
+          <p className="text-[#52525b] text-sm mt-1">{tr("Record a boss death with attendees to start the leaderboard.")}</p>
         </div>
       ) : (
         <>
@@ -864,7 +859,7 @@ function LeaderboardViewContent() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search member..."
+                placeholder={tr("Search member...")}
                 className="w-full pl-9 pr-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] placeholder-[#71717a] text-sm focus:outline-none focus:ring-2 focus:ring-[#fafafa]/30/50 focus:border-[#27272a] transition"
               />
               {searchQuery && (
@@ -878,9 +873,9 @@ function LeaderboardViewContent() {
           {guildGroups.length === 0 ? (
             <div className="text-center py-16">
               <Users className="w-12 h-12 text-[#71717a] mx-auto mb-3" />
-              <p className="text-[#71717a] text-lg">No members found</p>
+              <p className="text-[#71717a] text-lg">{tr("No members found")}</p>
               <p className="text-[#52525b] text-sm mt-1">
-                {searchQuery ? "Try adjusting your search." : "Record a boss death with attendees to start the leaderboard."}
+                {searchQuery ? tr("Try adjusting your search.") : tr("Record a boss death with attendees to start the leaderboard.")}
               </p>
             </div>
           ) : (
@@ -889,32 +884,28 @@ function LeaderboardViewContent() {
             <div className={`transition-all duration-300 ease-out overflow-hidden ${showExport ? "max-h-48 opacity-100 mb-3" : "max-h-0 opacity-0"}`}>
               <div className="bg-[#09090b] border border-[#27272a] rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-[#d4d4d8]">
-                    Export <span className="text-amber-400">{showExport}</span> Attendance
-                  </p>
+                  <p className="text-xs font-medium text-[#d4d4d8]">{tr("Export")}{" "}<span className="text-amber-400">{showExport}</span>{" "}{tr("Attendance")}</p>
                   <button onClick={() => setShowExport(null)} className="text-[#71717a] hover:text-[#fafafa]">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2 items-end">
                   <div className="flex flex-col gap-0.5">
-                    <label className="text-[11px] text-[#71717a]">Start</label>
+                    <label className="text-[11px] text-[#71717a]">{tr("Start")}</label>
                     <input type="date" value={exportStartDate} onChange={(e) => setExportStartDate(e.target.value)} className="px-2 py-1.5 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] text-xs outline-none focus:ring-2 focus:ring-[#fafafa]/30/50 transition" />
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <label className="text-[11px] text-[#71717a]">End</label>
+                    <label className="text-[11px] text-[#71717a]">{tr("End")}</label>
                     <input type="date" value={exportEndDate} onChange={(e) => setExportEndDate(e.target.value)} className="px-2 py-1.5 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] text-xs outline-none focus:ring-2 focus:ring-[#fafafa]/30/50 transition" />
                   </div>
                   <label className="flex items-center gap-1.5 cursor-pointer pb-1.5">
                     <input type="checkbox" checked={exportRankingsOnly} onChange={(e) => setExportRankingsOnly(e.target.checked)} className="w-3 h-3 rounded border-[#52525b] bg-[#18181b] text-[#a1a1aa] focus:ring-[#fafafa]/30 cursor-pointer" />
-                    <span className="text-[11px] text-[#a1a1aa] whitespace-nowrap">Rankings only</span>
+                    <span className="text-[11px] text-[#a1a1aa] whitespace-nowrap">{tr("Rankings only")}</span>
                   </label>
                   <button onClick={() => handleExportAttendance()} disabled={exportLoading || !exportStartDate || !exportEndDate} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-[#fafafa] hover:bg-amber-500 transition disabled:opacity-50 flex items-center gap-1.5">
-                    {exportLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
-                    Export Excel
-                  </button>
+                    {exportLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : null}{tr("Export Excel")}</button>
                 </div>
-                <p className="text-[11px] text-[#52525b]">{exportRankingsOnly ? "Exports a simple ranking list: rank, player, total points." : "Exports a pivot table + ranking side by side. Rows = bosses, columns = players."}</p>
+                <p className="text-[11px] text-[#52525b]">{exportRankingsOnly ? tr("Exports a simple ranking list: rank, player, total points.") : tr("Exports a pivot table + ranking side by side. Rows = bosses, columns = players.")}</p>
               </div>
             </div>
             <div className="relative">
@@ -948,32 +939,25 @@ function LeaderboardViewContent() {
                                 {/* Guild header — subtle guild color accent */}
                                 <div className={`px-3 py-2.5 border-b border-[#27272a] flex items-center gap-2 flex-wrap bg-[#09090b]/50`}>
                                   <Shield className={`w-5 h-5 shrink-0 ${gColor.text}`} />
-                                  <span className={`text-sm font-semibold ${gColor.text} truncate`}>{guildName ?? "Unguilded"}</span>
+                                  <span className={`text-sm font-semibold ${gColor.text} truncate`}>{guildName ?? tr("Unguilded")}</span>
                                   <span className="text-xs text-[#71717a] font-medium">{guildEntries.length}</span>
                                   {guildName && (
-                                    <button onClick={(e) => { e.stopPropagation(); setShowSnapshots(guildName); }} className="text-xs px-2.5 py-1 rounded bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:text-amber-400 transition flex items-center gap-1" title={`${guildName} history (${guildSnapCount} results)`}>
-                                      <History className="w-3.5 h-3.5" />History{guildSnapCount > 0 ? ` (${guildSnapCount})` : ""}
-                                    </button>
+                                    <button onClick={(e) => { e.stopPropagation(); setShowSnapshots(guildName); }} className="text-xs px-2.5 py-1 rounded bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:text-amber-400 transition flex items-center gap-1" title={tr("{guildName} history ({guildSnapCount} results)", { guildName, guildSnapCount })}>
+                                      <History className="w-3.5 h-3.5" />{trj("History{v1}", { v1: guildSnapCount > 0 ? ` (${guildSnapCount})` : "" })}</button>
                                   )}
                                   {isStaff && guildName && (
-                                    <button onClick={async (e) => { e.stopPropagation(); setShowAdjustHistory(guildName); if (serverId) { try { setAdjustHistory(await fetchPointAdjustments(serverId)); } catch { setAdjustHistory([]); } } }} className="text-xs px-2.5 py-1 rounded bg-[#18181b] border border-[#27272a] text-purple-400 hover:text-purple-300 transition" title={`${guildName} point history`}>
-                                      Points
-                                    </button>
+                                    <button onClick={async (e) => { e.stopPropagation(); setShowAdjustHistory(guildName); if (serverId) { try { setAdjustHistory(await fetchPointAdjustments(serverId)); } catch { setAdjustHistory([]); } } }} className="text-xs px-2.5 py-1 rounded bg-[#18181b] border border-[#27272a] text-purple-400 hover:text-purple-300 transition" title={tr("{guildName} point history", { guildName })}>{tr("Points")}</button>
                                   )}
                                   {canExportAttendance && guildName && (
-                                    <button onClick={(e) => { e.stopPropagation(); setShowExport(showExport === guildName ? null : guildName); }} className={`text-xs px-2.5 py-1 rounded border transition flex items-center gap-1 ${showExport === guildName ? "bg-amber-500/20 border-amber-500/40 text-amber-400" : "bg-[#18181b] border-[#27272a] text-[#a1a1aa] hover:text-amber-400"}`} title={`Export ${guildName} attendance`}>
-                                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export
-                                    </button>
+                                    <button onClick={(e) => { e.stopPropagation(); setShowExport(showExport === guildName ? null : guildName); }} className={`text-xs px-2.5 py-1 rounded border transition flex items-center gap-1 ${showExport === guildName ? "bg-amber-500/20 border-amber-500/40 text-amber-400" : "bg-[#18181b] border-[#27272a] text-[#a1a1aa] hover:text-amber-400"}`} title={tr("Export {guildName} attendance", { guildName })}>
+                                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>{tr("Export")}</button>
                                   )}
                                   {isStaff && guildName && (
-                                    <button onClick={(e) => { e.stopPropagation(); const now = new Date(); const pad = (n: number) => String(n).padStart(2, "0"); setFinalizeTime(`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`); setShowFinalizeConfirm(guildName); }} className="ml-auto text-xs px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 transition" title={`Finalize ${guildName} rankings`}>
-                                      Finalize
-                                    </button>
+                                    <button onClick={(e) => { e.stopPropagation(); const now = new Date(); const pad = (n: number) => String(n).padStart(2, "0"); setFinalizeTime(`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`); setShowFinalizeConfirm(guildName); }} className="ml-auto text-xs px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 transition" title={tr("Finalize {guildName} rankings", { guildName })}>{tr("Finalize")}</button>
                                   )}
                                   {isAdmin && guildName && (
-                                    <button onClick={(e) => { e.stopPropagation(); setShowResetConfirm(guildName); }} className="text-xs px-2.5 py-1 rounded bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 transition flex items-center gap-1" title={`Reset all ${guildName} points`}>
-                                      <RotateCcw className="w-3.5 h-3.5" />Reset
-                                    </button>
+                                    <button onClick={(e) => { e.stopPropagation(); setShowResetConfirm(guildName); }} className="text-xs px-2.5 py-1 rounded bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 transition flex items-center gap-1" title={tr("Reset all {guildName} points", { guildName })}>
+                                      <RotateCcw className="w-3.5 h-3.5" />{tr("Reset")}</button>
                                   )}
                                 </div>
                                 {/* Member rows */}
@@ -1021,11 +1005,9 @@ function LeaderboardViewContent() {
                                           {(() => { const cls = memberClassMap[entry.name]; if (!cls) return null; const iconName = classIcons[cls]; const IconComp = iconName ? getClassIcon(iconName) : null; const color = classColors[cls]; return IconComp ? <IconComp className="w-3.5 h-3.5 shrink-0" style={{ color }} /> : null; })()}
                                           {entry.name}
                                         </span>
-                                        <span className="text-xs font-mono text-[#a1a1aa]">
-                                          {entry.points}pt
-                                        </span>
+                                        <span className="text-xs font-mono text-[#a1a1aa]">{trj("{points}pt", { points: entry.points })}</span>
                                         {canAdjustPoints && (
-                                          <button onClick={(e) => { e.stopPropagation(); setAdjustMember({ id: entry.id, name: entry.name, points: entry.points }); setAdjustValue(0); setAdjustReason(""); setAdjustError(null); }} className="p-0.5 rounded text-[#52525b] hover:text-amber-400 transition" title="Adjust points">
+                                          <button onClick={(e) => { e.stopPropagation(); setAdjustMember({ id: entry.id, name: entry.name, points: entry.points }); setAdjustValue(0); setAdjustReason(""); setAdjustError(null); }} className="p-0.5 rounded text-[#52525b] hover:text-amber-400 transition" title={tr("Adjust points")}>
                                             <Edit3 className="w-3 h-3" />
                                           </button>
                                         )}
@@ -1066,8 +1048,8 @@ function LeaderboardViewContent() {
               <div className="absolute inset-0 bg-black/60" onClick={() => setShowSnapshots(null)} />
               <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-xs shadow-2xl p-6 text-center">
                 <History className="w-8 h-8 text-[#52525b] mx-auto mb-2" />
-                <p className="text-sm text-[#a1a1aa]">No finalized history for {showSnapshots} yet.</p>
-                <button onClick={() => setShowSnapshots(null)} className="mt-3 text-xs text-amber-400 hover:text-amber-300 transition">Close</button>
+                <p className="text-sm text-[#a1a1aa]">{trj("No finalized history for {showSnapshots} yet.", { showSnapshots })}</p>
+                <button onClick={() => setShowSnapshots(null)} className="mt-3 text-xs text-amber-400 hover:text-amber-300 transition">{tr("Close")}</button>
               </div>
             </div>
           );
@@ -1082,9 +1064,7 @@ function LeaderboardViewContent() {
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-md shadow-2xl max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between p-3 border-b border-[#27272a] shrink-0">
               <h3 className="text-[#fafafa] font-bold text-xs flex items-center gap-2">
-                <History className="w-3.5 h-3.5 text-amber-400" />
-                {showSnapshots === "__all__" ? "All" : showSnapshots} History ({guildSnaps.length})
-              </h3>
+                <History className="w-3.5 h-3.5 text-amber-400" />{trj("{v1} History ({length})", { v1: showSnapshots === "__all__" ? tr("All") : showSnapshots, length: guildSnaps.length })}</h3>
               <button onClick={() => setShowSnapshots(null)} className="text-[#a1a1aa] hover:text-[#fafafa] p-1">
                 <X className="w-4 h-4" />
               </button>
@@ -1117,13 +1097,13 @@ function LeaderboardViewContent() {
                 }
                 const fmt = (d: Date) =>
                   snap.period === "all_time"
-                    ? "All time"
+                    ? tr("All time")
                     : d.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
                 const periodLabel = snap.period === "all_time"
-                  ? "All Time"
+                  ? tr("All Time")
                   : snap.period.startsWith("weekly:")
-                    ? `Previous #${guildSnaps.length - idx}`
+                    ? tr("Previous #{v1}", { v1: guildSnaps.length - idx })
                     : "Monthly";
 
                 return (
@@ -1138,15 +1118,13 @@ function LeaderboardViewContent() {
                           <span className="text-[11px] font-medium text-[#71717a] bg-[#27272a]/50 px-1.5 py-0.5 rounded">
                             {periodLabel}
                           </span>
-                          <span className="text-[11px] text-[#71717a]">{snap.ranking_count} ranked</span>
+                          <span className="text-[11px] text-[#71717a]">{trj("{ranking_count} ranked", { ranking_count: snap.ranking_count })}</span>
                         </div>
                         <p className="text-[11px] text-[#d4d4d8]">
                           {fmt(periodStart)} → {fmt(finalized)}
                         </p>
                         {snap.top_name && (
-                          <p className="text-[11px] text-amber-400/80 truncate">
-                            🥇 {snap.top_name} · {snap.top_points} pt{snap.top_points !== 1 ? 's' : ''}
-                          </p>
+                          <p className="text-[11px] text-amber-400/80 truncate">{trj("🥇 {top_name} · {top_points} pt{v1}", { top_name: snap.top_name, top_points: snap.top_points, v1: snap.top_points !== 1 ? 's' : '' })}</p>
                         )}
                       </div>
                       <ChevronRight className="w-3.5 h-3.5 text-[#52525b] mt-0.5" />
@@ -1155,7 +1133,7 @@ function LeaderboardViewContent() {
                       <button
                         onClick={(e) => { e.stopPropagation(); setShowUnfinalizeConfirm({ id: snap.id, period: snap.period, label: periodLabel }); }}
                         className="p-1.5 text-[#52525b] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition shrink-0 mt-0.5"
-                        title="Undo finalization"
+                        title={tr("Undo finalization")}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1194,7 +1172,7 @@ function LeaderboardViewContent() {
           }
           const fmt = (d: Date) =>
             viewingSnapshot.period === "all_time"
-              ? "All time"
+              ? tr("All time")
               : d.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
           const count = viewingSnapshot.rankings.length;
           const cols = count <= 10 ? 1 : count <= 25 ? 2 : 3;
@@ -1205,10 +1183,10 @@ function LeaderboardViewContent() {
               <div className={`relative bg-[#09090b] border border-[#27272a] rounded-xl w-full shadow-2xl max-h-[85vh] flex flex-col ${cols === 1 ? "max-w-md" : cols === 2 ? "max-w-2xl" : "max-w-4xl"}`}>
                 <div className="flex items-center justify-between p-3 border-b border-[#27272a] shrink-0">
                   <div className="flex items-center gap-2">
-                    <button onClick={() => { clearViewing(); setShowSnapshots(prevShowSnapshots.current ?? "__all__"); }} className="text-[#a1a1aa] hover:text-[#fafafa] p-1 transition" title="Back to list"><ChevronLeft className="w-4 h-4" /></button>
+                    <button onClick={() => { clearViewing(); setShowSnapshots(prevShowSnapshots.current ?? "__all__"); }} className="text-[#a1a1aa] hover:text-[#fafafa] p-1 transition" title={tr("Back to list")}><ChevronLeft className="w-4 h-4" /></button>
                     <div>
-                      <h3 className="text-[#fafafa] font-bold text-xs">Finalized Results</h3>
-                      <p className="text-[11px] text-[#71717a]">{fmt(periodStart)} → {fmt(finalized)} · {count} players</p>
+                      <h3 className="text-[#fafafa] font-bold text-xs">{tr("Finalized Results")}</h3>
+                      <p className="text-[11px] text-[#71717a]">{trj("{fmt} → {fmt2} · {count} players", { fmt: fmt(periodStart), fmt2: fmt(finalized), count })}</p>
                     </div>
                   </div>
                   <button onClick={clearViewing} className="text-[#a1a1aa] hover:text-[#fafafa] p-1"><X className="w-4 h-4" /></button>
@@ -1223,7 +1201,7 @@ function LeaderboardViewContent() {
                             {style ? <span className="scale-75">{style.icon}</span> : <span className="text-[11px] font-bold text-[#71717a]">#{r.rank}</span>}
                           </div>
                           <span className={`flex-1 text-[11px] font-semibold truncate ${style?.text ?? "text-[#fafafa]"}`}>{r.memberName}</span>
-                          <span className="text-[11px] font-bold text-amber-400 tabular-nums shrink-0">{r.points}pt</span>
+                          <span className="text-[11px] font-bold text-amber-400 tabular-nums shrink-0">{trj("{points}pt", { points: r.points })}</span>
                         </div>
                       );
                     })}
@@ -1231,9 +1209,9 @@ function LeaderboardViewContent() {
                 </div>
                 {viewingSnapshot.rankings.length > 0 && (
                   <div className="p-2 border-t border-[#27272a] shrink-0 flex items-center gap-1.5 flex-wrap">
-                    <button onClick={() => { const text = buildSnapshotShareText(viewingSnapshot); navigator.clipboard.writeText(text); setCopiedShare(true); setTimeout(() => setCopiedShare(false), 2000); }} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] transition">{copiedShare ? <CheckCheck className="w-3 h-3 text-emerald-400" /> : <CheckCheck className="w-3 h-3" />}{copiedShare ? "Copied!" : "Copy"}</button>
-                    <button onClick={() => { const text = buildSnapshotShareText(viewingSnapshot); const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://www.raidscout.com")}&quote=${encodeURIComponent(text)}`; window.open(url, "_blank", "width=600,height=400"); }} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#1877F2]/20 text-[#1877F2] hover:bg-[#1877F2]/30 transition"><svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>FB</button>
-                    <button onClick={() => { const text = buildSnapshotShareText(viewingSnapshot); const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`; window.open(url, "_blank", "width=600,height=400"); }} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] transition"><svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>X</button>
+                    <button onClick={() => { const text = buildSnapshotShareText(viewingSnapshot); navigator.clipboard.writeText(text); setCopiedShare(true); setTimeout(() => setCopiedShare(false), 2000); }} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] transition">{copiedShare ? <CheckCheck className="w-3 h-3 text-emerald-400" /> : <CheckCheck className="w-3 h-3" />}{copiedShare ? tr("Copied!") : tr("Copy")}</button>
+                    <button onClick={() => { const text = buildSnapshotShareText(viewingSnapshot); const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://www.raidscout.com")}&quote=${encodeURIComponent(text)}`; window.open(url, "_blank", "width=600,height=400"); }} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#1877F2]/20 text-[#1877F2] hover:bg-[#1877F2]/30 transition"><svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>{tr("FB")}</button>
+                    <button onClick={() => { const text = buildSnapshotShareText(viewingSnapshot); const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`; window.open(url, "_blank", "width=600,height=400"); }} className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] transition"><svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>{tr("X")}</button>
                   </div>
                 )}
               </div>
@@ -1261,11 +1239,9 @@ function LeaderboardViewContent() {
             <div className="flex items-center justify-between p-3 border-b border-[#27272a] shrink-0">
               <div>
                 <h3 className="text-sm font-bold text-[#fafafa]">{selectedMember.name}</h3>
-                <p className="text-[11px] text-[#71717a]">
-                  {memberKills.length} kill{memberKills.length !== 1 ? "s" : ""}
-                  {memberActivities.length > 0 && <> · {memberActivities.length} activit{memberActivities.length !== 1 ? "ies" : "y"}</>}
+                <p className="text-[11px] text-[#71717a]">{trj("{length} kill{v1}", { length: memberKills.length, v1: memberKills.length !== 1 ? "s" : "" })}{memberActivities.length > 0 && <>{" "}{trj("· {length} activit{v1}", { length: memberActivities.length, v1: memberActivities.length !== 1 ? "ies" : "y" })}</>}
                   {" · "}
-                  <span className="text-amber-400 font-medium">{combinedTotal}pt</span>
+                  <span className="text-amber-400 font-medium">{trj("{combinedTotal}pt", { combinedTotal })}</span>
                 </p>
               </div>
               <button onClick={() => setSelectedMember(null)} className="text-[#a1a1aa] hover:text-[#fafafa] transition p-1">
@@ -1279,9 +1255,7 @@ function LeaderboardViewContent() {
                   <Loader2 className="w-5 h-5 text-[#71717a] animate-spin" />
                 </div>
               ) : combined.length === 0 ? (
-                <p className="text-sm text-[#71717a] text-center py-4">
-                  No activity recorded yet.
-                </p>
+                <p className="text-sm text-[#71717a] text-center py-4">{tr("No activity recorded yet.")}</p>
               ) : (
                 <div className="space-y-1">
                   {combined.map((item, i) => {
@@ -1328,7 +1302,7 @@ function LeaderboardViewContent() {
                         {isAdjustment && item.points >= 0 ? "+" : ""}{item.points}
                       </span>
                       <span className="text-[11px] text-[#52525b]">
-                        {new Date(item.time).toLocaleString("en-US", { timeZone: userTz,
+                        {new Date(item.time).toLocaleString(LOCALE, { timeZone: userTz,
                           month: "short",
                           day: "numeric",
                           hour: "2-digit",
@@ -1363,8 +1337,8 @@ function LeaderboardViewContent() {
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-sm shadow-2xl">
             <div className="flex items-center justify-between p-4 border-b border-[#27272a]">
               <div>
-                <h3 className="text-sm font-bold text-[#fafafa]">Adjust Points</h3>
-                <p className="text-xs text-[#a1a1aa]">{adjustMember.name} · Current: {adjustMember.points} pt{adjustMember.points !== 1 ? "s" : ""}</p>
+                <h3 className="text-sm font-bold text-[#fafafa]">{tr("Adjust Points")}</h3>
+                <p className="text-xs text-[#a1a1aa]">{trj("{name} · Current: {points} pt{v1}", { name: adjustMember.name, points: adjustMember.points, v1: adjustMember.points !== 1 ? "s" : "" })}</p>
               </div>
               <button onClick={() => setAdjustMember(null)} className="text-[#a1a1aa] hover:text-[#fafafa] transition p-1">
                 <X className="w-4 h-4" />
@@ -1390,25 +1364,25 @@ function LeaderboardViewContent() {
 
               {/* Custom value */}
               <div>
-                <label className="text-xs text-[#a1a1aa] block mb-1">Custom value</label>
+                <label className="text-xs text-[#a1a1aa] block mb-1">{tr("Custom value")}</label>
                 <input
                   type="number"
                   value={adjustValue}
                   onChange={(e) => setAdjustValue(parseInt(e.target.value) || 0)}
                   className="w-full bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-[#fafafa] text-sm outline-none focus:ring-2 focus:ring-[#fafafa]/30/50 focus:border-[#27272a]"
-                  placeholder="e.g. -2 or 5"
+                  placeholder={tr("e.g. -2 or 5")}
                 />
               </div>
 
               {/* Reason */}
               <div>
-                <label className="text-xs text-[#a1a1aa] block mb-1">Reason (optional)</label>
+                <label className="text-xs text-[#a1a1aa] block mb-1">{tr("Reason (optional)")}</label>
                 <input
                   type="text"
                   value={adjustReason}
                   onChange={(e) => setAdjustReason(e.target.value)}
                   className="w-full bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-[#fafafa] text-sm outline-none focus:ring-2 focus:ring-[#fafafa]/30/50 focus:border-[#27272a]"
-                  placeholder="e.g. Not following instructions"
+                  placeholder={tr("e.g. Not following instructions")}
                 />
               </div>
 
@@ -1418,19 +1392,15 @@ function LeaderboardViewContent() {
 
               {/* New total preview */}
               <div className="flex items-center justify-between bg-[#18181b] rounded-lg px-3 py-2">
-                <span className="text-xs text-[#a1a1aa]">New total</span>
-                <span className={`text-sm font-bold tabular-nums ${adjustMember.points + adjustValue > adjustMember.points ? "text-emerald-400" : adjustMember.points + adjustValue < adjustMember.points ? "text-red-400" : "text-[#fafafa]"}`}>
-                  {adjustMember.points + adjustValue} pt{(adjustMember.points + adjustValue) !== 1 ? "s" : ""}
-                </span>
+                <span className="text-xs text-[#a1a1aa]">{tr("New total")}</span>
+                <span className={`text-sm font-bold tabular-nums ${adjustMember.points + adjustValue > adjustMember.points ? "text-emerald-400" : adjustMember.points + adjustValue < adjustMember.points ? "text-red-400" : "text-[#fafafa]"}`}>{trj("{v1} pt{v2}", { v1: adjustMember.points + adjustValue, v2: (adjustMember.points + adjustValue) !== 1 ? "s" : "" })}</span>
               </div>
 
               <div className="flex gap-2">
                 <button
                   onClick={() => setAdjustMember(null)}
                   className="flex-1 py-2 rounded-lg font-medium bg-[#18181b] text-[#d4d4d8] hover:bg-[#27272a] transition text-sm"
-                >
-                  Cancel
-                </button>
+                >{tr("Cancel")}</button>
                 <button
                   onClick={async () => {
                     if (!serverId || adjustValue === 0) return;
@@ -1442,7 +1412,7 @@ function LeaderboardViewContent() {
                       queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
                       setAdjustMember(null);
                     } catch (err: any) {
-                      setAdjustError(err?.message ?? "Failed to adjust points");
+                      setAdjustError(err?.message ?? tr("Failed to adjust points"));
                     } finally {
                       setAdjustLoading(false);
                     }
@@ -1459,9 +1429,9 @@ function LeaderboardViewContent() {
                   {adjustLoading ? (
                     <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin mx-auto" />
                   ) : adjustValue > 0 ? (
-                    `Add ${adjustValue} pt${adjustValue !== 1 ? "s" : ""}`
+                    tr("Add {adjustValue} pt{v1}", { adjustValue, v1: adjustValue !== 1 ? "s" : "" })
                   ) : (
-                    `Deduct ${Math.abs(adjustValue)} pt${Math.abs(adjustValue) !== 1 ? "s" : ""}`
+                    tr("Deduct {adjustValue} pt{v1}", { adjustValue: Math.abs(adjustValue), v1: Math.abs(adjustValue) !== 1 ? "s" : "" })
                   )}
                 </button>
               </div>
@@ -1485,16 +1455,14 @@ function LeaderboardViewContent() {
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-md shadow-2xl max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between p-3 border-b border-[#27272a] shrink-0">
               <h3 className="text-[#fafafa] font-bold text-xs flex items-center gap-2">
-                <Edit3 className="w-3.5 h-3.5 text-purple-400" />
-                {showAdjustHistory === "__all__" ? "All" : showAdjustHistory} Point History ({filteredAdjustments.length})
-              </h3>
+                <Edit3 className="w-3.5 h-3.5 text-purple-400" />{trj("{v1} Point History ({length})", { v1: showAdjustHistory === "__all__" ? tr("All") : showAdjustHistory, length: filteredAdjustments.length })}</h3>
               <button onClick={() => setShowAdjustHistory(null)} className="text-[#a1a1aa] hover:text-[#fafafa] p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="overflow-y-auto p-2 space-y-1 flex-1">
               {filteredAdjustments.length === 0 ? (
-                <p className="text-xs text-[#71717a] text-center py-8">No adjustments for this guild yet.</p>
+                <p className="text-xs text-[#71717a] text-center py-8">{tr("No adjustments for this guild yet.")}</p>
               ) : (
                 filteredAdjustments.map((adj) => (
                   <div key={adj.id} className="flex items-start gap-2 px-2.5 py-2 rounded-lg bg-[#18181b]/50 border border-[#27272a]/50">
@@ -1510,9 +1478,7 @@ function LeaderboardViewContent() {
                       {adj.reason && (
                         <p className="text-[11px] text-[#a1a1aa] mt-0.5">{adj.reason}</p>
                       )}
-                      <p className="text-[11px] text-[#52525b] mt-0.5">
-                        by {adj.adjusted_by_name} · {new Date(adj.created_at).toLocaleString()}
-                      </p>
+                      <p className="text-[11px] text-[#52525b] mt-0.5">{trj("by {adjusted_by_name} · {v1}", { adjusted_by_name: adj.adjusted_by_name, v1: new Date(adj.created_at).toLocaleString() })}</p>
                     </div>
                   </div>
                 ))
@@ -1533,12 +1499,12 @@ function LeaderboardViewContent() {
                 <AlertTriangle className="w-5 h-5 text-[#a1a1aa]" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-[#fafafa]">Finalize {showFinalizeConfirm}</h3>
-                <p className="text-xs text-[#71717a] mt-1">Save current rankings as a snapshot and reset points.</p>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{trj("Finalize {showFinalizeConfirm}", { showFinalizeConfirm })}</h3>
+                <p className="text-xs text-[#71717a] mt-1">{tr("Save current rankings as a snapshot and reset points.")}</p>
               </div>
             </div>
             <div>
-              <label className="text-xs text-[#71717a] block mb-1">Finalized at (server timezone)</label>
+              <label className="text-xs text-[#71717a] block mb-1">{tr("Finalized at (server timezone)")}</label>
               <input
                 type="datetime-local"
                 value={finalizeTime}
@@ -1548,7 +1514,7 @@ function LeaderboardViewContent() {
             </div>
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowFinalizeConfirm(null)} disabled={finalizing}
-                className="px-4 py-2 rounded-md text-sm text-[#71717a] hover:text-[#fafafa] transition disabled:opacity-50">Cancel</button>
+                className="px-4 py-2 rounded-md text-sm text-[#71717a] hover:text-[#fafafa] transition disabled:opacity-50">{tr("Cancel")}</button>
               <button onClick={async () => {
                 setFinalizing(true);
                 const guildName = showFinalizeConfirm!;
@@ -1560,7 +1526,7 @@ function LeaderboardViewContent() {
                       const tz = serverTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
                       // Treat input as local time in server TZ → get the UTC offset via formatToParts
                       const ref = new Date(Date.UTC(y, mo - 1, d, hh, mm));
-                      const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(ref);
+                      const parts = new Intl.DateTimeFormat("en-US" /* fixed: parsed below */, { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(ref);
                       const off = parts.find(p => p.type === "timeZoneName")?.value || "UTC";
                       const m = off.match(/([+-])(\d{1,2}):?(\d{2})?/);
                       const sign = m?.[1] === "+" ? 1 : -1;
@@ -1602,14 +1568,12 @@ function LeaderboardViewContent() {
                     rank: i + 1, memberId: row.member_id, memberName: row.member_name, points: row.total_points,
                   }));
                   await finalizeResults(`weekly:${guildName}`, rankings, since || new Date(0).toISOString(), customTime);
-                  toast("success", `${guildName} finalized`);
-                } catch { toast("error", "Failed to finalize"); }
+                  toast("success", tr("{guildName} finalized", { guildName }));
+                } catch { toast("error", tr("Failed to finalize")); }
                 finally { setFinalizing(false); }
               }} disabled={finalizing}
                 className="px-4 py-2 rounded-md text-sm font-medium bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] transition disabled:opacity-50 flex items-center gap-2">
-                {finalizing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Finalize
-              </button>
+                {finalizing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{tr("Finalize")}</button>
             </div>
           </div>
         </div>
@@ -1625,30 +1589,24 @@ function LeaderboardViewContent() {
                 <AlertTriangle className="w-5 h-5 text-red-400" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-[#fafafa]">Undo Finalization</h3>
-                <p className="text-xs text-[#71717a] mt-1">
-                  Delete this snapshot and restore the previous reset date. Points will be recalculated from the earlier period.
-                </p>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Undo Finalization")}</h3>
+                <p className="text-xs text-[#71717a] mt-1">{tr("Delete this snapshot and restore the previous reset date. Points will be recalculated from the earlier period.")}</p>
               </div>
             </div>
-            <p className="text-xs text-[#a1a1aa] bg-[#0d0d11] rounded p-2">
-              {showUnfinalizeConfirm.label} snapshot — rankings will be lost.
-            </p>
+            <p className="text-xs text-[#a1a1aa] bg-[#0d0d11] rounded p-2">{trj("{label} snapshot — rankings will be lost.", { label: showUnfinalizeConfirm.label })}</p>
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowUnfinalizeConfirm(null)} disabled={unfinalizing}
-                className="px-4 py-2 rounded-md text-sm text-[#71717a] hover:text-[#fafafa] transition disabled:opacity-50">Cancel</button>
+                className="px-4 py-2 rounded-md text-sm text-[#71717a] hover:text-[#fafafa] transition disabled:opacity-50">{tr("Cancel")}</button>
               <button onClick={async () => {
                 setUnfinalizing(true);
                 try {
                   await deleteSnapshot(showUnfinalizeConfirm.id, showUnfinalizeConfirm.period);
-                  toast("success", "Finalization undone. Points restored.");
-                } catch { toast("error", "Failed to undo finalization"); }
+                  toast("success", tr("Finalization undone. Points restored."));
+                } catch { toast("error", tr("Failed to undo finalization")); }
                 finally { setUnfinalizing(false); setShowUnfinalizeConfirm(null); }
               }} disabled={unfinalizing}
                 className="px-4 py-2 rounded-md text-sm font-medium bg-red-500/20 text-red-400 hover:bg-red-500/30 transition disabled:opacity-50 flex items-center gap-2">
-                {unfinalizing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Undo Finalization
-              </button>
+                {unfinalizing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{tr("Undo Finalization")}</button>
             </div>
           </div>
         </div>
@@ -1656,9 +1614,9 @@ function LeaderboardViewContent() {
 
       <ConfirmDialog
         open={!!showResetConfirm}
-        title={`Reset ${showResetConfirm ?? ""} Points`}
-        message="Permanently delete ALL attendance and point adjustments for this guild. All-time scores gone. Finalize History preserved."
-        confirmLabel="Reset All Points"
+        title={tr("Reset {showResetConfirm} Points", { showResetConfirm: showResetConfirm ?? "" })}
+        message={tr("Permanently delete ALL attendance and point adjustments for this guild. All-time scores gone. Finalize History preserved.")}
+        confirmLabel={tr("Reset All Points")}
         confirmText={showResetConfirm ?? ""}
         variant="danger"
         loading={resetLoading}
@@ -1726,17 +1684,15 @@ function ParticipantModalInline({
               <Loader2 className="w-5 h-5 text-[#71717a] animate-spin" />
             </div>
           ) : allAttendees.length === 0 ? (
-            <p className="text-sm text-[#71717a] text-center py-4">No participants recorded.</p>
+            <p className="text-sm text-[#71717a] text-center py-4">{tr("No participants recorded.")}</p>
           ) : (
             <div>
-              <p className="text-[11px] font-medium text-[#a1a1aa] uppercase tracking-wider mb-2">
-                Participants ({allAttendees.length})
-              </p>
+              <p className="text-[11px] font-medium text-[#a1a1aa] uppercase tracking-wider mb-2">{trj("Participants ({length})", { length: allAttendees.length })}</p>
               <div className="space-y-1">
                 {allAttendees.map((a) => (
                   <div key={a.id} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#18181b]/50">
                     <Users className="w-3.5 h-3.5 text-[#a1a1aa] shrink-0" />
-                    <span className="text-sm text-[#fafafa]">{memberMap.get(a.member_id) ?? "Unknown"}</span>
+                    <span className="text-sm text-[#fafafa]">{memberMap.get(a.member_id) ?? tr("Unknown")}</span>
                   </div>
                 ))}
               </div>

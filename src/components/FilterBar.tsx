@@ -2,6 +2,7 @@ import { Search, Filter, Clock, Calendar, Activity, Hourglass, Shield } from "lu
 import { FILTER_WINDOWS } from "@/lib/constants";
 import type { Guild } from "@/types";
 
+import { tr, trj } from "@/i18n";
 interface FilterBarProps {
   searchText: string;
   onSearchChange: (text: string) => void;
@@ -36,7 +37,7 @@ export function FilterBar({
           type="text"
           value={searchText}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search bosses & activities..."
+          placeholder={tr("Search bosses & activities...")}
           className="w-full pl-10 pr-4 py-2.5 bg-[#18181b] border border-[#27272a] rounded-xl text-[#fafafa] placeholder-[#52525b] text-sm outline-none focus:border-[#52525b] focus:ring-1 focus:ring-[#27272a] transition-all duration-200"
         />
       </div>
@@ -53,9 +54,7 @@ export function FilterBar({
               ? "bg-[#27272a] text-[#fafafa] border border-[#3f3f46]"
               : "bg-[#18181b] text-[#71717a] border border-[#27272a] hover:text-[#d4d4d8] hover:border-[#27272a]"
           }`}
-        >
-          All
-        </button>
+        >{tr("All")}</button>
         <button
           onClick={() =>
             onFilterTypeChange(filterType === "fixed_hours" ? "all" : "fixed_hours")
@@ -66,8 +65,7 @@ export function FilterBar({
               : "bg-[#18181b] text-[#71717a] border border-[#27272a] hover:text-[#d4d4d8] hover:border-[#27272a]"
           }`}
         >
-          <Hourglass className="w-3 h-3" /> Timer
-        </button>
+          <Hourglass className="w-3 h-3" />{" "}{tr("Timer")}</button>
         <button
           onClick={() =>
             onFilterTypeChange(filterType === "fixed_schedule" ? "all" : "fixed_schedule")
@@ -78,8 +76,7 @@ export function FilterBar({
               : "bg-[#18181b] text-[#71717a] border border-[#27272a] hover:text-[#d4d4d8] hover:border-[#27272a]"
           }`}
         >
-          <Calendar className="w-3 h-3" /> Schedule
-        </button>
+          <Calendar className="w-3 h-3" />{" "}{tr("Schedule")}</button>
         <button
           onClick={() =>
             onFilterTypeChange(filterType === "activities" ? "all" : "activities")
@@ -90,8 +87,7 @@ export function FilterBar({
               : "bg-[#18181b] text-[#71717a] border border-[#27272a] hover:text-[#d4d4d8] hover:border-[#27272a]"
           }`}
         >
-          <Activity className="w-3 h-3" /> Activities
-        </button>
+          <Activity className="w-3 h-3" />{" "}{tr("Activities")}</button>
 
         {/* Divider */}
         <span className="w-px h-5 bg-[#27272a] hidden sm:block" />
@@ -108,8 +104,7 @@ export function FilterBar({
                 : "bg-[#18181b] text-[#71717a] border border-[#27272a] hover:text-[#d4d4d8] hover:border-[#27272a]"
             }`}
           >
-            <Clock className="w-3 h-3" />{h}h
-          </button>
+            <Clock className="w-3 h-3" />{trj("{h}h", { h })}</button>
         ))}
         {/* Guild filter */}
         {guilds && guilds.length > 0 && onFilterGuildChange && (
@@ -121,7 +116,7 @@ export function FilterBar({
               onChange={(e) => onFilterGuildChange(e.target.value)}
               className="bg-[#18181b] border border-[#27272a] rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs text-[#d4d4d8] outline-none focus:border-[#52525b] cursor-pointer max-w-[120px] sm:max-w-none"
             >
-              <option value="all">All Guilds</option>
+              <option value="all">{tr("All Guilds")}</option>
               {guilds.map((g) => (
                 <option key={g.id} value={g.name}>{g.name}</option>
               ))}

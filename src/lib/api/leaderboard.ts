@@ -4,6 +4,7 @@ import { writeAuditEntry, AuditAction } from "./audit";
 import type { LeaderboardEntry } from "@/types";
 import type { MemberBossKill, MemberActivityAttendance } from "../../../shared/types";
 
+import { LOCALE } from "@/i18n";
 // ── Leaderboard ─────────────────────────────────────────────
 
 export async function fetchLeaderboardResetAt(serverId?: string | null): Promise<string | null> {
@@ -248,7 +249,7 @@ export async function fetchMemberKills(
     if (!guildMultipliers.length) return 1;
     const tz = serverTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const hour = parseInt(
-      new Date(deathTime).toLocaleString("en-US", { timeZone: tz, hour: "2-digit", hour12: false }),
+      new Date(deathTime).toLocaleString("en-US" /* fixed: parsed below */, { timeZone: tz, hour: "2-digit", hour12: false }),
       10,
     );
     let mult = 1;
@@ -328,8 +329,8 @@ export async function saveLeaderboardSnapshot(
     .single();
 
   if (error) throw error;
-  const from = new Date(periodStart).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  const to = new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const from = new Date(periodStart).toLocaleDateString(LOCALE, { month: "short", day: "numeric", year: "numeric" });
+  const to = new Date(ts).toLocaleDateString(LOCALE, { month: "short", day: "numeric", year: "numeric" });
   writeAuditEntry({ action: AuditAction.LEADERBOARD_FINALIZE, server_id: serverId, details: { period, rankings: rankings.length, from, to } });
   return data.id;
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Activity, X } from "lucide-react";
 
+import { tr, trj, LOCALE } from "@/i18n";
 // ── Types ──────────────────────────────────────────────────
 interface BotStatus {
   ok: boolean;
@@ -53,9 +54,7 @@ function TickChart({ metrics, timezone, isOnline }: { metrics: TickMetric[]; tim
 
   if (metrics.length === 0) {
     return (
-      <div className="flex items-center justify-center h-32 text-[11px] text-[#52525b]">
-        No tick data yet
-      </div>
+      <div className="flex items-center justify-center h-32 text-[11px] text-[#52525b]">{tr("No tick data yet")}</div>
     );
   }
 
@@ -108,13 +107,13 @@ function TickChart({ metrics, timezone, isOnline }: { metrics: TickMetric[]; tim
 
   // ── Axis labels ─────────────────────────────────────────
   const tickCount = 5;
-  const showDates = new Date(dataStart).toLocaleDateString("en-US", { timeZone: timezone })
-    !== new Date(dataEnd).toLocaleDateString("en-US", { timeZone: timezone });
+  const showDates = new Date(dataStart).toLocaleDateString(LOCALE, { timeZone: timezone })
+    !== new Date(dataEnd).toLocaleDateString(LOCALE, { timeZone: timezone });
   const xLabels = Array.from({ length: tickCount }, (_, i) => {
     const ts = dataStart + (timeRange / (tickCount - 1)) * i;
     const d = new Date(ts);
-    const timeStr = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: timezone });
-    const dateStr = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: timezone });
+    const timeStr = d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: timezone });
+    const dateStr = d.toLocaleDateString(LOCALE, { month: "short", day: "numeric", timeZone: timezone });
     const label = showDates && (i === 0 || i === tickCount - 1) ? `${dateStr} ${timeStr}` : timeStr;
     const x = pad.left + (i / (tickCount - 1)) * chartW;
     const align = i === 0 ? "start" : i === tickCount - 1 ? "end" : "middle";
@@ -148,7 +147,7 @@ function TickChart({ metrics, timezone, isOnline }: { metrics: TickMetric[]; tim
     const t = new Date(nearest.ts);
     setTooltip({
       x: e.clientX + 12, y: e.clientY - 48, label: dur,
-      time: t.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: timezoneRef.current }),
+      time: t.toLocaleString(LOCALE, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: timezoneRef.current }),
     });
   };
 
@@ -337,9 +336,9 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
         ref={btnRef}
         onClick={handleClick}
         className="relative flex items-center gap-1.5 px-2 py-1 rounded-md text-[#fafafa]/70 hover:text-[#fafafa] hover:bg-[#18181b] transition text-xs font-medium"
-        title={`Bot: ${loading ? "Checking..." : error ? "Unreachable" : isOnline ? "Online" : "Offline"}`}
+        title={tr("Bot: {v1}", { v1: loading ? tr("Checking...") : error ? tr("Unreachable") : isOnline ? tr("Online") : tr("Offline") })}
       >
-        <span className="hidden sm:inline text-[#71717a] text-[11px]">RaidScout Bot</span>
+        <span className="hidden sm:inline text-[#71717a] text-[11px]">{tr("RaidScout Bot")}</span>
         {loading ? (
           <Loader2 className="w-3 h-3 text-[#a1a1aa] animate-spin" />
         ) : (
@@ -356,7 +355,7 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
         <span className={`hidden sm:inline font-semibold ${
           loading ? "text-[#a1a1aa]" : error ? "text-red-400" : isOnline ? "text-green-400" : "text-yellow-400"
         }`}>
-          {loading ? "Checking..." : error ? "Offline" : isOnline ? "Online" : "Offline"}
+          {loading ? tr("Checking...") : error ? tr("Offline") : isOnline ? tr("Online") : tr("Offline")}
         </span>
       </button>
 
@@ -377,7 +376,7 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
               <div className="flex items-center justify-between px-4 py-3 border-b border-[#27272a]">
                 <div className="flex items-center gap-2">
                   <Activity className="w-4 h-4 text-[#a1a1aa]" />
-                  <span className="text-sm font-semibold text-[#fafafa]">RaidScout Bot Status</span>
+                  <span className="text-sm font-semibold text-[#fafafa]">{tr("RaidScout Bot Status")}</span>
                 </div>
                 <button
                   onClick={() => setShowPopup(false)}
@@ -396,16 +395,14 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
                 ) : error ? (
                   <div className="text-center py-6">
                     <div className="w-3 h-3 rounded-full bg-red-500 mx-auto mb-2" />
-                    <p className="text-sm text-[#d4d4d8]">Bot is unreachable</p>
-                    <p className="text-[11px] text-[#52525b] mt-1">
-                      The bot server may be restarting or down.
-                    </p>
+                    <p className="text-sm text-[#d4d4d8]">{tr("Bot is unreachable")}</p>
+                    <p className="text-[11px] text-[#52525b] mt-1">{tr("The bot server may be restarting or down.")}</p>
                   </div>
                 ) : (
                   <>
                     {/* Status row */}
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-[#a1a1aa]">Status</span>
+                      <span className="text-[11px] text-[#a1a1aa]">{tr("Status")}</span>
                       <div className="flex items-center gap-1.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
@@ -413,14 +410,14 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
                           }`}
                         />
                         <span className="text-xs font-medium text-[#fafafa]">
-                          {isOnline ? "Online" : "Offline"}
+                          {isOnline ? tr("Online") : tr("Offline")}
                         </span>
                       </div>
                     </div>
 
                     {/* Uptime */}
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-[#a1a1aa]">Uptime</span>
+                      <span className="text-[11px] text-[#a1a1aa]">{tr("Uptime")}</span>
                       <span className="text-xs text-[#d4d4d8] font-mono">
                         {liveUptime || status?.uptime_display || "—"}
                       </span>
@@ -429,17 +426,15 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
                     {/* Tick Interval */}
                     {status?.spawn_cron?.tick_interval_ms != null && (
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-[#a1a1aa]">Tick Interval</span>
-                        <span className="text-xs text-[#d4d4d8] font-mono">
-                          every {status.spawn_cron.tick_interval_ms / 1000}s
-                        </span>
+                        <span className="text-[11px] text-[#a1a1aa]">{tr("Tick Interval")}</span>
+                        <span className="text-xs text-[#d4d4d8] font-mono">{trj("every {v1}s", { v1: status.spawn_cron.tick_interval_ms / 1000 })}</span>
                       </div>
                     )}
 
                     {/* Region */}
                     {status?.region && (
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-[#a1a1aa]">Region</span>
+                        <span className="text-[11px] text-[#a1a1aa]">{tr("Region")}</span>
                         <span className="text-xs text-[#d4d4d8]">
                           {FLY_REGIONS[status.region] || status.region.toUpperCase()}
                         </span>
@@ -452,19 +447,16 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
                     {/* Tick chart */}
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] text-[#a1a1aa]">
-                          Server Scan Duration
-                          {tickMetrics.length >= 2 ? (() => {
+                        <span className="text-[11px] text-[#a1a1aa]">{trj("Server Scan Duration{v1}", { v1: tickMetrics.length >= 2 ? (() => {
                             const hrs = (tickMetrics[tickMetrics.length - 1].ts - tickMetrics[0].ts) / 3600_000;
                             return hrs >= 1 ? ` (${hrs.toFixed(1)}h)` : ` (${Math.round(hrs * 60)}m)`;
-                          })() : ""}
-                        </span>
+                          })() : "" })}</span>
                         <span className="text-[11px] text-[#52525b]">
                           {(() => {
                             if (tickMetricsLoading) return null;
                             const cfgInterval = status?.spawn_cron?.tick_interval_ms;
                             if (cfgInterval) return `every ${cfgInterval / 1000}s`;
-                            if (tickMetrics.length < 2) return `${tickMetrics.length} scan${tickMetrics.length !== 1 ? "s" : ""}`;
+                            if (tickMetrics.length < 2) return tr("{length} scan{v1}", { length: tickMetrics.length, v1: tickMetrics.length !== 1 ? "s" : "" });
                             const intervals: number[] = [];
                             for (let i = 1; i < Math.min(tickMetrics.length, 10); i++) {
                               intervals.push(new Date(tickMetrics[i].ts).getTime() - new Date(tickMetrics[i - 1].ts).getTime());
@@ -478,7 +470,7 @@ export function BotStatusIndicator({ timezone }: { timezone: string }) {
                       {tickMetricsLoading ? (
                         <div className="flex flex-col items-center justify-center h-32 gap-2">
                           <Loader2 className="w-5 h-5 text-[#a1a1aa] animate-spin" />
-                          <span className="text-[11px] text-[#52525b]">Fetching chart data…</span>
+                          <span className="text-[11px] text-[#52525b]">{tr("Fetching chart data…")}</span>
                         </div>
                       ) : (
                         <TickChart metrics={tickMetrics} timezone={timezone} isOnline={isOnline} />

@@ -9,7 +9,7 @@ export function toUtcTime(dateStr: string, timeStr: string, timezone: string): s
   const [h, m] = timeStr.split(":").map(Number);
   const approxUtc = Date.UTC(y, mo - 1, d, h, m, 0, 0);
   const approxDate = new Date(approxUtc);
-  const tzOffsetStr = approxDate.toLocaleString("en-US", { timeZone: timezone, timeZoneName: "shortOffset" });
+  const tzOffsetStr = approxDate.toLocaleString("en-US" /* fixed: parsed below */, { timeZone: timezone, timeZoneName: "shortOffset" });
   const offsetMatch = tzOffsetStr.match(/GMT([+-]\d+)(?::(\d+))?/);
   const offsetHours = offsetMatch ? parseInt(offsetMatch[1]) : 0;
   const offsetMins = offsetMatch && offsetMatch[2] ? parseInt(offsetMatch[2]) : 0;
@@ -203,7 +203,7 @@ function buildTimeDate(now: Date, timeStr: string | null, startDateStr?: string 
   // Compute UTC timestamp for the local time in the target timezone
   const approxUtc = Date.UTC(y, mo - 1, day, h, m, 0, 0);
   const approxDate = new Date(approxUtc);
-  const tzOffsetStr = approxDate.toLocaleString("en-US", { timeZone: tz, timeZoneName: "shortOffset" });
+  const tzOffsetStr = approxDate.toLocaleString("en-US" /* fixed: parsed below */, { timeZone: tz, timeZoneName: "shortOffset" });
   const offsetMatch = tzOffsetStr.match(/GMT([+-]\d+)(?::(\d+))?/);
   const offsetHours = offsetMatch ? parseInt(offsetMatch[1]) : 0;
   const offsetMins = offsetMatch && offsetMatch[2] ? parseInt(offsetMatch[2]) : 0;

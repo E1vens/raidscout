@@ -15,6 +15,7 @@ import { guildColor } from "@/lib/constants";
 import type { Guild } from "@/types";
 
 
+import { tr, trj, LOCALE } from "@/i18n";
 // ── Infinite scroll sentinel ────────────────────────────────
 function SentinelHistory({ onVisible, loading }: { onVisible: () => void; loading: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -45,7 +46,7 @@ function SentinelHistory({ onVisible, loading }: { onVisible: () => void; loadin
  *  "rendered fewer hooks than expected". */
 export function HistoryView() {
   const { currentServer } = useServer();
-  if (currentServer?.isExpired) return <ExpiredGate page="History" />;
+  if (currentServer?.isExpired) return <ExpiredGate page={tr("History")} />;
   return <HistoryViewContent />;
 }
 
@@ -199,11 +200,11 @@ function HistoryViewContent() {
         const cells: Record<string, Record<string, { guild: string | null; time: string }[]>> = {};
         (deaths || []).forEach((d: any) => {
           const dt = new Date(d.death_time);
-          const dateKey = dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-          const monthDay = dt.toLocaleDateString("en-US", { month: "long", day: "numeric" });
-          const weekday = dt.toLocaleDateString("en-US", { weekday: "long" });
+          const dateKey = dt.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
+          const monthDay = dt.toLocaleDateString(LOCALE, { month: "long", day: "numeric" });
+          const weekday = dt.toLocaleDateString(LOCALE, { weekday: "long" });
           if (!dateMap.has(dateKey)) dateMap.set(dateKey, { monthDay, weekday });
-          const time = dt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+          const time = dt.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
           const bid = d.boss_id;
           const boss = (d as any).bosses;
           const bname = boss?.name || "Unknown";
@@ -243,12 +244,12 @@ function HistoryViewContent() {
     setEditSaving(true);
     try {
       const match = editDate.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-      if (!match) throw new Error("Invalid date format");
+      if (!match) throw new Error(tr("Invalid date format"));
       const [, y, m, d, hh, mm] = match.map(Number);
       const newTime = new Date(y, m - 1, d, hh, mm);
-      if (isNaN(newTime.getTime())) throw new Error("Invalid date");
+      if (isNaN(newTime.getTime())) throw new Error(tr("Invalid date"));
       await editDeathTime(editEntry.deathRecordId, newTime);
-      const formatted = newTime.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + newTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+      const formatted = newTime.toLocaleDateString(LOCALE, { month: "short", day: "numeric" }) + ", " + newTime.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
       writeAuditEntry({
         action: AuditAction.DEATH_TIME_EDIT,
         server_id: serverId!,
@@ -263,10 +264,10 @@ function HistoryViewContent() {
       queryClient.invalidateQueries({ queryKey: ["death_records"] });
       // Refresh local history
       if (serverId) fetchInitial();
-      setEditToast({ type: "success", message: "Death time updated!" });
+      setEditToast({ type: "success", message: tr("Death time updated!") });
       setEditEntry(null);
     } catch (err: any) {
-      setEditToast({ type: "error", message: err?.message ?? "Failed to update death time" });
+      setEditToast({ type: "error", message: err?.message ?? tr("Failed to update death time") });
     } finally {
       setEditSaving(false);
     }
@@ -279,7 +280,7 @@ function HistoryViewContent() {
       const oldGuild = guilds.find(g => g.id === editEntry.ownerGuildId)?.name || editEntry.ownerGuildId || "(none)";
       const newGuild = guilds.find(g => g.id === editGuild)?.name || editGuild;
       await setDeathDisplayGuild(editEntry.deathRecordId, editGuild);
-      const deathTimeStr = editEntry.deathTime ? new Date(editEntry.deathTime).toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + new Date(editEntry.deathTime).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "";
+      const deathTimeStr = editEntry.deathTime ? new Date(editEntry.deathTime).toLocaleDateString(LOCALE, { month: "short", day: "numeric" }) + ", " + new Date(editEntry.deathTime).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : "";
       writeAuditEntry({
         action: AuditAction.DEATH_GUILD_SET,
         server_id: serverId!,
@@ -293,10 +294,10 @@ function HistoryViewContent() {
       });
       queryClient.invalidateQueries({ queryKey: ["death_records"] });
       if (serverId) fetchInitial();
-      setEditToast({ type: "success", message: "Guild updated!" });
+      setEditToast({ type: "success", message: tr("Guild updated!") });
       setEditEntry(null);
     } catch (err: any) {
-      setEditToast({ type: "error", message: err?.message ?? "Failed to update guild" });
+      setEditToast({ type: "error", message: err?.message ?? tr("Failed to update guild") });
     } finally {
       setEditSaving(false);
     }
@@ -336,14 +337,14 @@ function HistoryViewContent() {
       let label: string;
 
       if (entryDate.toDateString() === now.toDateString()) {
-        label = "Today";
+        label = tr("Today");
       } else {
         const yesterday = new Date(now);
         yesterday.setDate(yesterday.getDate() - 1);
         if (entryDate.toDateString() === yesterday.toDateString()) {
-          label = "Yesterday";
+          label = tr("Yesterday");
         } else {
-          label = entryDate.toLocaleDateString(undefined, {
+          label = entryDate.toLocaleDateString(LOCALE, {
             weekday: "long",
             month: "short",
             day: "numeric",
@@ -401,7 +402,7 @@ function HistoryViewContent() {
         <table className="w-full text-xs border-collapse">
           <thead className="sticky top-0 z-20 bg-[#18181b]">
             <tr>
-              <th className="text-left py-2 px-3 text-[#a1a1aa] font-medium uppercase tracking-wider border-b border-[#27272a] sticky left-0 bg-[#18181b] z-10">Date</th>
+              <th className="text-left py-2 px-3 text-[#a1a1aa] font-medium uppercase tracking-wider border-b border-[#27272a] sticky left-0 bg-[#18181b] z-10">{tr("Date")}</th>
               {bosses.map(b => (
                 <th key={b.id} className="text-center py-2 px-3 text-[#a1a1aa] font-medium uppercase tracking-wider border-b border-[#27272a] whitespace-nowrap align-bottom">
                   <div className="flex flex-col items-center gap-1">
@@ -465,12 +466,12 @@ function HistoryViewContent() {
           <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#18181b] border border-[#27272a]">
             <Clock className="w-5 h-5 text-[#fafafa]" />
           </div>
-          <h2 className="text-xl font-semibold text-[#fafafa]">History</h2>
+          <h2 className="text-xl font-semibold text-[#fafafa]">{tr("History")}</h2>
         </div>
         {/* Tabs */}
         <div className="flex items-center gap-1 bg-[#18181b] rounded-lg p-1">
-          <button onClick={() => setTab("timeline")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${tab === "timeline" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>Timeline</button>
-          <button onClick={() => setTab("ledger")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1 ${tab === "ledger" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}><BookOpen className="w-3 h-3" /> Ledger</button>
+          <button onClick={() => setTab("timeline")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${tab === "timeline" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>{tr("Timeline")}</button>
+          <button onClick={() => setTab("ledger")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1 ${tab === "ledger" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}><BookOpen className="w-3 h-3" />{" "}{tr("Ledger")}</button>
         </div>
         {/* Search */}
         <div className="relative w-48 lg:w-64">
@@ -479,7 +480,7 @@ function HistoryViewContent() {
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search boss name..."
+            placeholder={tr("Search boss name...")}
             className="w-full bg-[#18181b] border border-[#27272a] rounded-lg pl-9 pr-8 py-2 text-sm text-[#fafafa] placeholder-[#52525b] outline-none focus:border-[#52525b] transition"
           />
           {searchText && (
@@ -502,18 +503,14 @@ function HistoryViewContent() {
       ) : history.length === 0 ? (
         <div className="text-center py-16">
           <Skull className="w-12 h-12 text-[#3f3f46] mx-auto mb-3" />
-          <p className="text-[#71717a] text-lg">No history yet</p>
-          <p className="text-[#52525b] text-sm mt-1">
-            Mark a boss as died to start recording your hunt history.
-          </p>
+          <p className="text-[#71717a] text-lg">{tr("No history yet")}</p>
+          <p className="text-[#52525b] text-sm mt-1">{tr("Mark a boss as died to start recording your hunt history.")}</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16">
           <Search className="w-12 h-12 text-[#3f3f46] mx-auto mb-3" />
-          <p className="text-[#71717a] text-lg">No results for "{searchText}"</p>
-          <button onClick={() => setSearchText("")} className="text-sm text-[#a1a1aa] hover:text-[#d4d4d8] mt-1 transition">
-            Clear search
-          </button>
+          <p className="text-[#71717a] text-lg">{trj("No results for \"{searchText}\"", { searchText })}</p>
+          <button onClick={() => setSearchText("")} className="text-sm text-[#a1a1aa] hover:text-[#d4d4d8] mt-1 transition">{tr("Clear search")}</button>
         </div>
       ) : (
         <div className="space-y-6">
@@ -540,7 +537,7 @@ function HistoryViewContent() {
                           ? "cursor-pointer hover:border-[#3f3f46] hover:bg-[#18181b]"
                           : ""
                       }`}
-                      title={(entry.deathRecordId || entry.activityInstanceId) ? "Click to see participants" : ""}
+                      title={(entry.deathRecordId || entry.activityInstanceId) ? tr("Click to see participants") : ""}
                     >
                       {/* Icon — boss image or activity image */}
                       {entry.type === "activity" ? (
@@ -567,7 +564,7 @@ function HistoryViewContent() {
                             </span>
                           )}
                           <span className="text-[11px] font-mono text-[#52525b]">
-                            {entry.type === "activity" ? "Activity" : entry.spawnType === "fixed_schedule" ? "Schedule" : `+${diffH}h`}
+                            {entry.type === "activity" ? tr("Activity") : entry.spawnType === "fixed_schedule" ? tr("Schedule") : tr("+{diffH}h", { diffH })}
                           </span>
                           {(entry.deathRecordId || entry.activityInstanceId) && (
                             <span className="flex items-center gap-1 text-[11px] font-mono text-[#a1a1aa]">
@@ -578,12 +575,12 @@ function HistoryViewContent() {
                         </div>
                         <div className="flex items-center gap-2 text-xs mt-0.5 font-mono">
                           {entry.type === "activity" ? (
-                            <span className="text-[#52525b]">Completed: {entry.completionTime ? formatDate(entry.completionTime) + " " + formatTime(entry.completionTime) : "Unknown"}</span>
+                            <span className="text-[#52525b]">{trj("Completed: {v1}", { v1: entry.completionTime ? formatDate(entry.completionTime) + " " + formatTime(entry.completionTime) : tr("Unknown") })}</span>
                           ) : (
                             <>
-                              <span className="text-[#a1a1aa]">Killed {entry.deathTime ? formatDate(entry.deathTime) + " " + formatTime(entry.deathTime) : "Unknown"}</span>
+                              <span className="text-[#a1a1aa]">{trj("Killed {v1}", { v1: entry.deathTime ? formatDate(entry.deathTime) + " " + formatTime(entry.deathTime) : tr("Unknown") })}</span>
                               <span className="text-[#3f3f46]">→</span>
-                              <span className="text-[#71717a]">Spawns {entry.respawnTime ? formatDate(entry.respawnTime) + " " + formatTime(entry.respawnTime) : "Unknown"}</span>
+                              <span className="text-[#71717a]">{trj("Spawns {v1}", { v1: entry.respawnTime ? formatDate(entry.respawnTime) + " " + formatTime(entry.respawnTime) : tr("Unknown") })}</span>
                             </>
                           )}
                         </div>
@@ -601,7 +598,7 @@ function HistoryViewContent() {
                               setEditEntry(entry);
                             }}
                             className="text-[#52525b] hover:text-[#a1a1aa] transition opacity-0 group-hover:opacity-100 shrink-0 p-1"
-                            title="Edit death time"
+                            title={tr("Edit death time")}
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -623,12 +620,8 @@ function HistoryViewContent() {
           {/* Controls row: sub-tabs + date filter */}
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-1 bg-[#18181b] rounded-lg p-1">
-              <button onClick={() => setLedgerSubtab("fixed_hours")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${ledgerSubtab === "fixed_hours" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>
-                Fixed-Hour Bosses
-              </button>
-              <button onClick={() => setLedgerSubtab("fixed_schedule")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${ledgerSubtab === "fixed_schedule" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>
-                Fixed-Schedule Bosses
-              </button>
+              <button onClick={() => setLedgerSubtab("fixed_hours")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${ledgerSubtab === "fixed_hours" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>{tr("Fixed-Hour Bosses")}</button>
+              <button onClick={() => setLedgerSubtab("fixed_schedule")} className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${ledgerSubtab === "fixed_schedule" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>{tr("Fixed-Schedule Bosses")}</button>
             </div>
             {/* Date filter */}
             <div className="flex items-center gap-2">
@@ -646,14 +639,14 @@ function HistoryViewContent() {
                       : "bg-[#18181b] border-[#27272a] text-[#a1a1aa] hover:text-[#fafafa]"
                   }`}
                 >
-                  {p === "7d" ? "Last 7d" : p === "30d" ? "Last Month" : "Custom"}
+                  {p === "7d" ? tr("Last 7d") : p === "30d" ? tr("Last Month") : tr("Custom")}
                 </button>
               ))}
               {ledgerDateRange === "custom" && (
                 <>
                   <input type="date" value={ledgerDateFrom} onChange={(e) => setLedgerDateFrom(e.target.value)}
                     className="bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-1.5 text-xs text-[#fafafa] outline-none focus:border-[#52525b]" />
-                  <span className="text-xs text-[#71717a]">to</span>
+                  <span className="text-xs text-[#71717a]">{tr("to")}</span>
                   <input type="date" value={ledgerDateTo} onChange={(e) => setLedgerDateTo(e.target.value)}
                     max={new Date().toISOString().split("T")[0]}
                     className="bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-1.5 text-xs text-[#fafafa] outline-none focus:border-[#52525b]" />
@@ -700,13 +693,12 @@ function HistoryViewContent() {
           <div className="absolute inset-0 bg-black/60" onClick={() => setEditEntry(null)} />
           <div className="relative bg-[#18181b] border border-[#27272a] rounded-xl p-6 w-full max-w-sm shadow-lg">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-[#fafafa]">Edit Death Time</h3>
+              <h3 className="text-lg font-semibold text-[#fafafa]">{tr("Edit Death Time")}</h3>
               <button onClick={() => setEditEntry(null)} className="p-1 rounded-md text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-sm text-[#a1a1aa] mb-1">
-              Change the death time for <span className="text-[#fafafa] font-medium">{editEntry.bossName}</span>
+            <p className="text-sm text-[#a1a1aa] mb-1">{tr("Change the death time for")}{" "}<span className="text-[#fafafa] font-medium">{editEntry.bossName}</span>
             </p>
             <input
               type="datetime-local"
@@ -717,13 +709,13 @@ function HistoryViewContent() {
             />
             {guilds.length > 0 && (
               <div className="mb-4">
-                <label className="text-xs text-[#71717a] block mb-1">Owner Guild</label>
+                <label className="text-xs text-[#71717a] block mb-1">{tr("Owner Guild")}</label>
                 <select
                   value={editGuild}
                   onChange={(e) => setEditGuild(e.target.value)}
                   className="w-full bg-[#27272a] border border-[#3f3f46] rounded-lg px-3 py-2 text-sm text-[#fafafa] outline-none focus:border-[#52525b]"
                 >
-                  <option value="">Unset</option>
+                  <option value="">{tr("Unset")}</option>
                   {guilds.map(g => (
                     <option key={g.id} value={g.id}>{g.name}</option>
                   ))}
@@ -735,23 +727,17 @@ function HistoryViewContent() {
                 onClick={() => setEditEntry(null)}
                 className="px-4 py-2 rounded-md text-sm text-[#71717a] hover:text-[#fafafa] transition"
                 disabled={editSaving}
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={handleEditDeathGuild}
                 disabled={editSaving || !editGuild}
                 className="px-4 py-2 rounded-md text-sm font-medium bg-[#18181b] border border-[#3f3f46] text-[#d4d4d8] hover:bg-[#27272a] transition disabled:opacity-50"
-              >
-                Set Guild
-              </button>
+              >{tr("Set Guild")}</button>
               <button
                 onClick={handleEditDeathTime}
                 disabled={editSaving}
                 className="px-4 py-2 rounded-md text-sm font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition disabled:opacity-50"
-              >
-                Save Time
-              </button>
+              >{tr("Save Time")}</button>
             </div>
           </div>
         </div>

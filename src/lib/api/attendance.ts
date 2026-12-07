@@ -2,6 +2,7 @@ import { supabase, supabaseUrl, supabaseKey, getCurrentServerId, getCurrentViewe
 import { writeAuditEntry, AuditAction } from "./audit";
 import type { AttendanceRecord } from "@/types";
 
+import { tr } from "@/i18n";
 // ── Attendance ──────────────────────────────────────────────
 
 export async function fetchAttendanceForDeath(deathRecordId: string): Promise<AttendanceRecord[]> {
@@ -92,7 +93,7 @@ export async function addAttendance(
     return (data as any[])[0] as AttendanceRecord;
   }
 
-  throw new Error("Not authenticated");
+  throw new Error(tr("Not authenticated"));
 }
 
 export async function removeAttendance(attendanceId: string, memberName?: string, bossName?: string): Promise<void> {
@@ -129,7 +130,7 @@ export async function removeAttendance(attendanceId: string, memberName?: string
     return;
   }
 
-  throw new Error("Not authenticated");
+  throw new Error(tr("Not authenticated"));
 }
 
 export async function clearAllData(): Promise<void> {
@@ -260,5 +261,5 @@ export async function copyAttendanceToDeath(
     return { copied, skipped: rows.length - copied, leadersCopied: 0 };
   }
 
-  throw new Error("Not authenticated");
+  throw new Error(tr("Not authenticated"));
 }

@@ -5,7 +5,8 @@ import { toUtcTime } from "@/lib/activityCalculator";
 import { updateBossTemplate, uploadBossImage, updateCustomBoss } from "@/lib/supabase";
 import { useUserTimezone } from "@/hooks/useUserTimezone";
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import { tr, trj } from "@/i18n";
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => tr(d));
 const BOSS_CATEGORIES = ["World Boss", "Dungeon Boss", "Raid Boss", "Field Boss", "Event Boss"];
 const BOSS_TAGS = ["world", "field", "dungeon", "raid", "pvp", "weekly", "daily", "elite", "mini", "guild", "solo", "party"];
 
@@ -130,44 +131,44 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
   return (
     <div className="border-t border-[#27272a] px-3 py-3 space-y-2 bg-[#18181b]">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-[#fafafa]">Edit: {boss.name}</span>
+        <span className="text-xs font-medium text-[#fafafa]">{trj("Edit: {name}", { name: boss.name })}</span>
         <button onClick={onCancel} className="text-[#71717a] hover:text-[#fafafa]"><X className="w-3 h-3" /></button>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Name</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Name")}</label>
           <input value={name} onChange={e => setName(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
         </div>
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Spawn Type</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Spawn Type")}</label>
           <select value={spawnType} onChange={e => setSpawnType(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
-            <option value="fixed_hours">Fixed Hours</option>
-            <option value="fixed_schedule">Fixed Schedule</option>
+            <option value="fixed_hours">{tr("Fixed Hours")}</option>
+            <option value="fixed_schedule">{tr("Fixed Schedule")}</option>
           </select>
         </div>
         {spawnType === "fixed_hours" && (
           <>
           <div>
-            <label className="block text-xs text-[#71717a] mb-0.5">Start Date</label>
+            <label className="block text-xs text-[#71717a] mb-0.5">{tr("Start Date")}</label>
             <input type="date" min={todayStr} value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b] [color-scheme:dark]" />
           </div>
           <div>
-            <label className="block text-xs text-[#71717a] mb-0.5">Start Time <span className="text-[#52525b] ml-1">(your local time — saved as UTC)</span></label>
+            <label className="block text-xs text-[#71717a] mb-0.5">{tr("Start Time")}{" "}<span className="text-[#52525b] ml-1">{tr("(your local time — saved as UTC)")}</span></label>
             <div className="flex items-center gap-1">
               <select value={startHours} onChange={e => setStartHours(e.target.value)} className="w-20 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                 {Array.from({ length: 24 }, (_, i) => i)
                   .filter(h => !isToday || h >= nowHour)
-                  .map(h => <option key={h} value={h}>{String(h).padStart(2,"0")}h</option>)}
+                  .map(h => <option key={h} value={h}>{trj("{padStart}h", { padStart: String(h).padStart(2,"0") })}</option>)}
               </select>
               <select value={startMinutes} onChange={e => setStartMinutes(e.target.value)} className="w-16 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                 {Array.from({ length: 60 }, (_, i) => i)
                   .filter(m => !isToday || Number(startHours) > nowHour || m >= nowMin)
-                  .map(m => <option key={m} value={m}>{String(m).padStart(2,"0")}m</option>)}
+                  .map(m => <option key={m} value={m}>{trj("{padStart}m", { padStart: String(m).padStart(2,"0") })}</option>)}
               </select>
             </div>
           </div>
           <div className="col-span-2">
-            <label className="block text-xs text-[#71717a] mb-1">Respawn Time</label>
+            <label className="block text-xs text-[#71717a] mb-1">{tr("Respawn Time")}</label>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1">
                 <select value={respawnHours != null ? Math.floor(respawnHours) : ""}
@@ -177,8 +178,8 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
                     setRespawnHours(h + m / 60);
                   }}
                   className="w-20 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
-                  <option value="">h</option>
-                  {Array.from({ length: 200 }, (_, i) => i).map(h => <option key={h} value={h}>{h}h</option>)}
+                  <option value="">{tr("h")}</option>
+                  {Array.from({ length: 200 }, (_, i) => i).map(h => <option key={h} value={h}>{trj("{h}h", { h })}</option>)}
                 </select>
                 <select value={respawnHours != null ? Math.round((respawnHours % 1) * 60) : 0}
                   onChange={e => {
@@ -187,7 +188,7 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
                     setRespawnHours(h + m / 60);
                   }}
                   className="w-16 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
-                  {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{m}m</option>)}
+                  {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{trj("{m}m", { m })}</option>)}
                 </select>
               </div>
               <span className="text-xs text-[#52525b]">
@@ -199,7 +200,7 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
         )}
         {spawnType === "fixed_schedule" && (
           <div className="col-span-2">
-            <label className="block text-xs text-[#71717a] mb-1">Weekly Schedule <span className="text-[#52525b] ml-1">(your local time — saved as UTC)</span></label>
+            <label className="block text-xs text-[#71717a] mb-1">{tr("Weekly Schedule")}{" "}<span className="text-[#52525b] ml-1">{tr("(your local time — saved as UTC)")}</span></label>
             <div className="space-y-1.5">
               {(Array.isArray(schedule) ? schedule : []).map((slot: ScheduleSlot, i: number) => (
                 <div key={i} className="flex items-center gap-1.5">
@@ -221,35 +222,34 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
                 </div>
               ))}
               <button type="button" onClick={() => setSchedule([...(Array.isArray(schedule) ? schedule : []), { day: 0, time: "21:00" }])} className="flex items-center gap-1 text-xs text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] px-3 py-2 rounded transition">
-                <Plus className="w-4 h-4" /> Add spawn time
-              </button>
+                <Plus className="w-4 h-4" />{" "}{tr("Add spawn time")}</button>
             </div>
           </div>
         )}
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Category</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Category")}</label>
           {(() => {
             const isCustom = category && !BOSS_CATEGORIES.includes(category);
             return (
               <>
                 <select value={isCustom ? "__custom__" : category} onChange={e => setCategory(e.target.value === "__custom__" ? "" : e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
-                  <option value="">None</option>
-                  {BOSS_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  <option value="__custom__">Other...</option>
+                  <option value="">{tr("None")}</option>
+                  {BOSS_CATEGORIES.map(c => <option key={c} value={c}>{tr(c)}</option>)}
+                  <option value="__custom__">{tr("Other...")}</option>
                 </select>
                 {(isCustom || category === "") && (
-                  <input value={category} onChange={e => setCategory(e.target.value)} placeholder="Type custom category..." className="mt-1 w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
+                  <input value={category} onChange={e => setCategory(e.target.value)} placeholder={tr("Type custom category...")} className="mt-1 w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
                 )}
               </>
             );
           })()}
         </div>
         <div>
-          <label className="block text-xs text-[#71717a] mb-0.5">Points</label>
+          <label className="block text-xs text-[#71717a] mb-0.5">{tr("Points")}</label>
           <input value={points} onChange={e => setPoints(e.target.value === "" ? 0 : Number(e.target.value))} type="number" className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
         </div>
         <div className="col-span-2">
-          <label className="block text-xs text-[#71717a] mb-1">Tags</label>
+          <label className="block text-xs text-[#71717a] mb-1">{tr("Tags")}</label>
           <div className="flex flex-wrap gap-1.5">
             {BOSS_TAGS.map(t => (
               <label key={t} className={`flex items-center gap-1 px-2 py-1 rounded text-xs cursor-pointer transition ${tags.includes(t) ? "bg-[#18181b] text-[#d4d4d8] border-[#27272a]" : "bg-[#18181b] text-[#71717a] border border-[#27272a] hover:text-[#d4d4d8]"}`}>
@@ -264,14 +264,14 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
       </div>
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#27272a] hover:bg-[#3f3f46] text-[#d4d4d8] cursor-pointer transition">
-          <Image className="w-3.5 h-3.5" /> {imageUrl ? "Replace Image" : "Add Image"}
+          <Image className="w-3.5 h-3.5" /> {imageUrl ? tr("Replace Image") : tr("Add Image")}
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={e => { const file = e.target.files?.[0]; if (file) handleImageUpload(file); }}
             className="hidden" />
         </label>
         {imageUrl && (
           <div className="relative">
-            <img src={imageUrl} alt="Boss" className="w-8 h-8 rounded object-cover border border-[#3f3f46]" />
+            <img src={imageUrl} alt={tr("Boss")} className="w-8 h-8 rounded object-cover border border-[#3f3f46]" />
             <button onClick={() => setImageUrl(null)} className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#3f3f46] text-[#fafafa] flex items-center justify-center hover:bg-[#52525b] transition">
               <X className="w-2.5 h-2.5" />
             </button>
@@ -279,7 +279,7 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
         )}
       </div>
       <button onClick={handleSave} disabled={saving} className="flex items-center gap-1 px-3 py-2 text-xs font-medium rounded bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] transition disabled:opacity-50 disabled:cursor-not-allowed">
-        {saving ? <><Loader2 className="w-3 h-3 animate-spin" /> Saving...</> : <><Save className="w-3 h-3" /> Save</>}
+        {saving ? <><Loader2 className="w-3 h-3 animate-spin" />{" "}{tr("Saving...")}</> : <><Save className="w-3 h-3" />{" "}{tr("Save")}</>}
       </button>
     </div>
   );

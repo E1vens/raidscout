@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useServerId } from "@/contexts/ServerContext";
 import type { AttendanceRecord, LeaderboardEntry } from "@/types";
 
+import { tr } from "@/i18n";
 // ── Attendance Records ──────────────────────────────────────
 
 export function useAttendance(deathRecordId: string | null) {
@@ -46,7 +47,7 @@ export function useAddAttendance() {
       memberName?: string;
       bossName?: string;
     }) => {
-      if (!configured) throw new Error("Supabase not configured");
+      if (!configured) throw new Error(tr("Supabase not configured"));
       return await addAttendance(deathRecordId, memberId, memberName, bossName);
     },
     onSuccess: (_data, variables) => {
@@ -74,7 +75,7 @@ export function useRemoveAttendance() {
       memberName?: string;
       bossName?: string;
     }) => {
-      if (!configured) throw new Error("Supabase not configured");
+      if (!configured) throw new Error(tr("Supabase not configured"));
       await removeAttendance(attendanceId, memberName, bossName);
     },
     onSuccess: (_data, variables) => {
@@ -101,7 +102,7 @@ export function useCopyAttendance() {
       sourceDeathRecordId: string;
       targetDeathRecordId: string;
     }) => {
-      if (!configured) throw new Error("Supabase not configured");
+      if (!configured) throw new Error(tr("Supabase not configured"));
       return await copyAttendanceToDeath(sourceDeathRecordId, targetDeathRecordId);
     },
     onSuccess: (_data, variables) => {

@@ -6,6 +6,7 @@ import { useServer } from "@/contexts/ServerContext";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { ExternalLink, X, MessageSquare } from "lucide-react";
 
+import { tr } from "@/i18n";
 /**
  * Banner shown to server owners when Discord notifications aren't configured.
  * Guides them to link their Discord server and type &lt;prefix&gt;notifhere.
@@ -50,12 +51,8 @@ export function DiscordWebhookBanner() {
 
         {/* Message */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-amber-200 font-medium">
-            Discord notifications not set up
-          </p>
-          <p className="text-xs text-amber-400/80">
-            Add the RaidScout bot to your Discord server, then type <code className="bg-amber-900/40 px-1 rounded">&lt;prefix&gt;notifhere</code> in your announcements channel to enable boss kill and spawn alerts.
-          </p>
+          <p className="text-sm text-amber-200 font-medium">{tr("Discord notifications not set up")}</p>
+          <p className="text-xs text-amber-400/80">{tr("Add the RaidScout bot to your Discord server, then type")}{" "}<code className="bg-amber-900/40 px-1 rounded">&lt;prefix&gt;notifhere</code>{" "}{tr("in your announcements channel to enable boss kill and spawn alerts.")}</p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -63,13 +60,11 @@ export function DiscordWebhookBanner() {
             onClick={() => navigate("/server-settings?tab=integrations")}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-[#fafafa] hover:bg-amber-500 transition"
           >
-            <ExternalLink className="w-3 h-3" />
-            Link Discord
-          </button>
+            <ExternalLink className="w-3 h-3" />{tr("Link Discord")}</button>
           <button
             onClick={() => setDismissed(true)}
             className="p-1.5 text-amber-500 hover:text-amber-300 hover:bg-amber-900/40 rounded-md transition"
-            title="Dismiss"
+            title={tr("Dismiss")}
           >
             <X className="w-3.5 h-3.5" />
           </button>

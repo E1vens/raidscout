@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
+import { LOCALE } from "@/i18n";
 
 const STORAGE_KEY = "raidscout-user-timezone";
 const CHANGE_EVENT = "raidscout-tz-change";
@@ -68,7 +69,7 @@ export function formatInTimezone(date: Date | string, timezone: string, options?
     timeZone: timezone,
     ...options,
   };
-  return d.toLocaleString(undefined, defaults);
+  return d.toLocaleString(LOCALE, defaults);
 }
 
 /**
@@ -88,7 +89,7 @@ export function formatVersionInTimezone(version: string, timezone: string): stri
   if (!m) return version;
   const [, y, mo, d, h, mi] = m;
   const utcDate = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi));
-  const local = utcDate.toLocaleString("en-US", {
+  const local = utcDate.toLocaleString("en-US" /* fixed: parsed below */, {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",

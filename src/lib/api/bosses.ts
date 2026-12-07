@@ -5,6 +5,7 @@ import { supabaseUrl, supabaseKey } from "./client";
 import type { BossGuild } from "@/types";
 import { advanceActivityRotation } from "./activityGuilds";
 
+import { tr } from "@/i18n";
 // ── Bosses ──────────────────────────────────────────────────
 
 export async function fetchBosses(serverId?: string | null): Promise<Boss[]> {
@@ -208,7 +209,7 @@ export async function toggleActivityEnabled(id: string, enabled: boolean, server
 
 export async function finishActivity(activityId: string, serverId?: string, activityName?: string): Promise<void> {
   const { data: activity } = await supabase.from("activities").select("schedule_type").eq("id", activityId).single();
-  if (!activity) throw new Error("Activity not found");
+  if (!activity) throw new Error(tr("Activity not found"));
 
   if (activity.schedule_type === "one_time") {
     const { error } = await supabase.from("activities").update({ is_enabled: false }).eq("id", activityId);
@@ -238,7 +239,7 @@ export async function recordActivityEnd(
   serverId?: string | null
 ): Promise<string> {
   const { data: activity } = await supabase.from("activities").select("name, schedule_type").eq("id", activityId).single();
-  if (!activity) throw new Error("Activity not found");
+  if (!activity) throw new Error(tr("Activity not found"));
 
   if (activity.schedule_type === "one_time") {
     const { error } = await supabase.from("activities").update({ is_enabled: false }).eq("id", activityId);
@@ -256,7 +257,7 @@ export async function recordActivityEnd(
     })
     .select()
     .single();
-  if (insertErr || !instance) throw insertErr ?? new Error("Failed to create activity instance");
+  if (insertErr || !instance) throw insertErr ?? new Error(tr("Failed to create activity instance"));
 
   // Record attendance via RPC (bypasses RLS)
   for (const memberId of attendeeIds) {
@@ -346,7 +347,7 @@ export async function fetchBossGuilds(serverId?: string | null): Promise<BossGui
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ error: "Unknown error" }));
-    throw new Error(err.error || `Failed to fetch boss guilds (${response.status})`);
+    throw new Error(err.error || tr("Failed to fetch boss guilds ({status})", { status: response.status }));
   }
 
   const data = await response.json();
@@ -498,7 +499,7 @@ async function upsertBossGuildPointsDirect(
       .eq("guild_id", guildId);
     if (hasSalary !== undefined && verify?.length) {
       const allMatch = verify.every((r: any) => r.has_salary === hasSalary);
-      if (!allMatch) throw new Error("Salary update was blocked by access policy. Ask your server owner to deploy the RPC migration.");
+      if (!allMatch) throw new Error(tr("Salary update was blocked by access policy. Ask your server owner to deploy the RPC migration."));
     }
   } else {
     const row: Record<string, any> = {

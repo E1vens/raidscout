@@ -14,13 +14,14 @@ import { Users, Plus, Pencil, Trash2, Loader2, X, Check, UserPlus, CheckCircle, 
 import { guildColor } from "@/lib/constants";
 import { GearTrackingTab } from "@/components/GearTrackingTab";
 
+import { tr, trj, LOCALE } from "@/i18n";
 /** The expiry gate sits in a wrapper so it can never change the hook count of the
  *  view below it. `currentServer` resolves asynchronously, so an early return inside
  *  the view drops every hook after it on the second render and crashes React with
  *  "rendered fewer hooks than expected". */
 export function MembersView() {
   const { currentServer } = useServer();
-  if (currentServer?.isExpired) return <ExpiredGate page="Members" />;
+  if (currentServer?.isExpired) return <ExpiredGate page={tr("Members")} />;
   return <MembersViewContent />;
 }
 
@@ -293,26 +294,26 @@ function MembersViewContent() {
 
   // Icon palette for classes
   const CLASS_ICONS: { name: string; icon: React.ElementType; label: string }[] = [
-    { name: "Sword", icon: Sword, label: "Sword / Greatsword" },
-    { name: "Swords", icon: Swords, label: "Dual Daggers / Blades" },
-    { name: "HandMetal", icon: HandMetal, label: "Knuckles / Fist" },
-    { name: "ShieldIcon", icon: Shield, label: "Tank / Defense" },
-    { name: "ShieldHalf", icon: ShieldHalf, label: "Sword & Shield" },
-    { name: "ShieldCheck", icon: ShieldCheck, label: "Battle Shield / Paladin" },
-    { name: "Gavel", icon: Gavel, label: "Hammer / Warhammer" },
-    { name: "Axe", icon: Axe, label: "Axe / Great Axe" },
-    { name: "Crosshair", icon: Crosshair, label: "Ranger / Crossbow" },
-    { name: "Target", icon: Target, label: "Bow / Marksman" },
-    { name: "Wand", icon: Wand, label: "Staff / Battlestaff" },
-    { name: "Heart", icon: Heart, label: "Healer / Support" },
-    { name: "Zap", icon: Zap, label: "Lightning / Elemental" },
-    { name: "Flame", icon: Flame, label: "Fire Mage / Pyro" },
-    { name: "Snowflake", icon: Snowflake, label: "Ice Mage / Cryo" },
-    { name: "SkullIcon", icon: Skull, label: "Dark / Necromancer" },
-    { name: "Star", icon: Star, label: "Rare / Special" },
-    { name: "Crown", icon: Crown, label: "Leader / Officer" },
-    { name: "Anchor", icon: Anchor, label: "Defense / Anchor" },
-    { name: "Footprints", icon: Footprints, label: "Scout / Rogue" },
+    { name: "Sword", icon: Sword, label: tr("Sword / Greatsword") },
+    { name: "Swords", icon: Swords, label: tr("Dual Daggers / Blades") },
+    { name: "HandMetal", icon: HandMetal, label: tr("Knuckles / Fist") },
+    { name: "ShieldIcon", icon: Shield, label: tr("Tank / Defense") },
+    { name: "ShieldHalf", icon: ShieldHalf, label: tr("Sword & Shield") },
+    { name: "ShieldCheck", icon: ShieldCheck, label: tr("Battle Shield / Paladin") },
+    { name: "Gavel", icon: Gavel, label: tr("Hammer / Warhammer") },
+    { name: "Axe", icon: Axe, label: tr("Axe / Great Axe") },
+    { name: "Crosshair", icon: Crosshair, label: tr("Ranger / Crossbow") },
+    { name: "Target", icon: Target, label: tr("Bow / Marksman") },
+    { name: "Wand", icon: Wand, label: tr("Staff / Battlestaff") },
+    { name: "Heart", icon: Heart, label: tr("Healer / Support") },
+    { name: "Zap", icon: Zap, label: tr("Lightning / Elemental") },
+    { name: "Flame", icon: Flame, label: tr("Fire Mage / Pyro") },
+    { name: "Snowflake", icon: Snowflake, label: tr("Ice Mage / Cryo") },
+    { name: "SkullIcon", icon: Skull, label: tr("Dark / Necromancer") },
+    { name: "Star", icon: Star, label: tr("Rare / Special") },
+    { name: "Crown", icon: Crown, label: tr("Leader / Officer") },
+    { name: "Anchor", icon: Anchor, label: tr("Defense / Anchor") },
+    { name: "Footprints", icon: Footprints, label: tr("Scout / Rogue") },
   ];
 
   const getClassIcon = (iconName: string) => {
@@ -528,9 +529,9 @@ function MembersViewContent() {
       }
       refreshParties();
       const totalBoxes = Object.values(allPartyBoxes).reduce((sum, b) => sum + b.filter(bx => bx.length > 0).length, 0);
-      showToast("success", `${totalBoxes} parties saved`);
+      showToast("success", tr("{totalBoxes} parties saved", { totalBoxes }));
     } catch (err) {
-      showToast("error", "Failed to save parties");
+      showToast("error", tr("Failed to save parties"));
     } finally {
       setSavingParties(false);
     }
@@ -660,20 +661,20 @@ function MembersViewContent() {
       if (threadResult.ok) {
         const s = threadResult.succeeded ?? 1;
         const f = threadResult.failed ?? 0;
-        showToast("success", `Thread${s > 1 ? "s" : ""} created in ${s} server${s > 1 ? "s" : ""}${f > 0 ? ` (${f} failed)` : ""}`);
+        showToast("success", tr("Thread{v1} created in {s} server{v2}{v3}", { v1: s > 1 ? "s" : "", s, v2: s > 1 ? "s" : "", v3: f > 0 ? tr(" ({f} failed)", { f }) : "" }));
       } else if (threadResult.reason === "No progress channel configured") {
         // Fall back to sending a general reminder via Discord notify
         const r = await sendCpReminder(serverId);
         if (r.ok) {
-          showToast("success", "CP update reminder sent to Discord!");
+          showToast("success", tr("CP update reminder sent to Discord!"));
         } else {
-          showToast("error", r.reason || "Failed to send reminder");
+          showToast("error", r.reason || tr("Failed to send reminder"));
         }
       } else {
-        showToast("error", threadResult.reason || "Failed to create thread");
+        showToast("error", threadResult.reason || tr("Failed to create thread"));
       }
     } catch (e) {
-      showToast("error", "Failed to send reminder");
+      showToast("error", tr("Failed to send reminder"));
     } finally {
       setCpReminding(false);
     }
@@ -692,16 +693,16 @@ function MembersViewContent() {
     if (!cpModalMember || !serverId) return;
     const cp = parseInt(cpModalCp, 10);
     if (!cpModalCp.trim() || isNaN(cp) || cp < 1) {
-      setCpModalError("Please enter a valid CP value.");
+      setCpModalError(tr("Please enter a valid CP value."));
       return;
     }
     if (!cpModalDate) {
-      setCpModalError("Please select a date.");
+      setCpModalError(tr("Please select a date."));
       return;
     }
     const selectedDate = new Date(cpModalDate + "T12:00:00");
     if (selectedDate > new Date()) {
-      setCpModalError("Date cannot be in the future.");
+      setCpModalError(tr("Date cannot be in the future."));
       return;
     }
     setCpModalSaving(true);
@@ -714,11 +715,11 @@ function MembersViewContent() {
         new_cp: cp,
         submitted_at: selectedDate.toISOString(),
       });
-      showToast("success", `CP updated for ${cpModalMember.name}`);
+      showToast("success", tr("CP updated for {name}", { name: cpModalMember.name }));
       setCpModalMember(null);
       invalidate();
     } catch (e) {
-      setCpModalError(e instanceof Error ? e.message : "Failed to update CP");
+      setCpModalError(e instanceof Error ? e.message : tr("Failed to update CP"));
     } finally {
       setCpModalSaving(false);
     }
@@ -735,7 +736,7 @@ function MembersViewContent() {
       setHistoryData(data);
     } catch {
       setHistoryData([]);
-      showToast("error", "Failed to load CP history");
+      showToast("error", tr("Failed to load CP history"));
     } finally {
       setHistoryLoading(false);
     }
@@ -745,19 +746,19 @@ function MembersViewContent() {
     if (!historyMember) return;
     const cp = parseInt(editingHistoryCp, 10);
     if (!editingHistoryCp.trim() || isNaN(cp) || cp < 1) {
-      showToast("error", "Invalid CP value");
+      showToast("error", tr("Invalid CP value"));
       return;
     }
     try {
       await editCpUpdate(updateId, cp, historyMember.id);
-      showToast("success", "CP entry updated");
+      showToast("success", tr("CP entry updated"));
       setEditingHistoryId(null);
       // Refresh history
       const data = await fetchMemberCpHistory(historyMember.id);
       setHistoryData(data);
       invalidate();
     } catch (e) {
-      showToast("error", e instanceof Error ? e.message : "Failed to edit entry");
+      showToast("error", e instanceof Error ? e.message : tr("Failed to edit entry"));
     }
   };
 
@@ -765,20 +766,20 @@ function MembersViewContent() {
     if (!historyMember) return;
     try {
       await deleteCpUpdate(updateId, historyMember.id);
-      showToast("success", "CP entry deleted");
+      showToast("success", tr("CP entry deleted"));
       setDeletingHistoryId(null);
       // Refresh history
       const data = await fetchMemberCpHistory(historyMember.id);
       setHistoryData(data);
       invalidate();
     } catch (e) {
-      showToast("error", e instanceof Error ? e.message : "Failed to delete entry");
+      showToast("error", e instanceof Error ? e.message : tr("Failed to delete entry"));
     }
   };
 
   const fmtDate = (d: string) => {
     const date = new Date(d);
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return date.toLocaleDateString(LOCALE, { month: "short", day: "numeric", year: "numeric" });
   };
 
   // Sort members by guild, then by name
@@ -985,7 +986,7 @@ function MembersViewContent() {
 
     // Prevent duplicates (case-insensitive)
     if (members.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
-      showToast("error", `"${name}" already exists`);
+      showToast("error", tr("\"{name}\" already exists", { name }));
       return;
     }
 
@@ -997,9 +998,9 @@ function MembersViewContent() {
       setAddCombatPower("");
       setAddClass("");
       invalidate();
-      showToast("success", `"${name}" added`);
+      showToast("success", tr("\"{name}\" added", { name }));
     } catch (err) {
-      showToast("error", err instanceof Error ? err.message : "Failed to add member");
+      showToast("error", err instanceof Error ? err.message : tr("Failed to add member"));
     } finally {
       setAdding(false);
     }
@@ -1033,7 +1034,7 @@ function MembersViewContent() {
     setBulkGuild("");
     invalidate();
     const guildLabel = bulkGuild ? guilds.find(g => g.id === bulkGuild)?.name : "";
-    showToast("success", `${added} member${added !== 1 ? "s" : ""} added${guildLabel ? ` to "${guildLabel}"` : ""}`);
+    showToast("success", tr("{added} member{v1} added{v2}", { added, v1: added !== 1 ? "s" : "", v2: guildLabel ? tr(" to \"{guildLabel}\"", { guildLabel }) : "" }));
   };
 
   const handleEdit = async (id: string) => {
@@ -1046,7 +1047,7 @@ function MembersViewContent() {
 
     // Prevent renaming to an existing name
     if (members.some((m) => m.id !== id && m.name.toLowerCase() === name.toLowerCase())) {
-      showToast("error", `"${name}" already exists`);
+      showToast("error", tr("\"{name}\" already exists", { name }));
       return;
     }
     setSaving(true);
@@ -1056,7 +1057,7 @@ function MembersViewContent() {
       invalidate();
       showToast("success", `"${oldName}" → "${name}"`);
     } catch (err) {
-      showToast("error", err instanceof Error ? err.message : "Failed to update member");
+      showToast("error", err instanceof Error ? err.message : tr("Failed to update member"));
     } finally {
       setSaving(false);
     }
@@ -1070,9 +1071,9 @@ function MembersViewContent() {
       setDeleteId(null);
       setDeleteConfirmName("");
       invalidate();
-      showToast("success", `"${memberName}" removed`);
+      showToast("success", tr("\"{memberName}\" removed", { memberName }));
     } catch (err) {
-      showToast("error", err instanceof Error ? err.message : "Failed to delete member");
+      showToast("error", err instanceof Error ? err.message : tr("Failed to delete member"));
     } finally {
       setDeleting(false);
     }
@@ -1087,9 +1088,9 @@ function MembersViewContent() {
       setUnlinkConfirmName("");
       invalidate();
       refreshServers();
-      showToast("success", `"${memberName}" unlinked from user`);
+      showToast("success", tr("\"{memberName}\" unlinked from user", { memberName }));
     } catch (err) {
-      showToast("error", err instanceof Error ? err.message : "Failed to unlink member");
+      showToast("error", err instanceof Error ? err.message : tr("Failed to unlink member"));
     } finally {
       setUnlinking(false);
     }
@@ -1117,10 +1118,8 @@ function MembersViewContent() {
             <Users className="w-5 h-5 text-[#fafafa]" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-[#fafafa]">Members</h2>
-            <p className="text-sm text-[#a1a1aa]">
-              {members.length} member{members.length !== 1 ? "s" : ""}
-            </p>
+            <h2 className="text-xl font-bold text-[#fafafa]">{tr("Members")}</h2>
+            <p className="text-sm text-[#a1a1aa]">{trj("{length} member{v1}", { length: members.length, v1: members.length !== 1 ? "s" : "" })}</p>
           </div>
         </div>
 
@@ -1133,39 +1132,31 @@ function MembersViewContent() {
               onClick={() => navigate("/members-summary")}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#a1a1aa] text-xs font-medium hover:bg-[#27272a] hover:text-[#fafafa] transition"
             >
-              <Users className="w-3 h-3" />
-              Summary ({staffServers.length})
-            </button>
+              <Users className="w-3 h-3" />{trj("Summary ({length})", { length: staffServers.length })}</button>
           )}
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#fafafa] text-[#09090b] text-xs font-medium hover:bg-[#e4e4e7] transition"
           >
-            <UserPlus className="w-3 h-3" />
-            Add Member
-          </button>
+            <UserPlus className="w-3 h-3" />{tr("Add Member")}</button>
           <button
             type="button"
             onClick={() => setShowBulkModal(true)}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#a1a1aa] text-xs font-medium hover:bg-[#27272a] hover:text-[#fafafa] transition"
           >
-            <Upload className="w-3 h-3" />
-            Bulk
-          </button>
+            <Upload className="w-3 h-3" />{tr("Bulk")}</button>
           {members.length > 0 && (
             <button
               type="button"
               onClick={() => {
                 const names = members.map(m => m.name).join(", ");
                 navigator.clipboard.writeText(names);
-                setToast({ type: "success", message: `${members.length} names copied!` });
+                setToast({ type: "success", message: tr("{length} names copied!", { length: members.length }) });
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#a1a1aa] text-xs font-medium hover:bg-[#27272a] hover:text-[#fafafa] transition shrink-0"
             >
-              <Copy className="w-3.5 h-3.5" />
-              Copy All
-            </button>
+              <Copy className="w-3.5 h-3.5" />{tr("Copy All")}</button>
           )}
         </div>
         )}
@@ -1175,13 +1166,11 @@ function MembersViewContent() {
             onClick={() => {
               const names = members.map(m => m.name).join(", ");
               navigator.clipboard.writeText(names);
-              setToast({ type: "success", message: `${members.length} names copied!` });
+              setToast({ type: "success", message: tr("{length} names copied!", { length: members.length }) });
             }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#a1a1aa] text-xs font-medium hover:bg-[#27272a] hover:text-[#fafafa] transition shrink-0 ml-auto"
           >
-            <Copy className="w-3.5 h-3.5" />
-            Copy All
-          </button>
+            <Copy className="w-3.5 h-3.5" />{tr("Copy All")}</button>
         )}
       </div>
 
@@ -1198,9 +1187,7 @@ function MembersViewContent() {
               : "text-[#71717a] hover:text-[#d4d4d8]"
           }`}
         >
-          <Users className="w-3.5 h-3.5 inline mr-1" />
-          Members{isViewer ? " (View Only)" : ""}
-        </button>
+          <Users className="w-3.5 h-3.5 inline mr-1" />{trj("Members{v1}", { v1: isViewer ? tr(" (View Only)") : "" })}</button>
         <button
           onClick={() => setMembersTab("progress")}
           className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition whitespace-nowrap shrink-0 ${
@@ -1209,9 +1196,7 @@ function MembersViewContent() {
               : "text-[#71717a] hover:text-[#d4d4d8]"
           }`}
         >
-          <TrendingUp className="w-3.5 h-3.5 inline mr-1" />
-          Progress{isViewer ? " (View Only)" : ""}
-        </button>
+          <TrendingUp className="w-3.5 h-3.5 inline mr-1" />{trj("Progress{v1}", { v1: isViewer ? tr(" (View Only)") : "" })}</button>
         <button
           onClick={() => setMembersTab("gear")}
           className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition whitespace-nowrap shrink-0 ${
@@ -1220,9 +1205,7 @@ function MembersViewContent() {
               : "text-[#71717a] hover:text-[#d4d4d8]"
           }`}
         >
-          <Package className="w-3.5 h-3.5 inline mr-1" />
-          Gear Tracking
-        </button>
+          <Package className="w-3.5 h-3.5 inline mr-1" />{tr("Gear Tracking")}</button>
         {!isViewer && canManageRaidMembers && (
           <button
             onClick={() => setMembersTab("parties")}
@@ -1232,8 +1215,7 @@ function MembersViewContent() {
               : "text-[#71717a] hover:text-[#d4d4d8]"
           }`}
         >
-          <Shield className="w-3.5 h-3.5 inline mr-1" />
-          Parties {parties.length > 0 && `(${parties.length})`}
+          <Shield className="w-3.5 h-3.5 inline mr-1" />{tr("Parties")}{" "}{parties.length > 0 && `(${parties.length})`}
         </button>
         )}
         {!isViewer && canManageRaidMembers && (
@@ -1245,8 +1227,7 @@ function MembersViewContent() {
               : "text-[#71717a] hover:text-[#d4d4d8]"
           }`}
         >
-          <Tag className="w-3.5 h-3.5 inline mr-1" />
-          Classes {classes.length > 0 && `(${classes.length})`}
+          <Tag className="w-3.5 h-3.5 inline mr-1" />{tr("Classes")}{" "}{classes.length > 0 && `(${classes.length})`}
         </button>
         )}
       </div>
@@ -1262,13 +1243,11 @@ function MembersViewContent() {
               onChange={(e) => setPartyGuildFilter(e.target.value)}
               className="px-2 py-1.5 bg-[#18181b] border border-[#27272a] rounded-lg text-xs text-[#a1a1aa] outline-none focus:border-[#52525b]"
             >
-              <option value="">All guilds</option>
+              <option value="">{tr("All guilds")}</option>
               {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           )}
-          <label className="flex items-center gap-1.5 text-xs text-[#a1a1aa]">
-            Party size:
-            <input
+          <label className="flex items-center gap-1.5 text-xs text-[#a1a1aa]">{tr("Party size:")}<input
               type="number"
               value={partySize}
               onChange={(e) => setPartySize(Math.max(1, Number(e.target.value) || 1))}
@@ -1279,24 +1258,20 @@ function MembersViewContent() {
           <button
             onClick={handleApplyPartySize}
             className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition"
-          >
-            Generate Boxes
-          </button>
+          >{tr("Generate Boxes")}</button>
           {partyBoxes.length > 0 && (
             <button
               onClick={handleSaveParties}
               disabled={savingParties}
               className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#22c55e] text-[#09090b] hover:bg-[#16a34a] disabled:opacity-50 transition ml-auto"
             >
-              {savingParties ? <><Loader2 className="w-3 h-3 animate-spin inline mr-1" /> Saving…</> : "Save Parties"}
+              {savingParties ? <><Loader2 className="w-3 h-3 animate-spin inline mr-1" />{" "}{tr("Saving…")}</> : tr("Save Parties")}
             </button>
           )}
         </div>
 
         {partyBoxes.length === 0 ? (
-          <p className="text-sm text-[#71717a] text-center py-8">
-            Select a guild, set a party size, then click "Generate Boxes" to start organizing members into parties.
-          </p>
+          <p className="text-sm text-[#71717a] text-center py-8">{tr("Select a guild, set a party size, then click \"Generate Boxes\" to start organizing members into parties.")}</p>
         ) : (
         <div className="flex gap-4">
           {/* Left: Unassigned members */}
@@ -1309,21 +1284,19 @@ function MembersViewContent() {
               if (memberId) handleDropUnassigned(memberId);
             }}
           >
-            <p className="text-[11px] text-[#52525b] uppercase tracking-wider px-2 py-1">
-              Unassigned ({unassignedMembers.length})
-            </p>
+            <p className="text-[11px] text-[#52525b] uppercase tracking-wider px-2 py-1">{trj("Unassigned ({length})", { length: unassignedMembers.length })}</p>
             {/* Search in unassigned */}
             <div className="px-1">
               <input
                 type="text"
                 value={unassignedSearch}
                 onChange={(e) => setUnassignedSearch(e.target.value)}
-                placeholder="Search..."
+                placeholder={tr("Search...")}
                 className="w-full px-2 py-1 bg-[#09090b] border border-[#27272a] rounded text-[11px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
               />
             </div>
             {unassignedMembers.length === 0 ? (
-              <p className="text-[11px] text-[#3f3f46] text-center py-4">All members placed</p>
+              <p className="text-[11px] text-[#3f3f46] text-center py-4">{tr("All members placed")}</p>
             ) : (
               unassignedMembers
                 .filter(m => !unassignedSearch || m.name.toLowerCase().includes(unassignedSearch.toLowerCase()))
@@ -1366,7 +1339,7 @@ function MembersViewContent() {
               return (
                 <div key={i} className="w-[200px] shrink-0 rounded-lg border border-[#27272a] bg-[#18181b]/30 p-2 space-y-0.5">
                   <p className="text-[11px] text-[#52525b] uppercase tracking-wider px-1 flex items-center justify-between">
-                    <span>Party {i + 1} <span className="text-[#3f3f46]">({box.length}/{partySize})</span></span>
+                    <span>{trj("Party {v1}", { v1: i + 1 })}{" "}<span className="text-[#3f3f46]">({box.length}/{partySize})</span></span>
                     {box.length > 0 && (
                       <button
                         onClick={() => setAllPartyBoxes(prev => {
@@ -1375,7 +1348,7 @@ function MembersViewContent() {
                           return { ...prev, [currentGuildKey]: boxes };
                         })}
                         className="text-[#52525b] hover:text-[#f87171] transition"
-                        title="Clear this party"
+                        title={tr("Clear this party")}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -1432,7 +1405,7 @@ function MembersViewContent() {
                           if (memberId) handleDropInSlot(i, s, memberId);
                         }}
                       >
-                        <span className="text-[#27272a]">Drop slot</span>
+                        <span className="text-[#27272a]">{tr("Drop slot")}</span>
                       </div>
                     )
                   )}
@@ -1451,20 +1424,18 @@ function MembersViewContent() {
         {isViewer && (
           <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-400">
             <Eye className="w-3.5 h-3.5 shrink-0" />
-            <span>View Only — CP updates are submitted via Discord using <code className="px-1 py-0.5 bg-blue-500/10 rounded text-blue-300">!updatestats</code> in the progress channel.</span>
+            <span>{tr("View Only — CP updates are submitted via Discord using")}{" "}<code className="px-1 py-0.5 bg-blue-500/10 rounded text-blue-300">!updatestats</code>{" "}{tr("in the progress channel.")}</span>
           </div>
         )}
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <p className="text-sm text-[#a1a1aa] w-full sm:w-auto sm:flex-1">
-            Track member combat power growth and manage profiles.
-          </p>
+          <p className="text-sm text-[#a1a1aa] w-full sm:w-auto sm:flex-1">{tr("Track member combat power growth and manage profiles.")}</p>
           <div className="relative w-36 sm:w-48">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#52525b]" />
             <input
               type="text"
               value={progressSearch}
               onChange={(e) => setProgressSearch(e.target.value)}
-              placeholder="Search members..."
+              placeholder={tr("Search members...")}
               className="w-full pl-8 pr-3 py-1.5 bg-[#18181b] border border-[#27272a] rounded-lg text-xs text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]"
             />
           </div>
@@ -1476,7 +1447,7 @@ function MembersViewContent() {
               >
                 {progressGuildFilter ? (() => {
                   const g = guilds.find(x => x.id === progressGuildFilter);
-                  if (!g) return <span>All Guilds</span>;
+                  if (!g) return <span>{tr("All Guilds")}</span>;
                   const c = guildColor(g.name);
                   return (
                     <span className="flex items-center gap-1.5">
@@ -1484,7 +1455,7 @@ function MembersViewContent() {
                       <span className={c.text}>{g.name}</span>
                     </span>
                   );
-                })() : <span>All Guilds</span>}
+                })() : <span>{tr("All Guilds")}</span>}
                 <ChevronDown className="w-3 h-3 ml-auto" />
               </button>
               {progressGuildOpen && (
@@ -1495,9 +1466,7 @@ function MembersViewContent() {
                       onClick={() => { setProgressGuildFilter(""); setProgressGuildOpen(false); localStorage.setItem(progressGuildKey, ""); }}
                       className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs transition ${!progressGuildFilter ? "bg-[#09090b] text-[#fafafa]" : "text-[#a1a1aa] hover:bg-[#09090b]"}`}
                     >
-                      <span className="w-3 h-3 rounded-full border border-[#3f3f46]" />
-                      All Guilds
-                    </button>
+                      <span className="w-3 h-3 rounded-full border border-[#3f3f46]" />{tr("All Guilds")}</button>
                     {guilds.map(g => {
                       const c = guildColor(g.name);
                       return (
@@ -1527,8 +1496,7 @@ function MembersViewContent() {
                 <span className="w-3 h-3 border-2 border-green-400/30 border-t-green-400 rounded-full animate-spin" />
               ) : (
                 <Megaphone className="w-3.5 h-3.5" />
-              )}
-              Demand<span className="hidden sm:inline"> Combat Power</span> Update<span className="hidden sm:inline"> Now</span>
+              )}{tr("Demand")}<span className="hidden sm:inline">{" "}{tr("Combat Power")}</span>{" "}{tr("Update")}<span className="hidden sm:inline">{" "}{tr("Now")}</span>
             </button>
           )}
           {/* Export button */}
@@ -1544,13 +1512,13 @@ function MembersViewContent() {
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#71717a] hover:text-[#d4d4d8] bg-[#18181b] border border-[#27272a] hover:border-[#3f3f46] transition"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export</span>
+              <span className="hidden sm:inline">{tr("Export")}</span>
             </button>
             {showExportPopover && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowExportPopover(false)} />
                 <div className="absolute right-0 top-full mt-1 z-50 w-56 bg-[#18181b] border border-[#27272a] rounded-xl shadow-2xl p-3 space-y-2">
-                  <span className="text-[11px] font-semibold text-[#71717a] uppercase tracking-wider">Export Guilds</span>
+                  <span className="text-[11px] font-semibold text-[#71717a] uppercase tracking-wider">{tr("Export Guilds")}</span>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1558,7 +1526,7 @@ function MembersViewContent() {
                       onChange={() => setExportSelectedGuilds(new Set())}
                       className="rounded"
                     />
-                    <span className="text-xs text-[#d4d4d8]">All Guilds</span>
+                    <span className="text-xs text-[#d4d4d8]">{tr("All Guilds")}</span>
                   </label>
                   {guilds.map(g => (
                     <label key={g.id} className="flex items-center gap-2 cursor-pointer">
@@ -1580,9 +1548,7 @@ function MembersViewContent() {
                   <button
                     onClick={handleExportMembers}
                     className="w-full px-3 py-1.5 rounded-lg bg-[#27272a] text-xs font-medium text-[#fafafa] hover:bg-[#3f3f46] transition"
-                  >
-                    Export Excel
-                  </button>
+                  >{tr("Export Excel")}</button>
                 </div>
               </>
             )}
@@ -1594,7 +1560,7 @@ function MembersViewContent() {
             ? sortedGuildGroups.filter(g => g.guild?.id === progressGuildFilter)
             : sortedGuildGroups).map(g => ({ ...g, members: g.members.filter(m => m.is_active !== false) })).filter(g => g.members.length > 0);
           return displayGroups.length === 0 ? (
-            <p className="text-sm text-[#52525b] text-center py-8">No members yet. Add members to start tracking CP.</p>
+            <p className="text-sm text-[#52525b] text-center py-8">{tr("No members yet. Add members to start tracking CP.")}</p>
           ) : (
             displayGroups.map((group, gi) => (
             <div key={group.guild?.id ?? "__noguild__"} className="bg-[#18181b] border border-[#27272a] rounded-xl overflow-hidden">
@@ -1605,13 +1571,13 @@ function MembersViewContent() {
                     {group.guild.name}
                   </span>
                 ) : (
-                  <span className="text-[11px] text-[#52525b] font-medium">No Guild</span>
+                  <span className="text-[11px] text-[#52525b] font-medium">{tr("No Guild")}</span>
                 )}
-                <span className="text-[11px] text-[#52525b]">{group.members.length} member{group.members.length !== 1 ? "s" : ""}</span>
+                <span className="text-[11px] text-[#52525b]">{trj("{length} member{v1}", { length: group.members.length, v1: group.members.length !== 1 ? "s" : "" })}</span>
                 {group.guild && (
                   <div className="flex items-center gap-0.5 ml-auto">
-                    <button onClick={() => moveGuildUp(group.guild!.id)} disabled={gi === 0} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title="Move up"><ChevronUp className="w-3.5 h-3.5" /></button>
-                    <button onClick={() => moveGuildDown(group.guild!.id)} disabled={gi === sortedGuildGroups.filter(g => g.guild).length - 1} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title="Move down"><ChevronDown className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => moveGuildUp(group.guild!.id)} disabled={gi === 0} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title={tr("Move up")}><ChevronUp className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => moveGuildDown(group.guild!.id)} disabled={gi === sortedGuildGroups.filter(g => g.guild).length - 1} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title={tr("Move down")}><ChevronDown className="w-3.5 h-3.5" /></button>
                   </div>
                 )}
               </div>
@@ -1621,46 +1587,46 @@ function MembersViewContent() {
                     <tr className="text-[11px] text-[#71717a] uppercase tracking-wider border-b border-[#27272a]/50">
                       <th className="text-left py-2.5 px-2 w-[50%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("name")}>
                         <span className="inline-flex items-center gap-1">
-                          <span className={sortColumn === "name" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>Member</span>
+                          <span className={sortColumn === "name" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>{tr("Member")}</span>
                           <span className="inline-block w-3 text-center">{sortColumn === "name" ? (sortDir === "asc" ? "▲" : "▼") : "⇅"}</span>
                         </span>
                       </th>
                       <th className="text-right py-2.5 px-2 w-[9%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("cp")}>
                         <span className="inline-flex items-center gap-1 justify-end">
-                          <span className={sortColumn === "cp" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>Current CP</span>
+                          <span className={sortColumn === "cp" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>{tr("Current CP")}</span>
                           <span className="inline-block w-3 text-center">{sortColumn === "cp" ? (sortDir === "asc" ? "▲" : "▼") : "⇅"}</span>
                         </span>
                       </th>
-                      <th className="text-center py-2.5 px-1 w-[7%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("weekly")} title="Weekly performance">
+                      <th className="text-center py-2.5 px-1 w-[7%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("weekly")} title={tr("Weekly performance")}>
                         <span className="inline-flex items-center gap-1 justify-center">
-                          <span className={sortColumn === "weekly" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>Weekly Attendance</span>
-                          {guildTotalsError && <span className="text-[10px] text-amber-400" title="Guild totals failed to load">⚠</span>}
+                          <span className={sortColumn === "weekly" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>{tr("Weekly Attendance")}</span>
+                          {guildTotalsError && <span className="text-[10px] text-amber-400" title={tr("Guild totals failed to load")}>⚠</span>}
                           <span className="inline-block w-3 text-center">{sortColumn === "weekly" ? (sortDir === "asc" ? "▲" : "▼") : "⇅"}</span>
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setShowWeeklyFraction(f => !f); }}
                             className="ml-1 text-[11px] text-[#52525b] hover:text-[#a1a1aa] transition leading-none"
-                            title={showWeeklyFraction ? "Show percentage" : "Show fraction"}
+                            title={showWeeklyFraction ? tr("Show percentage") : tr("Show fraction")}
                           >
                             {showWeeklyFraction ? "⅞" : "%"}
                           </button>
                         </span>
                       </th>
-                      <th className="text-right py-2.5 px-2 w-[7%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("growth")} title="30d CP growth">
+                      <th className="text-right py-2.5 px-2 w-[7%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("growth")} title={tr("30d CP growth")}>
                         <span className="inline-flex items-center gap-1 justify-end">
-                          <span className={sortColumn === "growth" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>30d Growth</span>
+                          <span className={sortColumn === "growth" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>{tr("30d Growth")}</span>
                           <span className="inline-block w-3 text-center">{sortColumn === "growth" ? (sortDir === "asc" ? "▲" : "▼") : "⇅"}</span>
                         </span>
                       </th>
-                      <th className="text-center py-2.5 px-1 w-[7%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("score")} title="Sort by performance score">
+                      <th className="text-center py-2.5 px-1 w-[7%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("score")} title={tr("Sort by performance score")}>
                         <span className="inline-flex items-center gap-1 justify-center">
-                          <span className={sortColumn === "score" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>Score</span>
+                          <span className={sortColumn === "score" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>{tr("Score")}</span>
                           <span className="inline-block w-3 text-center">{sortColumn === "score" ? (sortDir === "asc" ? "▲" : "▼") : "⇅"}</span>
                         </span>
                       </th>
-                      <th className="text-center py-2.5 px-2 w-[5%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("status")} title="Sort by CP status">
+                      <th className="text-center py-2.5 px-2 w-[5%] cursor-pointer select-none hover:bg-[#27272a]/30 transition group" onClick={() => toggleSort("status")} title={tr("Sort by CP status")}>
                         <span className="inline-flex items-center gap-1 justify-center">
-                          <span className={sortColumn === "status" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>Status</span>
+                          <span className={sortColumn === "status" ? "text-[#fafafa]" : "group-hover:text-[#a1a1aa]"}>{tr("Status")}</span>
                           <span className="inline-block w-3 text-center">{sortColumn === "status" ? (sortDir === "asc" ? "▲" : "▼") : "⇅"}</span>
                         </span>
                       </th>
@@ -1774,19 +1740,19 @@ function MembersViewContent() {
                           {(() => {
                             const updatedAt = mergedStats[m.id]?.cpUpdatedAt;
                             if (!updatedAt && m.combat_power == null) {
-                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#3f3f46]" title="CP not set" />;
+                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#3f3f46]" title={tr("CP not set")} />;
                             }
                             if (!updatedAt && m.combat_power != null) {
-                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#52525b]" title="CP set but never updated" />;
+                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#52525b]" title={tr("CP set but never updated")} />;
                             }
                             const daysAgo = (Date.now() - new Date(updatedAt!).getTime()) / (1000 * 60 * 60 * 24);
                             if (daysAgo <= 7) {
-                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]" title={`Updated ${Math.round(daysAgo)}d ago`} />;
+                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]" title={tr("Updated {daysAgo}d ago", { daysAgo: Math.round(daysAgo) })} />;
                             }
                             if (daysAgo <= 14) {
-                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]" title={`Updated ${Math.round(daysAgo)}d ago`} />;
+                              return <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]" title={tr("Updated {daysAgo}d ago", { daysAgo: Math.round(daysAgo) })} />;
                             }
-                            return <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]" title={`Updated ${Math.round(daysAgo)}d ago`} />;
+                            return <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]" title={tr("Updated {daysAgo}d ago", { daysAgo: Math.round(daysAgo) })} />;
                           })()}
                           </Link>
                         </td>
@@ -1797,19 +1763,15 @@ function MembersViewContent() {
                                 type="button"
                                 onClick={() => openHistory(m)}
                                 className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#09090b] border border-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] transition whitespace-nowrap"
-                                title="View CP history & profile"
+                                title={tr("View CP history & profile")}
                               >
-                                <Clock className="w-3 h-3 shrink-0" />
-                                History
-                              </button>
+                                <Clock className="w-3 h-3 shrink-0" />{tr("History")}</button>
                               <button
                                 type="button"
                                 onClick={() => openCpModal(m)}
                                 className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-[#09090b] border border-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#52525b] transition whitespace-nowrap"
                               >
-                                <Calendar className="w-3 h-3 shrink-0" />
-                                Add CP
-                              </button>
+                                <Calendar className="w-3 h-3 shrink-0" />{tr("Add CP")}</button>
                             </div>
                           </td>
                         )}
@@ -1823,8 +1785,7 @@ function MembersViewContent() {
           )));
         })()}
 
-        <p className="text-[11px] text-[#52525b] text-center">
-          Members update their CP via Discord using <code className="px-1 py-0.5 bg-[#18181b] rounded text-[#a1a1aa]">!updatestats PlayerName CP</code>
+        <p className="text-[11px] text-[#52525b] text-center">{tr("Members update their CP via Discord using")}{" "}<code className="px-1 py-0.5 bg-[#18181b] rounded text-[#a1a1aa]">!updatestats PlayerName CP</code>
         </p>
 
         {/* ── Backdated CP Update Modal ── */}
@@ -1833,7 +1794,7 @@ function MembersViewContent() {
             <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
               <div className="flex items-center gap-2 mb-4">
                 <Clock className="w-4 h-4 text-amber-400" />
-                <h3 className="text-sm font-semibold text-[#fafafa]">Backdated CP Update</h3>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Backdated CP Update")}</h3>
                 <button onClick={() => setCpModalMember(null)} className="ml-auto p-1 rounded text-[#52525b] hover:text-[#fafafa] transition">
                   <X className="w-4 h-4" />
                 </button>
@@ -1841,12 +1802,12 @@ function MembersViewContent() {
 
               <div className="space-y-3">
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider block mb-1">Member</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider block mb-1">{tr("Member")}</label>
                   <p className="text-sm text-[#fafafa] font-medium">{cpModalMember.name}</p>
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider block mb-1">Combat Power</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider block mb-1">{tr("Combat Power")}</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1855,14 +1816,14 @@ function MembersViewContent() {
                     onKeyDown={(e) => { if (e.key === "Enter") handleBackdatedCpSubmit(); }}
                     onFocus={() => setCpModalFocused(true)}
                     onBlur={() => setCpModalFocused(false)}
-                    placeholder="e.g. 12,500"
+                    placeholder={tr("e.g. 12,500")}
                     className="w-full px-3 py-2 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
                     autoFocus
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider block mb-1">Date (past week)</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider block mb-1">{tr("Date (past week)")}</label>
                   <input
                     type="date"
                     value={cpModalDate}
@@ -1871,7 +1832,7 @@ function MembersViewContent() {
                     max={new Date().toISOString().slice(0, 10)}
                     className="w-full px-3 py-2 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] focus:outline-none focus:border-[#52525b] [color-scheme:dark]"
                   />
-                  <p className="text-[11px] text-[#52525b] mt-1">You can update CP anytime — no weekly limit.</p>
+                  <p className="text-[11px] text-[#52525b] mt-1">{tr("You can update CP anytime — no weekly limit.")}</p>
                 </div>
 
                 {cpModalError && (
@@ -1883,9 +1844,7 @@ function MembersViewContent() {
                     type="button"
                     onClick={() => setCpModalMember(null)}
                     className="flex-1 px-3 py-2 rounded-lg bg-[#27272a] text-[#a1a1aa] text-xs font-medium hover:bg-[#3f3f46] transition"
-                  >
-                    Cancel
-                  </button>
+                  >{tr("Cancel")}</button>
                   <button
                     type="button"
                     onClick={handleBackdatedCpSubmit}
@@ -1896,9 +1855,7 @@ function MembersViewContent() {
                       <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
                       <Check className="w-3.5 h-3.5" />
-                    )}
-                    Save Update
-                  </button>
+                    )}{tr("Save Update")}</button>
                 </div>
               </div>
             </div>
@@ -1911,7 +1868,7 @@ function MembersViewContent() {
             <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 w-full max-w-md mx-4 max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
               <div className="flex items-center gap-2 mb-4 shrink-0">
                 <Clock className="w-4 h-4 text-blue-400" />
-                <h3 className="text-sm font-semibold text-[#fafafa]">{historyMember.name} — CP History</h3>
+                <h3 className="text-sm font-semibold text-[#fafafa]">{trj("{name} — CP History", { name: historyMember.name })}</h3>
                 <button onClick={() => { setHistoryMember(null); setEditingHistoryId(null); setDeletingHistoryId(null); }} className="ml-auto p-1 rounded text-[#52525b] hover:text-[#fafafa] transition">
                   <X className="w-4 h-4" />
                 </button>
@@ -1922,7 +1879,7 @@ function MembersViewContent() {
                   <Loader2 className="w-5 h-5 text-[#52525b] animate-spin" />
                 </div>
               ) : historyData.length === 0 ? (
-                <p className="text-sm text-[#52525b] text-center py-8">No CP history yet.</p>
+                <p className="text-sm text-[#52525b] text-center py-8">{tr("No CP history yet.")}</p>
               ) : (
                 <div className="overflow-y-auto flex-1 -mx-2 px-2 space-y-1">
                   {historyData.map((entry) => (
@@ -1945,8 +1902,8 @@ function MembersViewContent() {
                               className="w-24 px-2 py-1 bg-[#18181b] border border-[#52525b] rounded text-xs text-[#fafafa] text-right focus:outline-none focus:border-[#a1a1aa]"
                               autoFocus
                             />
-                            <button onClick={() => handleHistoryEdit(entry.id)} className="px-2 py-1 rounded text-[11px] bg-green-600 text-white hover:bg-green-500 transition">Save</button>
-                            <button onClick={() => setEditingHistoryId(null)} className="px-2 py-1 rounded text-[11px] bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] transition">Cancel</button>
+                            <button onClick={() => handleHistoryEdit(entry.id)} className="px-2 py-1 rounded text-[11px] bg-green-600 text-white hover:bg-green-500 transition">{tr("Save")}</button>
+                            <button onClick={() => setEditingHistoryId(null)} className="px-2 py-1 rounded text-[11px] bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] transition">{tr("Cancel")}</button>
                           </div>
                         ) : (
                           <p className="text-sm text-[#fafafa] mt-0.5">
@@ -1962,23 +1919,23 @@ function MembersViewContent() {
                       </div>
                       {deletingHistoryId === entry.id ? (
                         <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-[11px] text-red-400">Delete?</span>
-                          <button onClick={() => handleHistoryDelete(entry.id)} className="px-1.5 py-0.5 rounded text-[11px] bg-red-600 text-white hover:bg-red-500 transition">Yes</button>
-                          <button onClick={() => setDeletingHistoryId(null)} className="px-1.5 py-0.5 rounded text-[11px] bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] transition">No</button>
+                          <span className="text-[11px] text-red-400">{tr("Delete?")}</span>
+                          <button onClick={() => handleHistoryDelete(entry.id)} className="px-1.5 py-0.5 rounded text-[11px] bg-red-600 text-white hover:bg-red-500 transition">{tr("Yes")}</button>
+                          <button onClick={() => setDeletingHistoryId(null)} className="px-1.5 py-0.5 rounded text-[11px] bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] transition">{tr("No")}</button>
                         </div>
                       ) : (
                         <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition">
                           <button
                             onClick={() => { setEditingHistoryId(entry.id); setEditingHistoryCp(entry.new_cp.toString()); }}
                             className="p-1 rounded text-[#52525b] hover:text-[#fafafa] hover:bg-[#27272a] transition"
-                            title="Edit CP"
+                            title={tr("Edit CP")}
                           >
                             <Pencil className="w-3 h-3" />
                           </button>
                           <button
                             onClick={() => setDeletingHistoryId(entry.id)}
                             className="p-1 rounded text-[#52525b] hover:text-red-400 hover:bg-[#27272a] transition"
-                            title="Delete entry"
+                            title={tr("Delete entry")}
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -2000,7 +1957,7 @@ function MembersViewContent() {
           <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 w-full max-w-md mx-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-2 mb-4">
               <Megaphone className="w-4 h-4 text-green-400" />
-              <h3 className="text-sm font-semibold text-[#fafafa]">Demand Combat Power Update</h3>
+              <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Demand Combat Power Update")}</h3>
               <button onClick={cancelDemandConfirm} className="ml-auto p-1 rounded text-[#52525b] hover:text-[#fafafa] transition">
                 <X className="w-4 h-4" />
               </button>
@@ -2015,7 +1972,7 @@ function MembersViewContent() {
                 {/* Discord servers with progress channel — click to toggle */}
                 {discordConfigs.filter((c: any) => c.progress_channel_id).length > 0 && (
                   <div className="mb-3">
-                    <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-1.5">Click to toggle — will create threads in:</p>
+                    <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-1.5">{tr("Click to toggle — will create threads in:")}</p>
                     {discordConfigs.filter((c: any) => c.progress_channel_id).map((c: any) => {
                       const isExcluded = excludedDiscordConfigIds.has(c.progress_channel_id);
                       return (
@@ -2036,7 +1993,7 @@ function MembersViewContent() {
                           ) : (
                             <CheckCircle className="w-3.5 h-3.5 text-green-400 shrink-0" />
                           )}
-                          <span className={isExcluded ? "text-[#52525b] line-through" : "text-[#fafafa]"}>{c.label || "Unknown"}</span>
+                          <span className={isExcluded ? "text-[#52525b] line-through" : "text-[#fafafa]"}>{c.label || tr("Unknown")}</span>
                           {c.notification_prefix && <span className="text-[11px] text-[#52525b]">({c.notification_prefix})</span>}
                         </button>
                       );
@@ -2048,20 +2005,16 @@ function MembersViewContent() {
                 {discordConfigs.filter((c: any) => !c.progress_channel_id).length > 0 && (
                   <div className="mb-3 bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
                     <p className="text-[11px] text-amber-400 font-medium uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      No progress channel:
-                    </p>
+                      <AlertTriangle className="w-3.5 h-3.5" />{tr("No progress channel:")}</p>
                     {discordConfigs.filter((c: any) => !c.progress_channel_id).map((c: any) => (
-                      <div key={c.id} className="text-xs text-amber-300/80 py-0.5">
-                        • {c.label || "Unknown Discord server"} — use <code className="px-1 py-0.5 bg-amber-500/10 rounded text-[11px] text-amber-300">!progresshere</code> in their Discord
-                      </div>
+                      <div key={c.id} className="text-xs text-amber-300/80 py-0.5">{trj("• {label} — use", { label: c.label || tr("Unknown Discord server") })}{" "}<code className="px-1 py-0.5 bg-amber-500/10 rounded text-[11px] text-amber-300">!progresshere</code>{" "}{tr("in their Discord")}</div>
                     ))}
-                    <p className="text-[11px] text-amber-400/60 mt-1.5">These servers need a progress channel configured to receive threads.</p>
+                    <p className="text-[11px] text-amber-400/60 mt-1.5">{tr("These servers need a progress channel configured to receive threads.")}</p>
                   </div>
                 )}
 
                 {discordConfigs.length === 0 && (
-                  <p className="text-sm text-[#52525b] py-3 text-center">No Discord servers linked to this RaidScout server.</p>
+                  <p className="text-sm text-[#52525b] py-3 text-center">{tr("No Discord servers linked to this RaidScout server.")}</p>
                 )}
 
                 <div className="flex items-center gap-2 mt-3">
@@ -2070,7 +2023,7 @@ function MembersViewContent() {
                     value={demandConfirmText}
                     onChange={(e) => setDemandConfirmText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && demandConfirmText.toLowerCase() === "confirm") executeDemandCpUpdate(); if (e.key === "Escape") cancelDemandConfirm(); }}
-                    placeholder="Type 'confirm' to proceed"
+                    placeholder={tr("Type 'confirm' to proceed")}
                     autoFocus
                     className="flex-1 px-3 py-1.5 bg-[#09090b] border border-[#27272a] rounded-lg text-xs text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#fafafa]"
                   />
@@ -2084,9 +2037,7 @@ function MembersViewContent() {
                       <span className="w-3 h-3 border-2 border-green-400/30 border-t-green-400 rounded-full animate-spin" />
                     ) : (
                       <Megaphone className="w-3.5 h-3.5" />
-                    )}
-                    Confirm
-                  </button>
+                    )}{tr("Confirm")}</button>
                 </div>
               </>
             )}
@@ -2100,21 +2051,19 @@ function MembersViewContent() {
         {/* Class list management */}
         <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4">
           <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2 mb-3">
-            <Tag className="w-4 h-4 text-[#a1a1aa]" />
-            Class List
-            {classes.length > 0 && (
+            <Tag className="w-4 h-4 text-[#a1a1aa]" />{tr("Class List")}{classes.length > 0 && (
               <button
                 onClick={() => setShowClassCreator(v => !v)}
                 className="ml-auto text-[11px] text-[#52525b] hover:text-[#a1a1aa] transition flex items-center gap-1"
               >
                 {showClassCreator ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                {showClassCreator ? "Hide creator" : "Add class"}
+                {showClassCreator ? tr("Hide creator") : tr("Add class")}
               </button>
             )}
           </h3>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             {classes.length === 0 ? (
-              <p className="text-sm text-[#52525b]">No classes defined yet. Add classes like Tank, Healer, DPS to organize members.</p>
+              <p className="text-sm text-[#52525b]">{tr("No classes defined yet. Add classes like Tank, Healer, DPS to organize members.")}</p>
             ) : (
               classes.map(c => {
                 const IconComp = getClassIcon(classIcons[c] || "Sword");
@@ -2133,7 +2082,7 @@ function MembersViewContent() {
           <>
           <div className="flex items-center gap-2 mb-3">
             <div className="relative">
-              <button className="px-2.5 py-2 bg-[#09090b] border border-[#27272a] rounded-lg hover:border-[#52525b] transition" title="Pick icon" style={{ color: newClassColor }}>
+              <button className="px-2.5 py-2 bg-[#09090b] border border-[#27272a] rounded-lg hover:border-[#52525b] transition" title={tr("Pick icon")} style={{ color: newClassColor }}>
                 {(() => { const IIcon = getClassIcon(newClassIcon); return <IIcon className="w-4 h-4" />; })()}
               </button>
             </div>
@@ -2151,7 +2100,7 @@ function MembersViewContent() {
             </div>
           </div>
           <div className="flex items-center gap-1.5 mb-3">
-            <span className="text-[11px] text-[#52525b]">Color:</span>
+            <span className="text-[11px] text-[#52525b]">{tr("Color:")}</span>
             {CLASS_COLORS.map(color => {
               const used = Object.values(classColors).includes(color) && newClassColor !== color;
               return (
@@ -2161,7 +2110,7 @@ function MembersViewContent() {
                   disabled={used}
                   className={`w-5 h-5 rounded-full border-2 transition ${used ? "opacity-20 cursor-not-allowed" : newClassColor === color ? "border-[#fafafa] scale-110" : "border-transparent hover:scale-105"}`}
                   style={{ backgroundColor: color }}
-                  title={used ? `${color} (in use)` : color}
+                  title={used ? tr("{color} (in use)", { color }) : color}
                 />
               );
             })}
@@ -2172,7 +2121,7 @@ function MembersViewContent() {
               value={newClassName}
               onChange={(e) => setNewClassName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddClass())}
-              placeholder="e.g. Tank, Healer, DPS"
+              placeholder={tr("e.g. Tank, Healer, DPS")}
               className="flex-1 px-3 py-2 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b]"
             />
             <button onClick={handleAddClass} disabled={!newClassName.trim()} className="px-3 py-2 bg-[#fafafa] text-[#09090b] rounded-lg text-sm font-medium hover:bg-[#e4e4e7] transition disabled:opacity-50">
@@ -2187,9 +2136,7 @@ function MembersViewContent() {
         <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#a1a1aa]" />
-              Assign Classes to Members
-            </h3>
+              <Users className="w-4 h-4 text-[#a1a1aa]" />{tr("Assign Classes to Members")}</h3>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-2">
                 {classSearchOpen ? (
@@ -2200,13 +2147,13 @@ function MembersViewContent() {
                       type="text"
                       value={classSearch}
                       onChange={(e) => setClassSearch(e.target.value)}
-                      placeholder="Search members..."
+                      placeholder={tr("Search members...")}
                       className="w-full pl-8 pr-3 py-1.5 bg-[#18181b] border border-[#27272a] rounded-lg text-xs text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#52525b] animate-slide-up"
                       autoFocus
                     />
                   </div>
                 ) : (
-                  <button onClick={() => setClassSearchOpen(true)} className="ml-auto p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition" title="Search">
+                  <button onClick={() => setClassSearchOpen(true)} className="ml-auto p-1 rounded text-[#71717a] hover:text-[#fafafa] hover:bg-[#27272a] transition" title={tr("Search")}>
                     <Search className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -2218,10 +2165,10 @@ function MembersViewContent() {
                   >
                     {classAssignGuildFilter ? (() => {
                       const g = guilds.find(x => x.id === classAssignGuildFilter);
-                      if (!g) return <span>Filter By Guild</span>;
+                      if (!g) return <span>{tr("Filter By Guild")}</span>;
                       const c = guildColor(g.name);
                       return <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${c.text}`}><Shield className="w-2.5 h-2.5" />{g.name}</span>;
-                    })() : <span>Filter By Guild</span>}
+                    })() : <span>{tr("Filter By Guild")}</span>}
                     <ChevronDown className="w-3 h-3" />
                   </button>
                   {classAssignGuildOpen && (
@@ -2232,9 +2179,7 @@ function MembersViewContent() {
                           onClick={() => { setClassAssignGuildFilter(""); setClassAssignGuildOpen(false); localStorage.setItem(classAssignGuildKey, ""); }}
                           className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs transition ${!classAssignGuildFilter ? "bg-[#09090b] text-[#fafafa]" : "text-[#a1a1aa] hover:bg-[#09090b]"}`}
                         >
-                          <span className="w-3 h-3 rounded-full border border-[#3f3f46]" />
-                          All Guilds
-                        </button>
+                          <span className="w-3 h-3 rounded-full border border-[#3f3f46]" />{tr("All Guilds")}</button>
                         {guilds.map(g => {
                           const c = guildColor(g.name);
                           return (
@@ -2257,9 +2202,9 @@ function MembersViewContent() {
             </div>
           </div>
           {members.length === 0 ? (
-            <p className="text-sm text-[#52525b] text-center py-6">No members yet. Add members first, then assign classes here.</p>
+            <p className="text-sm text-[#52525b] text-center py-6">{tr("No members yet. Add members first, then assign classes here.")}</p>
           ) : classes.length === 0 ? (
-            <p className="text-sm text-[#52525b] text-center py-6">Add classes above first, then assign them to members here.</p>
+            <p className="text-sm text-[#52525b] text-center py-6">{tr("Add classes above first, then assign them to members here.")}</p>
           ) : (
             <div className="space-y-3">
               {sortedGuildGroups
@@ -2279,13 +2224,13 @@ function MembersViewContent() {
                           {group.guild.name}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[#52525b] font-medium">No Guild</span>
+                        <span className="text-[11px] text-[#52525b] font-medium">{tr("No Guild")}</span>
                       )}
-                      <span className="text-[11px] text-[#52525b]">{filtered.length} member{filtered.length !== 1 ? "s" : ""}</span>
+                      <span className="text-[11px] text-[#52525b]">{trj("{length} member{v1}", { length: filtered.length, v1: filtered.length !== 1 ? "s" : "" })}</span>
                       {group.guild && (
                         <div className="flex items-center gap-0.5 ml-auto">
-                          <button onClick={() => moveGuildUp(group.guild!.id)} disabled={gi === 0} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title="Move up"><ChevronUp className="w-3 h-3" /></button>
-                          <button onClick={() => moveGuildDown(group.guild!.id)} disabled={gi === sortedGuildGroups.filter(g => g.guild).length - 1} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title="Move down"><ChevronDown className="w-3 h-3" /></button>
+                          <button onClick={() => moveGuildUp(group.guild!.id)} disabled={gi === 0} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title={tr("Move up")}><ChevronUp className="w-3 h-3" /></button>
+                          <button onClick={() => moveGuildDown(group.guild!.id)} disabled={gi === sortedGuildGroups.filter(g => g.guild).length - 1} className="p-0.5 rounded text-[#52525b] hover:text-[#fafafa] disabled:opacity-20 transition" title={tr("Move down")}><ChevronDown className="w-3 h-3" /></button>
                         </div>
                       )}
                     </div>
@@ -2341,7 +2286,7 @@ function MembersViewContent() {
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Search members..."
+              placeholder={tr("Search members...")}
               className="w-full pl-10 pr-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] text-sm placeholder-[#71717a] focus:outline-none focus:ring-2 focus:ring-[#52525b] focus:border-transparent transition"
             />
             {searchText && (
@@ -2355,16 +2300,12 @@ function MembersViewContent() {
               onClick={() => setSortMode("guild")}
               className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition ${sortMode === "guild" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}
             >
-              <Shield className="w-3 h-3 inline mr-1" />
-              By Guild
-            </button>
+              <Shield className="w-3 h-3 inline mr-1" />{tr("By Guild")}</button>
             <button
               onClick={() => setSortMode("class")}
               className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition ${sortMode === "class" ? "bg-[#27272a] text-[#fafafa]" : "text-[#71717a] hover:text-[#d4d4d8]"}`}
             >
-              <Tag className="w-3 h-3 inline mr-1" />
-              By Class
-            </button>
+              <Tag className="w-3 h-3 inline mr-1" />{tr("By Class")}</button>
           </div>
           {/* Export button */}
           <div className="relative">
@@ -2374,13 +2315,13 @@ function MembersViewContent() {
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-[#71717a] hover:text-[#d4d4d8] bg-[#18181b] border border-[#27272a] hover:border-[#3f3f46] transition"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export</span>
+              <span className="hidden sm:inline">{tr("Export")}</span>
             </button>
             {showExportPopover && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowExportPopover(false)} />
                 <div className="absolute right-0 top-full mt-1 z-50 w-56 bg-[#18181b] border border-[#27272a] rounded-xl shadow-2xl p-3 space-y-2">
-                  <span className="text-[11px] font-semibold text-[#71717a] uppercase tracking-wider">Export Guilds</span>
+                  <span className="text-[11px] font-semibold text-[#71717a] uppercase tracking-wider">{tr("Export Guilds")}</span>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -2388,7 +2329,7 @@ function MembersViewContent() {
                       onChange={() => setExportSelectedGuilds(new Set())}
                       className="rounded"
                     />
-                    <span className="text-xs text-[#d4d4d8]">All Guilds</span>
+                    <span className="text-xs text-[#d4d4d8]">{tr("All Guilds")}</span>
                   </label>
                   {guilds.map(g => (
                     <label key={g.id} className="flex items-center gap-2 cursor-pointer">
@@ -2410,9 +2351,7 @@ function MembersViewContent() {
                   <button
                     onClick={handleExportMembers}
                     className="w-full px-3 py-1.5 rounded-lg bg-[#27272a] text-xs font-medium text-[#fafafa] hover:bg-[#3f3f46] transition"
-                  >
-                    Export Excel
-                  </button>
+                  >{tr("Export Excel")}</button>
                 </div>
               </>
             )}
@@ -2425,7 +2364,7 @@ function MembersViewContent() {
         members.length === 0 ? (
         <div className="text-center py-12">
           <Users className="w-10 h-10 text-[#3f3f46] mx-auto mb-2" />
-          <p className="text-[#71717a] text-sm">No members yet</p>
+          <p className="text-[#71717a] text-sm">{tr("No members yet")}</p>
         </div>
       ) : (
         <>
@@ -2457,7 +2396,7 @@ function MembersViewContent() {
                       const groupKey = isClassGroup ? (group as typeof classGroups[number]).className ?? "unassigned" : (group as typeof guildGroups[number]).guild?.id ?? "noguild";
                       const groupLabel = isClassGroup
                         ? ((group as typeof classGroups[number]).className ?? "Unassigned")
-                        : ((group as typeof guildGroups[number]).guild?.name ?? "No Guild");
+                        : ((group as typeof guildGroups[number]).guild?.name ?? tr("No Guild"));
                       const members = isClassGroup ? (group as typeof classGroups[number]).members : (group as typeof guildGroups[number]).members;
                       return (
                         <div key={groupKey} className="flex-1 min-w-0">
@@ -2486,13 +2425,11 @@ function MembersViewContent() {
                                     {group.guild.name}
                                   </span>
                                 ) : (
-                                  <span className="text-[#71717a]">No Guild</span>
+                                  <span className="text-[#71717a]">{tr("No Guild")}</span>
                                 )}
                               </>
                             )}
-                            <span className="text-[#52525b] font-normal normal-case text-[11px]">
-                              {members.length} member{members.length !== 1 ? "s" : ""}
-                            </span>
+                            <span className="text-[#52525b] font-normal normal-case text-[11px]">{trj("{length} member{v1}", { length: members.length, v1: members.length !== 1 ? "s" : "" })}</span>
                           </h3>
                           <div className="space-y-1">
                             {(() => [...members].sort((a, b) => (a.is_active === false ? 1 : 0) - (b.is_active === false ? 1 : 0)))().map((member, idx) => (
@@ -2531,12 +2468,12 @@ function MembersViewContent() {
                             <Link to={`/members/${member.id}`} className="text-[#fafafa] text-sm font-medium truncate hover:text-[#e4e4e7] transition">{member.name}</Link>
                             {(member as any).user_id && (
                               <>
-                                <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded font-medium shrink-0" title="Claimed member">Claimed</span>
+                                <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded font-medium shrink-0" title={tr("Claimed member")}>{tr("Claimed")}</span>
                                 {isStaff && (
                                   <button
                                     onClick={(e) => { e.stopPropagation(); e.preventDefault(); setUnlinkId(member.id); setUnlinkConfirmName(""); }}
                                     className="text-[11px] text-[#52525b] hover:text-red-400 transition shrink-0 sm:opacity-0 group-hover:opacity-100"
-                                    title="Unlink this member from their claimed user"
+                                    title={tr("Unlink this member from their claimed user")}
                                   >
                                     <X className="w-3 h-3" />
                                   </button>
@@ -2549,13 +2486,13 @@ function MembersViewContent() {
                         {editingId !== member.id && canManageRaidMembers && (
                           <>
                             {/* Desktop: inline buttons */}
-                            <button onClick={() => startEdit(member)} className="hidden sm:inline-flex p-1.5 text-[#71717a] hover:text-[#fafafa] transition rounded shrink-0 sm:opacity-0 group-hover:opacity-100" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => startEdit(member)} className="hidden sm:inline-flex p-1.5 text-[#71717a] hover:text-[#fafafa] transition rounded shrink-0 sm:opacity-0 group-hover:opacity-100" title={tr("Edit")}><Pencil className="w-3.5 h-3.5" /></button>
                             {/* Mobile: more button → dropdown */}
                             <div className="relative sm:hidden shrink-0">
                               <button
                                 onClick={(e) => { e.stopPropagation(); setActionMenuMember(actionMenuMember === member.id ? null : member.id); }}
                                 className="p-1.5 text-[#71717a] hover:text-[#fafafa] transition rounded"
-                                title="Actions"
+                                title={tr("Actions")}
                               >
                                 <MoreHorizontal className="w-3.5 h-3.5" />
                               </button>
@@ -2567,8 +2504,7 @@ function MembersViewContent() {
                                       onClick={() => { setActionMenuMember(null); startEdit(member); }}
                                       className="flex items-center gap-2 w-full px-3 py-2 text-xs text-[#d4d4d8] hover:bg-[#09090b] transition"
                                     >
-                                      <Pencil className="w-3.5 h-3.5" /> Edit Name
-                                    </button>
+                                      <Pencil className="w-3.5 h-3.5" />{" "}{tr("Edit Name")}</button>
                                     <button
                                       onClick={async () => {
                                         setActionMenuMember(null);
@@ -2578,19 +2514,18 @@ function MembersViewContent() {
                                           writeAuditEntry({ action: AuditAction.MEMBER_ACTIVE_TOGGLE, server_id: serverId!, target_id: member.id, details: { member_name: member.name, is_active: newActive } });
                                           invalidate();
                                         } catch (err: any) {
-                                          setToast({ type: "error", message: err?.message || "Failed to update member" });
+                                          setToast({ type: "error", message: err?.message || tr("Failed to update member") });
                                         }
                                       }}
                                       className="flex items-center gap-2 w-full px-3 py-2 text-xs text-[#d4d4d8] hover:bg-[#09090b] transition"
                                     >
-                                      <EyeOff className="w-3.5 h-3.5" /> {member.is_active === false ? "Enable" : "Disable"}
+                                      <EyeOff className="w-3.5 h-3.5" /> {member.is_active === false ? tr("Enable") : tr("Disable")}
                                     </button>
                                     <button
                                       onClick={() => { setActionMenuMember(null); setDeleteId(member.id); setDeleteConfirmName(""); }}
                                       className="flex items-center gap-2 w-full px-3 py-2 text-xs text-red-400 hover:bg-[#09090b] transition"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" /> Delete
-                                    </button>
+                                      <Trash2 className="w-3.5 h-3.5" />{" "}{tr("Delete")}</button>
                                   </div>
                                 </>
                               )}
@@ -2606,12 +2541,12 @@ function MembersViewContent() {
                               const oldName = guilds.find(g => g.id === member.guild_id)?.name || "(none)";
                               const newName = guilds.find(g => g.id === gid)?.name || "(none)";
                               try { await setMemberGuild(member.id, gid, member.name, oldName, newName); invalidate(); } catch (err: any) {
-                                setToast({ type: "error", message: err?.message || "Failed to change guild" });
+                                setToast({ type: "error", message: err?.message || tr("Failed to change guild") });
                               }
                             }}
                             className="bg-[#18181b] border border-[#27272a] rounded px-1.5 py-1 text-[11px] sm:text-xs text-[#a1a1aa] outline-none focus:border-[#52525b] transition max-w-[100px] truncate shrink-0"
                           >
-                            <option value="">No guild</option>
+                            <option value="">{tr("No guild")}</option>
                             {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                           </select>
                         )}
@@ -2625,11 +2560,11 @@ function MembersViewContent() {
                                 writeAuditEntry({ action: AuditAction.MEMBER_ACTIVE_TOGGLE, server_id: serverId!, target_id: member.id, details: { member_name: member.name, is_active: newActive } });
                                 invalidate();
                               } catch (err: any) {
-                                setToast({ type: "error", message: err?.message || "Failed to update member" });
+                                setToast({ type: "error", message: err?.message || tr("Failed to update member") });
                               }
                             }}
                             className="hidden sm:inline-flex shrink-0 sm:opacity-0 group-hover:opacity-100 transition-opacity"
-                            title={member.is_active === false ? "Enable member" : "Disable member"}
+                            title={member.is_active === false ? tr("Enable member") : tr("Disable member")}
                           >
                             <div className={`w-8 h-4.5 rounded-full relative transition-colors ${member.is_active === false ? 'bg-[#27272a]' : 'bg-green-500/60'}`}>
                               <div className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white shadow transition-all ${member.is_active === false ? 'left-0.5' : 'left-4'}`} />
@@ -2638,7 +2573,7 @@ function MembersViewContent() {
                         )}
 
                         {editingId !== member.id && canManageRaidMembers && (
-                          <button onClick={() => { setDeleteId(member.id); setDeleteConfirmName(""); }} className="hidden sm:inline-flex p-1.5 text-[#71717a] hover:text-red-400 transition rounded shrink-0" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => { setDeleteId(member.id); setDeleteConfirmName(""); }} className="hidden sm:inline-flex p-1.5 text-[#71717a] hover:text-red-400 transition rounded shrink-0" title={tr("Delete")}><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                       </div>
                             ))}
@@ -2669,18 +2604,13 @@ function MembersViewContent() {
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-md shadow-2xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between p-4 border-b border-[#27272a] shrink-0">
               <h2 className="text-lg font-bold text-[#fafafa] flex items-center gap-2">
-                <Upload className="w-5 h-5 text-[#a1a1aa]" />
-                Bulk Add Members
-              </h2>
+                <Upload className="w-5 h-5 text-[#a1a1aa]" />{tr("Bulk Add Members")}</h2>
               <button onClick={() => { setShowBulkModal(false); setBulkNames(""); }} className="text-[#a1a1aa] hover:text-[#fafafa] transition p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="overflow-y-auto p-4 space-y-4 flex-1">
-              <p className="text-[#a1a1aa] text-xs">
-                Paste names from a screenshot — one per line, or comma-separated.
-                Members already in the list will be skipped.
-              </p>
+              <p className="text-[#a1a1aa] text-xs">{tr("Paste names from a screenshot — one per line, or comma-separated. Members already in the list will be skipped.")}</p>
               {guilds.length > 0 && (
                 <div className="flex items-center gap-2">
                   <Shield className="w-3.5 h-3.5 text-[#71717a] shrink-0" />
@@ -2689,7 +2619,7 @@ function MembersViewContent() {
                     onChange={(e) => setBulkGuild(e.target.value)}
                     className="flex-1 px-2.5 py-1.5 bg-[#18181b] border border-[#27272a] rounded-lg text-xs text-[#d4d4d8] outline-none focus:ring-2 focus:ring-[#52525b] focus:border-transparent transition"
                   >
-                    <option value="">No guild (assign later)</option>
+                    <option value="">{tr("No guild (assign later)")}</option>
                     {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                   </select>
                 </div>
@@ -2697,7 +2627,7 @@ function MembersViewContent() {
               <textarea
                 value={bulkNames}
                 onChange={(e) => setBulkNames(e.target.value)}
-                placeholder={"Astro\nShadowKing\nLunaStar"}
+                placeholder={tr("Astro\nShadowKing\nLunaStar")}
                 rows={6}
                 className="w-full px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:ring-2 focus:ring-[#52525b] focus:border-transparent transition text-sm resize-none"
               />
@@ -2708,9 +2638,7 @@ function MembersViewContent() {
                   {alreadyExisting.length > 0 && (
                     <div>
                       <p className="text-xs text-[#71717a] mb-1 flex items-center gap-1">
-                        <CheckCircle className="w-3 h-3 text-[#a1a1aa]" />
-                        Already in ranks ({alreadyExisting.length})
-                      </p>
+                        <CheckCircle className="w-3 h-3 text-[#a1a1aa]" />{trj("Already in ranks ({length})", { length: alreadyExisting.length })}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {alreadyExisting.map((name) => (
                           <span key={name} className="px-2 py-0.5 rounded-md bg-[#18181b] border border-[#27272a] text-[#a1a1aa] text-xs">
@@ -2724,9 +2652,7 @@ function MembersViewContent() {
                   {newNames.length > 0 && (
                     <div>
                       <p className="text-xs text-[#71717a] mb-1 flex items-center gap-1">
-                        <UserPlus className="w-3 h-3 text-[#a1a1aa]" />
-                        New members ({newNames.length})
-                      </p>
+                        <UserPlus className="w-3 h-3 text-[#a1a1aa]" />{trj("New members ({length})", { length: newNames.length })}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {newNames.map((name) => (
                           <span key={name} className="px-2 py-0.5 rounded-md bg-[#18181b] border border-[#27272a] text-[#a1a1aa] text-xs">
@@ -2738,7 +2664,7 @@ function MembersViewContent() {
                   )}
 
                   {newNames.length === 0 && alreadyExisting.length > 0 && (
-                    <p className="text-[#71717a] text-xs">All names already exist — nothing to add.</p>
+                    <p className="text-[#71717a] text-xs">{tr("All names already exist — nothing to add.")}</p>
                   )}
                 </div>
               )}
@@ -2748,9 +2674,7 @@ function MembersViewContent() {
               <button
                 onClick={() => { setShowBulkModal(false); setBulkNames(""); }}
                 className="flex-1 py-2 rounded-lg bg-[#18181b] text-[#d4d4d8] text-sm"
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={handleBulkAdd}
                 disabled={bulkAdding || newNames.length === 0}
@@ -2758,9 +2682,7 @@ function MembersViewContent() {
               >
                 {bulkAdding ? (
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : null}
-                Add {newNames.length > 0 ? newNames.length : ""} Member{newNames.length !== 1 ? "s" : ""}
-              </button>
+                ) : null}{trj("Add {v1} Member{v2}", { v1: newNames.length > 0 ? newNames.length : "", v2: newNames.length !== 1 ? "s" : "" })}</button>
             </div>
           </div>
         </div>
@@ -2773,38 +2695,36 @@ function MembersViewContent() {
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-sm shadow-2xl">
             <div className="flex items-center justify-between p-4 border-b border-[#27272a]">
               <h2 className="text-lg font-bold text-[#fafafa] flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-[#a1a1aa]" />
-                Add Member
-              </h2>
+                <UserPlus className="w-5 h-5 text-[#a1a1aa]" />{tr("Add Member")}</h2>
               <button onClick={() => setShowAddModal(false)} className="text-[#a1a1aa] hover:text-[#fafafa] transition p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="p-4 space-y-3">
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Member Name</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Member Name")}</label>
                 <input
                   type="text"
                   value={addName}
                   onChange={(e) => setAddName(e.target.value)}
-                  placeholder="Member name..."
+                  placeholder={tr("Member name...")}
                   autoFocus
                   className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b] transition"
                 />
               </div>
               <div>
-                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Combat Power</label>
+                <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Combat Power")}</label>
                 <input
                   type="number"
                   value={addCombatPower}
                   onChange={(e) => setAddCombatPower(e.target.value)}
-                  placeholder="CP"
+                  placeholder={tr("CP")}
                   className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b] transition"
                 />
               </div>
               {classes.length > 0 && (
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Class</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Class")}</label>
                   <select
                     value={addClass}
                     onChange={(e) => setAddClass(e.target.value)}
@@ -2817,7 +2737,7 @@ function MembersViewContent() {
               )}
               {guilds.length > 0 && (
                 <div>
-                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">Guild</label>
+                  <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Guild")}</label>
                   <select
                     value={addGuild}
                     onChange={(e) => setAddGuild(e.target.value)}
@@ -2833,9 +2753,7 @@ function MembersViewContent() {
               <button
                 onClick={() => setShowAddModal(false)}
                 className="flex-1 py-2 rounded-lg bg-[#18181b] text-[#d4d4d8] text-sm"
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={() => { handleAdd(); setShowAddModal(false); }}
                 disabled={adding || !addName.trim()}
@@ -2843,9 +2761,7 @@ function MembersViewContent() {
               >
                 {adding ? (
                   <span className="w-4 h-4 border-2 border-[#09090b]/30 border-t-[#09090b] rounded-full animate-spin" />
-                ) : null}
-                Add Member
-              </button>
+                ) : null}{tr("Add Member")}</button>
             </div>
           </div>
         </div>
@@ -2859,11 +2775,9 @@ function MembersViewContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/60" onClick={() => { setDeleteId(null); setDeleteConfirmName(""); }} />
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-xs shadow-2xl p-4 space-y-4">
-            <p className="text-[#fafafa] text-sm text-center">
-              Delete <span className="font-bold">{targetName}</span>? This will also remove their attendance records.
-            </p>
+            <p className="text-[#fafafa] text-sm text-center">{tr("Delete")}{" "}<span className="font-bold">{targetName}</span>{tr("? This will also remove their attendance records.")}</p>
             <div>
-              <p className="text-[11px] text-[#71717a] mb-1.5 text-center">Type <span className="text-[#fafafa] font-mono">{targetName}</span> to confirm:</p>
+              <p className="text-[11px] text-[#71717a] mb-1.5 text-center">{tr("Type")}{" "}<span className="text-[#fafafa] font-mono">{targetName}</span>{" "}{tr("to confirm:")}</p>
               <input
                 value={deleteConfirmName}
                 onChange={(e) => setDeleteConfirmName(e.target.value)}
@@ -2878,9 +2792,7 @@ function MembersViewContent() {
                 onClick={() => { setDeleteId(null); setDeleteConfirmName(""); }}
                 disabled={deleting}
                 className="flex-1 py-2 rounded-lg bg-[#18181b] text-[#d4d4d8] text-sm"
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={() => handleDelete(deleteId)}
                 disabled={deleting || !confirmed}
@@ -2889,7 +2801,7 @@ function MembersViewContent() {
                 {deleting ? (
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
-                  "Delete"
+                  tr("Delete")
                 )}
               </button>
             </div>
@@ -2906,14 +2818,10 @@ function MembersViewContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/60" onClick={() => { setUnlinkId(null); setUnlinkConfirmName(""); }} />
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-xs shadow-2xl p-4 space-y-4">
-            <p className="text-[#fafafa] text-sm text-center">
-              Unlink <span className="font-bold">{targetName}</span> from their claimed user?
-            </p>
-            <p className="text-[11px] text-[#71717a] text-center -mt-2">
-              This will remove the user association. The member can be claimed again later.
-            </p>
+            <p className="text-[#fafafa] text-sm text-center">{tr("Unlink")}{" "}<span className="font-bold">{targetName}</span>{" "}{tr("from their claimed user?")}</p>
+            <p className="text-[11px] text-[#71717a] text-center -mt-2">{tr("This will remove the user association. The member can be claimed again later.")}</p>
             <div>
-              <p className="text-[11px] text-[#71717a] mb-1.5 text-center">Type <span className="text-[#fafafa] font-mono">{targetName}</span> to confirm:</p>
+              <p className="text-[11px] text-[#71717a] mb-1.5 text-center">{tr("Type")}{" "}<span className="text-[#fafafa] font-mono">{targetName}</span>{" "}{tr("to confirm:")}</p>
               <input
                 value={unlinkConfirmName}
                 onChange={(e) => setUnlinkConfirmName(e.target.value)}
@@ -2928,9 +2836,7 @@ function MembersViewContent() {
                 onClick={() => { setUnlinkId(null); setUnlinkConfirmName(""); }}
                 disabled={unlinking}
                 className="flex-1 py-2 rounded-lg bg-[#18181b] text-[#d4d4d8] text-sm"
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={() => handleUnlink(unlinkId)}
                 disabled={unlinking || !confirmed}
@@ -2939,7 +2845,7 @@ function MembersViewContent() {
                 {unlinking ? (
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
-                  "Unlink"
+                  tr("Unlink")
                 )}
               </button>
             </div>
@@ -2955,16 +2861,15 @@ function MembersViewContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/60" onClick={() => { setDeleteClassName(null); setDeleteClassConfirmText(""); }} />
           <div className="relative bg-[#09090b] border border-[#27272a] rounded-xl w-full max-w-xs shadow-2xl p-4 space-y-4">
-            <p className="text-[#fafafa] text-sm text-center">
-              Delete class <span className="font-bold">{name}</span>?
+            <p className="text-[#fafafa] text-sm text-center">{tr("Delete class")}{" "}<span className="font-bold">{name}</span>?
             </p>
-            <p className="text-[11px] text-[#71717a] text-center -mt-2">This will unassign this class from all members.</p>
+            <p className="text-[11px] text-[#71717a] text-center -mt-2">{tr("This will unassign this class from all members.")}</p>
             <div>
               <input
                 type="text"
                 value={deleteClassConfirmText}
                 onChange={(e) => setDeleteClassConfirmText(e.target.value)}
-                placeholder={`Type "${name}" to confirm`}
+                placeholder={tr("Type \"{name}\" to confirm", { name })}
                 autoFocus
                 className="w-full px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-red-500/50 text-center"
                 onKeyDown={(e) => { if (e.key === "Enter" && deleteClassConfirmText.trim().toLowerCase() === name.toLowerCase()) confirmDeleteClass(); }}
@@ -2974,16 +2879,12 @@ function MembersViewContent() {
               <button
                 onClick={() => { setDeleteClassName(null); setDeleteClassConfirmText(""); }}
                 className="flex-1 py-2 rounded-lg bg-[#18181b] text-[#d4d4d8] text-sm"
-              >
-                Cancel
-              </button>
+              >{tr("Cancel")}</button>
               <button
                 onClick={confirmDeleteClass}
                 disabled={deleteClassConfirmText.trim().toLowerCase() !== name.toLowerCase()}
                 className="flex-1 py-2 rounded-lg bg-red-600 text-white text-sm flex items-center justify-center gap-1.5 disabled:opacity-40 transition"
-              >
-                Delete
-              </button>
+              >{tr("Delete")}</button>
             </div>
           </div>
         </div>
@@ -3245,8 +3146,8 @@ export function MembersSummaryView() {
         success++;
       }
       console.log("[ServerTransfer] Done —", success, "success,", failed, "failed");
-      if (success > 0) toast("success", `${success} player${success !== 1 ? "s" : ""} transferred successfully`);
-      if (failed > 0) toast("error", `${failed} transfer${failed !== 1 ? "s" : ""} failed`);
+      if (success > 0) toast("success", tr("{success} player{v1} transferred successfully", { success, v1: success !== 1 ? "s" : "" }));
+      if (failed > 0) toast("error", tr("{failed} transfer{v1} failed", { failed, v1: failed !== 1 ? "s" : "" }));
       setShowTransferModal(false);
       setTransferList([]);
       setTransferTargets({});
@@ -3279,7 +3180,7 @@ export function MembersSummaryView() {
       }
     } catch (err: any) {
       console.error("[ServerTransfer] Unexpected error:", err);
-      toast("error", err?.message || "Transfer failed");
+      toast("error", err?.message || tr("Transfer failed"));
     } finally { setTransferLoading(false); }
   };
 
@@ -3518,19 +3419,15 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
               onClick={() => navigate("/members")}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#27272a] text-[#a1a1aa] text-xs font-medium hover:bg-[#3f3f46] hover:text-[#fafafa] transition"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              Back
-            </button>
-            <h3 className="text-base font-bold text-[#fafafa]">Select Servers</h3>
+              <ChevronLeft className="w-3.5 h-3.5" />{tr("Back")}</button>
+            <h3 className="text-base font-bold text-[#fafafa]">{tr("Select Servers")}</h3>
           </div>
-          <p className="text-xs text-[#71717a] mb-4">Toggle servers to include in the summary. {includedCount} of {staffServers.length} selected.</p>
+          <p className="text-xs text-[#71717a] mb-4">{trj("Toggle servers to include in the summary. {includedCount} of {length} selected.", { includedCount, length: staffServers.length })}</p>
 
           {/* Server transfer notice */}
           <div className="mb-4 px-3 py-2 bg-amber-500/10 border border-amber-500/20 rounded-lg flex items-start gap-2">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" />
-            <p className="text-[11px] text-amber-300 leading-relaxed">
-              Server transfers are only available to guilds on the servers you select below.
-            </p>
+            <p className="text-[11px] text-amber-300 leading-relaxed">{tr("Server transfers are only available to guilds on the servers you select below.")}</p>
           </div>
 
           {/* Server list */}
@@ -3553,7 +3450,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                       onClick={() => toggleGame(gg.game)}
                       className="text-[10px] text-[#52525b] hover:text-[#a1a1aa] transition"
                     >
-                      {allExcluded ? "Select all" : "Deselect all"}
+                      {allExcluded ? tr("Select all") : tr("Deselect all")}
                     </button>
                   </div>
                   <div className="space-y-1">
@@ -3589,9 +3486,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
             onClick={() => { setConfigured(true); const p = new URLSearchParams(); if (excludedIds.size > 0) p.set("exclude", [...excludedIds].join(",")); setSearchParams(p, { replace: true }); }}
             disabled={includedCount === 0}
             className="w-full mt-4 py-2.5 rounded-xl bg-[#fafafa] text-[#09090b] text-sm font-semibold hover:bg-white transition disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            Show Summary ({includedCount} server{includedCount !== 1 ? "s" : ""})
-          </button>
+          >{trj("Show Summary ({includedCount} server{v1})", { includedCount, v1: includedCount !== 1 ? "s" : "" })}</button>
         </div>
       </div>
     );
@@ -3601,15 +3496,14 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
     <div className="w-full max-w-[100%] 2xl:max-w-[1600px] mx-auto px-3 sm:px-4 py-4 sm:py-6">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-xl font-bold text-[#fafafa]">Member Summary</h2>
-          <p className="text-sm text-[#a1a1aa]">{activeServers.length} servers · {tab === "members" ? `${data.length} members` : tab === "gear" ? `${gearData.length} gear profiles` : `${data.length} members`}</p>
+          <h2 className="text-xl font-bold text-[#fafafa]">{tr("Member Summary")}</h2>
+          <p className="text-sm text-[#a1a1aa]">{trj("{length} servers · {v1}", { length: activeServers.length, v1: tab === "members" ? tr("{length} members", { length: data.length }) : tab === "gear" ? tr("{length} gear profiles", { length: gearData.length }) : tr("{length} members", { length: data.length }) })}</p>
           {gameGroups.length >= 1 && (
             <button
               onClick={() => setConfigured(false)}
               className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-[#27272a] text-[10px] text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#3f3f46] transition"
             >
-              <Settings className="w-2.5 h-2.5" /> {activeServers.length} of {staffServers.length} servers
-            </button>
+              <Settings className="w-2.5 h-2.5" />{" "}{trj("{length} of {length2} servers", { length: activeServers.length, length2: staffServers.length })}</button>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -3617,16 +3511,12 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
             onClick={() => { setShowTransferModal(true); setTransferList([]); setTransferTargets({}); setBulkServerId(""); setBulkGuildId(""); }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3b82f6]/10 border border-[#3b82f6]/20 text-[#3b82f6] text-xs font-medium hover:bg-[#3b82f6]/20 transition"
           >
-            <ArrowRightLeft className="w-3.5 h-3.5" />
-            Server Transfer
-          </button>
+            <ArrowRightLeft className="w-3.5 h-3.5" />{tr("Server Transfer")}</button>
           <button
             onClick={() => navigate("/members")}
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-[#a1a1aa] text-xs font-medium hover:bg-[#27272a] hover:text-[#fafafa] transition"
           >
-            <X className="w-3 h-3" />
-            Back to Members
-          </button>
+            <X className="w-3 h-3" />{tr("Back to Members")}</button>
         </div>
       </div>
 
@@ -3636,14 +3526,11 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
       {/* Tab bar */}
       <div className="flex items-center gap-1 border-b border-[#27272a] pb-2 mb-4">
         <button onClick={() => switchTab("overview")} className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition ${tab === "overview" ? "bg-[#18181b] text-[#fafafa] border border-[#27272a] border-b-transparent" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>
-          <TrendingUp className="w-3.5 h-3.5 inline mr-1" />Overview
-        </button>
+          <TrendingUp className="w-3.5 h-3.5 inline mr-1" />{tr("Overview")}</button>
         <button onClick={() => switchTab("members")} className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition ${tab === "members" ? "bg-[#18181b] text-[#fafafa] border border-[#27272a] border-b-transparent" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>
-          <Users className="w-3.5 h-3.5 inline mr-1" />Members
-        </button>
+          <Users className="w-3.5 h-3.5 inline mr-1" />{tr("Members")}</button>
         <button onClick={() => switchTab("gear")} className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition ${tab === "gear" ? "bg-[#18181b] text-[#fafafa] border border-[#27272a] border-b-transparent" : "text-[#71717a] hover:text-[#d4d4d8]"}`}>
-          <Package className="w-3.5 h-3.5 inline mr-1" />Gear Tracking
-        </button>
+          <Package className="w-3.5 h-3.5 inline mr-1" />{tr("Gear Tracking")}</button>
       </div>
 
       {tab === "overview" && (() => {
@@ -3742,7 +3629,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-xl border border-[#27272a] bg-[#18181b] p-4">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider">Members</p>
+                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Members")}</p>
                   <p className="text-lg font-bold font-mono tabular-nums" style={{ color: "#3b82f6" }}>{data.length.toLocaleString()}</p>
                 </div>
                 <div className="space-y-1.5">
@@ -3760,31 +3647,31 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                 </div>
               </div>
               <div className="rounded-xl border border-[#27272a] bg-[#18181b] p-4">
-                <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-2">Combat Power</p>
+                <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-2">{tr("Combat Power")}</p>
                 <div className="space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] text-[#52525b]">High</span>
+                    <span className="text-[10px] text-[#52525b]">{tr("High")}</span>
                     <span className="text-sm font-mono tabular-nums" style={{ color: "#f59e0b" }}>{highestCp != null ? highestCp.toLocaleString() : "—"}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] text-[#52525b]">Avg</span>
+                    <span className="text-[10px] text-[#52525b]">{tr("Avg")}</span>
                     <span className="text-sm font-mono tabular-nums" style={{ color: "#22c55e" }}>{avgCp != null ? avgCp.toLocaleString() : "—"}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] text-[#52525b]">Low</span>
+                    <span className="text-[10px] text-[#52525b]">{tr("Low")}</span>
                     <span className="text-sm font-mono tabular-nums" style={{ color: "#ef4444" }}>{lowestCp != null ? lowestCp.toLocaleString() : "—"}</span>
                   </div>
                 </div>
               </div>
               <div className="rounded-xl border border-[#27272a] bg-[#18181b] p-4">
-                <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-2">30-Day Growth</p>
+                <p className="text-[11px] text-[#71717a] uppercase tracking-wider mb-2">{tr("30-Day Growth")}</p>
                 <div className="space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] text-[#52525b]">High</span>
+                    <span className="text-[10px] text-[#52525b]">{tr("High")}</span>
                     <span className="text-sm font-mono tabular-nums" style={{ color: "#22c55e" }}>{highestGrowth != null ? (highestGrowth > 0 ? `+${highestGrowth.toLocaleString()}` : highestGrowth.toLocaleString()) : "—"}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] text-[#52525b]">Low</span>
+                    <span className="text-[10px] text-[#52525b]">{tr("Low")}</span>
                     <span className="text-sm font-mono tabular-nums" style={{ color: "#ef4444" }}>{lowestGrowth != null ? (lowestGrowth > 0 ? `+${lowestGrowth.toLocaleString()}` : lowestGrowth.toLocaleString()) : "—"}</span>
                   </div>
                 </div>
@@ -3793,9 +3680,9 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
 
             {/* ── CP Distribution ── */}
             <div className="rounded-xl border border-[#27272a] bg-[#18181b] p-5">
-              <h3 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider mb-4">CP Distribution</h3>
+              <h3 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider mb-4">{tr("CP Distribution")}</h3>
               {cpBuckets.length === 0 ? (
-                <p className="text-sm text-[#52525b] py-8 text-center">No CP data available.</p>
+                <p className="text-sm text-[#52525b] py-8 text-center">{tr("No CP data available.")}</p>
               ) : (
                 <div className="flex items-end gap-1 h-40">
                   {cpBuckets.map(b => (
@@ -3812,9 +3699,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                         <span className="text-[9px] text-[#71717a] w-full text-center tabular-nums">{(b.pct * 100).toFixed(0)}%</span>
                       </div>
                       {/* tooltip */}
-                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#27272a] text-[#fafafa] text-[10px] px-2 py-1 rounded whitespace-nowrap z-10">
-                        {b.label}: {b.count} members ({(b.pct * 100).toFixed(1)}%)
-                      </div>
+                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#27272a] text-[#fafafa] text-[10px] px-2 py-1 rounded whitespace-nowrap z-10">{trj("{label}: {count} members ({v1}%)", { label: b.label, count: b.count, v1: (b.pct * 100).toFixed(1) })}</div>
                     </div>
                   ))}
                 </div>
@@ -3823,9 +3708,9 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
 
             {/* ── Class Distribution ── */}
             <div className="rounded-xl border border-[#27272a] bg-[#18181b] p-5">
-              <h3 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider mb-4">Class Distribution</h3>
+              <h3 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider mb-4">{tr("Class Distribution")}</h3>
               {classEntries.length === 0 ? (
-                <p className="text-sm text-[#52525b] py-8 text-center">No class data available.</p>
+                <p className="text-sm text-[#52525b] py-8 text-center">{tr("No class data available.")}</p>
               ) : (
                 <div className="space-y-2.5">
                   {classEntries.map(([cls, count]) => {
@@ -3848,9 +3733,9 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
 
             {/* ── Gear Completion by Slot ── */}
             <div className="rounded-xl border border-[#27272a] bg-[#18181b] p-5">
-              <h3 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider mb-4">Gear Completion by Slot</h3>
+              <h3 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider mb-4">{tr("Gear Completion by Slot")}</h3>
               {slotStats.length === 0 ? (
-                <p className="text-sm text-[#52525b] py-8 text-center">No gear data available.</p>
+                <p className="text-sm text-[#52525b] py-8 text-center">{tr("No gear data available.")}</p>
               ) : (
                 <div className="space-y-3">
                   {slotStats.map(s => {
@@ -3868,7 +3753,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                                 key={r}
                                 className="h-full flex items-center justify-center text-[9px] text-[#fafafa] font-mono drop-shadow-sm transition-all"
                                 style={{ width: `${w}%`, backgroundColor: rarityColors[r], minWidth: w > 5 ? 0 : undefined }}
-                                title={`${r}: ${c} members`}
+                                title={tr("{r}: {c} members", { r, c })}
                               >
                                 {w > 8 ? c : ""}
                               </div>
@@ -3894,7 +3779,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
           type="text"
           value={search}
           onChange={e => { setSearch(e.target.value); const p = new URLSearchParams(searchParams); if (e.target.value) p.set("q", e.target.value); else p.delete("q"); setSearchParams(p, { replace: true }); }}
-          placeholder="Search by name, server, guild, class, or CP..."
+          placeholder={tr("Search by name, server, guild, class, or CP...")}
           className="w-full pl-9 pr-4 py-2 bg-[#0d0d11] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b] transition"
         />
         {search && (
@@ -3907,24 +3792,24 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
       {loading ? (
         <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 text-[#52525b] animate-spin" /></div>
       ) : data.length === 0 ? (
-        <p className="text-sm text-[#52525b] text-center py-20">No members found.</p>
+        <p className="text-sm text-[#52525b] text-center py-20">{tr("No members found.")}</p>
       ) : (
         <div className="rounded-xl border border-[#27272a] overflow-hidden">
           <table className="w-full text-sm table-fixed">
             <thead className="bg-[#0d0d11]">
               <tr className="border-b border-[#27272a]">
                 <th className="text-left py-3 pl-4 pr-2 w-[40px] text-[11px] text-[#52525b] font-mono">#</th>
-                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("name")}>Player Name{sortArrow("name")}</th>
-                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("className")}>Class{sortArrow("className")}</th>
-                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("cp")}>Current CP{sortArrow("cp")}</th>
-                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("growth30d")}>30d Growth{sortArrow("growth30d")}</th>
-                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("serverName")}>Server{sortArrow("serverName")}</th>
-                <th className="text-left py-3 pr-4 pl-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("guildName")}>Guild{sortArrow("guildName")}</th>
+                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("name")}>{trj("Player Name{sortArrow}", { sortArrow: sortArrow("name") })}</th>
+                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("className")}>{trj("Class{sortArrow}", { sortArrow: sortArrow("className") })}</th>
+                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("cp")}>{trj("Current CP{sortArrow}", { sortArrow: sortArrow("cp") })}</th>
+                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("growth30d")}>{trj("30d Growth{sortArrow}", { sortArrow: sortArrow("growth30d") })}</th>
+                <th className="text-left py-3 px-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("serverName")}>{trj("Server{sortArrow}", { sortArrow: sortArrow("serverName") })}</th>
+                <th className="text-left py-3 pr-4 pl-3 w-[16.66%] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleSort("guildName")}>{trj("Guild{sortArrow}", { sortArrow: sortArrow("guildName") })}</th>
               </tr>
             </thead>
             <tbody>
               {sorted.length === 0 ? (
-                <tr><td colSpan={7} className="py-8 text-center text-sm text-[#52525b]">No results match your search.</td></tr>
+                <tr><td colSpan={7} className="py-8 text-center text-sm text-[#52525b]">{tr("No results match your search.")}</td></tr>
               ) : (
                 sorted.map((row, i) => (
                   <tr key={i} className="border-b border-[#27272a]/30 hover:bg-white/[0.02] transition cursor-pointer" onClick={() => navigate(`/members/${row.id}`)}>
@@ -3948,7 +3833,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
         gearLoading ? (
           <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 text-[#52525b] animate-spin" /></div>
         ) : gearData.length === 0 ? (
-          <p className="text-sm text-[#52525b] text-center py-20">No gear data found.</p>
+          <p className="text-sm text-[#52525b] text-center py-20">{tr("No gear data found.")}</p>
         ) : (
           <>
           {/* Gear Search */}
@@ -3958,7 +3843,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
               type="text"
               value={gearSearch}
               onChange={e => { setGearSearch(e.target.value); const p = new URLSearchParams(searchParams); if (e.target.value) p.set("gearq", e.target.value); else p.delete("gearq"); setSearchParams(p, { replace: true }); }}
-              placeholder="Search by name, server, or guild..."
+              placeholder={tr("Search by name, server, or guild...")}
               className="w-full pl-9 pr-4 py-2 bg-[#0d0d11] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b] transition"
             />
             {gearSearch && (
@@ -3972,8 +3857,8 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
               <thead className="bg-[#0d0d11]">
                 <tr className="border-b border-[#27272a]">
                   <th className="text-left py-3 pl-4 pr-2 w-[36px] text-[11px] text-[#52525b] font-mono">#</th>
-                  <th className="text-left py-3 px-2 w-[130px] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleGearSort("name")}>Player{gearSortArrow("name")}</th>
-                  <th className="text-left py-3 px-2 w-[70px] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleGearSort("cp")}>CP{gearSortArrow("cp")}</th>
+                  <th className="text-left py-3 px-2 w-[130px] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleGearSort("name")}>{trj("Player{gearSortArrow}", { gearSortArrow: gearSortArrow("name") })}</th>
+                  <th className="text-left py-3 px-2 w-[70px] text-[11px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleGearSort("cp")}>{trj("CP{gearSortArrow}", { gearSortArrow: gearSortArrow("cp") })}</th>
                   {gearSlots.map(slot => (
                     <th key={slot.id} className="text-center py-3 px-1.5 text-[10px] text-[#71717a] uppercase tracking-wider font-medium cursor-pointer hover:text-[#d4d4d8] select-none" onClick={() => handleGearSort(slot.name)}>{slot.name}{gearSortArrow(slot.name)}</th>
                   ))}
@@ -3999,7 +3884,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                     });
                   }
                   return filtered.length === 0 ? (
-                    <tr><td colSpan={3 + gearSlots.length} className="py-8 text-center text-sm text-[#52525b]">No results match your search.</td></tr>
+                    <tr><td colSpan={3 + gearSlots.length} className="py-8 text-center text-sm text-[#52525b]">{tr("No results match your search.")}</td></tr>
                   ) : filtered.map((row, i) => (
                   <tr key={i} className="border-b border-[#27272a]/30 hover:bg-white/[0.02] transition cursor-pointer" onClick={() => navigate(`/members/${row.id}`)}>
                     <td className="py-2 pl-4 pr-2 text-[11px] text-[#52525b] font-mono">{i + 1}</td>
@@ -4017,7 +3902,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                       const rarityKey = gear?.rarity?.toLowerCase();
                       const rc = rarityKey ? (rarityColors[rarityKey] || "#a1a1aa") : "#52525b";
                       return (
-                        <td key={slot.id} className="py-1.5 px-1 text-center" title={hasItem ? `${gear!.itemName}${hasEnh ? ` +${gear!.enh}` : ""}` : hasEnh ? `+${gear!.enh}` : "Empty"}>
+                        <td key={slot.id} className="py-1.5 px-1 text-center" title={hasItem ? `${gear!.itemName}${hasEnh ? ` +${gear!.enh}` : ""}` : hasEnh ? `+${gear!.enh}` : tr("Empty")}>
                           {hasItem ? (
                             <div className="flex items-center justify-center">
                               <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 relative" style={{ backgroundColor: `${rc}18` }}>
@@ -4058,8 +3943,8 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                   <ArrowRightLeft className="w-4 h-4 text-[#3b82f6]" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#fafafa]">Server Transfer</h3>
-                  <p className="text-[11px] text-[#52525b]">{transferList.length > 0 ? `${transferList.length} player${transferList.length !== 1 ? "s" : ""} selected` : "Move players between servers"}</p>
+                  <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Server Transfer")}</h3>
+                  <p className="text-[11px] text-[#52525b]">{transferList.length > 0 ? tr("{length} player{v1} selected", { length: transferList.length, v1: transferList.length !== 1 ? "s" : "" }) : tr("Move players between servers")}</p>
                 </div>
               </div>
               <button onClick={() => { setShowTransferModal(false); setTransferList([]); setTransferTargets({}); setBulkServerId(""); setBulkGuildId(""); }} className="p-1.5 rounded-lg text-[#52525b] hover:text-[#fafafa] hover:bg-[#27272a] transition"><X className="w-4 h-4" /></button>
@@ -4072,7 +3957,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                 type="text"
                 value={transferSearch}
                 onChange={e => setTransferSearch(e.target.value)}
-                placeholder="Search players to transfer..."
+                placeholder={tr("Search players to transfer...")}
                 className="w-full pl-9 pr-4 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b] transition"
                 autoFocus
               />
@@ -4081,7 +3966,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                   {(() => {
                     const q = transferSearch.toLowerCase();
                     const matches = data.filter(r => r.name.toLowerCase().includes(q) && !transferList.find(t => t.id === r.id)).slice(0, 10);
-                    if (matches.length === 0) return <p className="px-3 py-2 text-[11px] text-[#52525b]">No matches</p>;
+                    if (matches.length === 0) return <p className="px-3 py-2 text-[11px] text-[#52525b]">{tr("No matches")}</p>;
                     return matches.map(r => (
                       <button key={r.id} onClick={() => addToTransfer(r)} className="w-full text-left px-3 py-2 hover:bg-[#27272a] transition flex items-center justify-between">
                         <span className="text-sm text-[#fafafa]">{r.name}</span>
@@ -4098,7 +3983,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
               {transferList.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 text-center">
                   <ArrowRightLeft className="w-8 h-8 text-[#3f3f46] mb-2" />
-                  <p className="text-xs text-[#52525b]">Search and add players above to begin</p>
+                  <p className="text-xs text-[#52525b]">{tr("Search and add players above to begin")}</p>
                 </div>
               ) : ([
                 <div key="bulk" className="bg-gradient-to-r from-[#3b82f6]/5 to-[#3b82f6]/10 border border-[#3b82f6]/20 rounded-xl p-4">
@@ -4106,12 +3991,12 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                     <div className="flex items-center justify-center w-6 h-6 rounded-full bg-[#3b82f6]/20">
                       <Users className="w-3 h-3 text-[#3b82f6]" />
                     </div>
-                    <p className="text-xs font-semibold text-[#3b82f6]">Bulk Assign</p>
-                    <span className="text-[10px] text-[#52525b] ml-auto">{transferList.length} player{transferList.length !== 1 ? "s" : ""}</span>
+                    <p className="text-xs font-semibold text-[#3b82f6]">{tr("Bulk Assign")}</p>
+                    <span className="text-[10px] text-[#52525b] ml-auto">{trj("{length} player{v1}", { length: transferList.length, v1: transferList.length !== 1 ? "s" : "" })}</span>
                   </div>
                   <div className="flex gap-2">
                     <div className="flex-1">
-                      <label className="text-[10px] text-[#71717a] block mb-1">Target Server</label>
+                      <label className="text-[10px] text-[#71717a] block mb-1">{tr("Target Server")}</label>
                       <select
                         value={bulkServerId}
                         onChange={e => {
@@ -4125,12 +4010,12 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                         }}
                         className="w-full bg-[#0d0d11] border border-[#27272a] rounded-lg px-2.5 py-2 text-xs text-[#d4d4d8] focus:outline-none focus:border-[#3b82f6]/50 transition"
                       >
-                        <option value="">Server...</option>
+                        <option value="">{tr("Server...")}</option>
                         {activeServers.map(s => (<option key={s.id} value={s.id}>{s.name}</option>))}
                       </select>
                     </div>
                     <div className="flex-1">
-                      <label className="text-[10px] text-[#71717a] block mb-1">Target Guild</label>
+                      <label className="text-[10px] text-[#71717a] block mb-1">{tr("Target Guild")}</label>
                       <select
                         value={bulkGuildId}
                         disabled={!bulkServerId}
@@ -4148,7 +4033,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                         }}
                         className="w-full bg-[#0d0d11] border border-[#27272a] rounded-lg px-2.5 py-2 text-xs text-[#d4d4d8] focus:outline-none focus:border-[#3b82f6]/50 transition disabled:opacity-30 disabled:cursor-not-allowed"
                       >
-                        <option value="">Guild...</option>
+                        <option value="">{tr("Guild...")}</option>
                         {(transferGuilds[bulkServerId] || []).map(g => (<option key={g.id} value={g.id}>{g.name}</option>))}
                       </select>
                     </div>
@@ -4164,7 +4049,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                           <p className="text-sm font-medium text-[#fafafa] truncate">{row.name}</p>
                           <p className="text-[11px] text-[#52525b] mt-0.5">
                             {row.guildName && <span className="mr-2">{row.guildName}</span>}
-                            {row.cp != null && <span>CP {row.cp.toLocaleString()}</span>}
+                            {row.cp != null && <span>{trj("CP {cp}", { cp: row.cp.toLocaleString() })}</span>}
                           </p>
                         </div>
                         <button onClick={() => removeFromTransfer(row.id)} className="p-1 rounded text-[#52525b] hover:text-red-400 hover:bg-red-400/10 transition ml-2 shrink-0"><X className="w-3.5 h-3.5" /></button>
@@ -4175,7 +4060,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                           onChange={e => handleTransferTarget(row.id, e.target.value, "")}
                           className="flex-1 bg-[#0d0d11] border border-[#27272a] rounded-lg px-2.5 py-2 text-xs text-[#d4d4d8] focus:outline-none focus:border-[#52525b] transition"
                         >
-                          <option value="">Server...</option>
+                          <option value="">{tr("Server...")}</option>
                           {activeServers.map(s => (<option key={s.id} value={s.id}>{s.name}</option>))}
                         </select>
                         <select
@@ -4184,7 +4069,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
                           disabled={!target.serverId}
                           className="flex-1 bg-[#0d0d11] border border-[#27272a] rounded-lg px-2.5 py-2 text-xs text-[#d4d4d8] focus:outline-none focus:border-[#52525b] transition disabled:opacity-30"
                         >
-                          <option value="">Guild...</option>
+                          <option value="">{tr("Guild...")}</option>
                           {targetGuilds.map(g => (
                             <option key={g.id} value={g.id}>{g.name}</option>
                           ))}
@@ -4202,7 +4087,7 @@ const [gearSlots, setGearSlots] = useState<{ id: string; name: string }[]>([]);
               disabled={transferList.length === 0 || transferList.some(r => { const t = transferTargets[r.id]; return !t?.serverId || !t?.guildId; }) || transferLoading}
               className="w-full py-3 rounded-xl bg-gradient-to-r from-[#3b82f6] to-[#2563eb] text-[#fafafa] text-sm font-semibold hover:from-[#2563eb] hover:to-[#1d4ed8] transition disabled:opacity-30 disabled:cursor-not-allowed shadow-lg shadow-blue-500/20"
             >
-              {transferLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : `Transfer ${transferList.length} member${transferList.length !== 1 ? "s" : ""}`}
+              {transferLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : tr("Transfer {length} member{v1}", { length: transferList.length, v1: transferList.length !== 1 ? "s" : "" })}
             </button>
           </div>
         </div>

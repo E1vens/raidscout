@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { guildColor } from "@/lib/constants";
 import type { ActivityGuild, Guild } from "@/types";
 
+import { tr } from "@/i18n";
 export function UpcomingActivitiesStrip() {
   const { activities, activityInstances } = useActivities();
   const serverId = useServerId();
@@ -74,7 +75,7 @@ export function UpcomingActivitiesStrip() {
     <div className="rounded-xl border border-[#27272a] bg-[#18181b] overflow-hidden">
       <div className="flex items-center gap-2 px-4 py-3 border-b border-[#27272a]">
         <Clock className="w-4 h-4 text-[#71717a]" />
-        <span className="text-sm font-medium text-[#fafafa]">Upcoming Activities</span>
+        <span className="text-sm font-medium text-[#fafafa]">{tr("Upcoming Activities")}</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.04]">
         {upcoming.map((info) => (
@@ -148,7 +149,7 @@ function UpcomingActivitySlot({
           <span className="text-xs text-[#52525b] font-mono">{formatTime(startTime)}</span>
           <span className={`inline-flex items-center gap-1 text-[11px] ${threatLevel === "critical" ? "text-red-400" : threatLevel === "warning" ? "text-amber-400" : "text-[#71717a]"}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${threatLevel === "critical" ? "bg-red-500" : threatLevel === "warning" ? "bg-amber-500" : "bg-[#52525b]"}`} />
-            {threatLevel === "critical" ? "Now" : threatLevel === "warning" ? "Soon" : "Upcoming"}
+            {threatLevel === "critical" ? tr("Now") : threatLevel === "warning" ? tr("Soon") : tr("Upcoming")}
           </span>
         </div>
       </div>
