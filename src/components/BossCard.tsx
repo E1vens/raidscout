@@ -4,9 +4,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useServer, useHasPermission } from "@/contexts/ServerContext";
 import { CountdownTimer } from "./CountdownTimer";
 import { DeathRecordModal } from "./DeathRecordModal";
+import { CheckinCodeModal } from "./CheckinCodeModal";
 import { BossImage } from "./BossImage";
 import ShareableBossCard from "./ShareableBossCard";
-import { Repeat, Timer, Skull, CheckSquare, Square, Shield, Pencil, X, Calendar, Users, Star, CheckCircle, Plus } from "lucide-react";
+import { Repeat, Timer, Skull, CheckSquare, Square, Shield, Pencil, X, Calendar, Users, Star, CheckCircle, Plus, KeyRound } from "lucide-react";
 import { useUserTimezone, formatInTimezone } from "@/hooks/useUserTimezone";
 import { utcSlotToLocal } from "@/lib/scheduleTimezone";
 import { useTimer } from "@/hooks/useTimer";
@@ -65,6 +66,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
   const navigate = useNavigate();
   const { timezone: tz } = useUserTimezone(currentServer?.timezone);
   const [showModal, setShowModal] = useState(false);
+  const [showCheckin, setShowCheckin] = useState(false);
   const [showEditSpawnModal, setShowEditSpawnModal] = useState(false);
   const [editSpawnDate, setEditSpawnDate] = useState("");
   const [showEditTimeModal, setShowEditTimeModal] = useState(false);
@@ -438,6 +440,16 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 Party
               </button>
             )}
+            {!isViewer && canMarkDied && spawn.deathRecord && (
+            <button
+              onClick={() => setShowCheckin(true)}
+              title="Open a check-in code for the last kill"
+              className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-emerald-400 text-[11px] font-medium hover:bg-[#27272a] active:scale-95 transition-all duration-200 whitespace-nowrap"
+            >
+              <KeyRound className="w-3 h-3" />
+              Check-in
+            </button>
+            )}
             {canMarkDied && (
             <button
               onClick={() => setShowModal(true)}
@@ -554,6 +566,15 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
           </div>
         )}
       </div>
+
+      {showCheckin && spawn.deathRecord && (
+        <CheckinCodeModal
+          deathRecordId={spawn.deathRecord.id}
+          bossName={boss.name}
+          deathTime={spawn.deathRecord.death_time}
+          onClose={() => setShowCheckin(false)}
+        />
+      )}
 
       {showModal && (
         <DeathRecordModal

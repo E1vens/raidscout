@@ -362,3 +362,5 @@ export {
   removeManualOwnership,
 } from "./api/collections";
 export type { ItemCollection, ItemCollectionItem } from "./api/collections";
+export { openCheckin, closeCheckin, getCheckinStatus, checkinWithCode } from "./api/checkin";
+export type { CheckinSession, CheckinStatus, CheckinAttendee, CheckinResult, CheckinResultStatus } from "./api/checkin";

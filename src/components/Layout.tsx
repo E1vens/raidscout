@@ -14,7 +14,7 @@ import { useOnboardingProgress } from "@/hooks/useOnboardingProgress";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useSpawnAlerts } from "@/hooks/useSpawnAlerts";
-import { Calendar, LogOut, Clock, Trophy, Users, BarChart3, Server, Settings, Plus, Shield, Eye, ChevronDown, Globe, Loader2, Package, User, PanelLeftClose, PanelLeft, Crown, Swords, CreditCard, Bell, ScrollText, X, Coins } from "lucide-react";
+import { Calendar, LogOut, Clock, Trophy, Users, BarChart3, Server, Settings, Plus, Shield, Eye, ChevronDown, Globe, Loader2, Package, User, PanelLeftClose, PanelLeft, Crown, Swords, CreditCard, Bell, ScrollText, X, Coins, KeyRound } from "lucide-react";
 import { version } from "../../package.json";
 import { useUserTimezone } from "@/hooks/useUserTimezone";
 import { formatVersionInTimezone } from "@/hooks/useUserTimezone";
@@ -299,6 +299,17 @@ export function Layout() {
           </div>
         )}
         <div className="flex-1" />
+        {/* Self check-in by code */}
+        {!isViewer && (
+          <Link
+            to="/checkin"
+            className="flex items-center gap-1.5 px-1.5 py-1.5 rounded-md text-emerald-400 hover:text-emerald-300 hover:bg-[#18181b] transition text-xs font-medium sm:px-2"
+            title="Check in with a code"
+          >
+            <KeyRound className="w-4 h-4" />
+            <span className="hidden sm:inline">Check in</span>
+          </Link>
+        )}
         {/* Bot status */}
         <ClaimNotificationBadge />
         <BotStatusIndicator timezone={timezone} />

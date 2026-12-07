@@ -24,6 +24,7 @@ export function formatAuditDetails(entry: any, timeZone: string = "UTC"): string
     case "attendance_copy": return `Copied ${d.copied ?? 0} attendees from ${d.from_boss || "?"}${d.from_time ? ` (${d.from_time})` : ""} → ${d.to_boss || "?"}${d.to_time ? ` (${d.to_time})` : ""}${d.skipped ? ` (${d.skipped} skipped)` : ""}`;
     case "attendance_add": return `${d.member_name || "?"} attended ${d.boss_name || "?"}${d.death_time ? ` (${fmtTime(d.death_time)})` : ""}`;
     case "attendance_remove": return `${d.member_name || "?"} removed from ${d.boss_name || "?"}${d.death_time ? ` (${fmtTime(d.death_time)})` : ""}`;
+    case "attendance_checkin": return `${d.member_name || "?"} checked in to ${d.boss_name || "?"} by code${d.death_time ? ` (${fmtTime(d.death_time)})` : ""}`;
     case "member_cp_add": case "member_cp_update": return `${d.player_name || "?"}: ${d.old_cp != null ? Number(d.old_cp).toLocaleString() : "—"} → ${d.new_cp != null ? Number(d.new_cp).toLocaleString() : "?"}${d.discord_username ? ` · Discord: ${d.discord_username}` : ""}${d.date ? ` · ${new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}`;
     case "member_cp_delete": return `Deleted CP update for ${d.player_name || "?"}`;
     case "member_cp_reminder": return `CP update reminder sent to Discord`;

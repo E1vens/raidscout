@@ -35,6 +35,7 @@ export const AuditAction = {
   ATTENDANCE_COPY: "attendance_copy",
   ATTENDANCE_ADD: "attendance_add",
   ATTENDANCE_REMOVE: "attendance_remove",
+  ATTENDANCE_CHECKIN: "attendance_checkin", // written by the checkin_with_code RPC
 
   // Activities
   ACTIVITY_CREATE: "activity_create",
