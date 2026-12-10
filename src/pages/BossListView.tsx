@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBossSpawns } from "@/hooks/useBossSpawns";
 import { useDeathRecords } from "@/hooks/useDeathRecords";
@@ -26,12 +27,17 @@ import {
   subscribeToServerSettings,
   cleanupChannel,
 } from "@/lib/supabase";
-import { finishActivity, recordActivityEnd } from "@/lib/supabase";
+import { finishActivity, recordActivityEnd, deleteActivity } from "@/lib/supabase";
 import { writeAuditEntry, AuditAction } from "@/lib/api/audit";
 import { useRecordDeath } from "@/hooks/useRecordDeath";
 import { calculateActivityInfo, toUtcTime } from "@/lib/activityCalculator";
 import { BossCard } from "@/components/BossCard";
 import { DeathRecordModal } from "@/components/DeathRecordModal";
+import { CheckinCodeModal, type CheckinTarget } from "@/components/CheckinCodeModal";
+import type { CheckinSettings } from "@/components/CheckinSettingsFields";
+import { PlayerCheckinModal } from "@/components/PlayerCheckin";
+import { useOpenCheckins } from "@/hooks/useOpenCheckins";
+import type { OpenCheckin } from "@/lib/supabase";
 import { FilterBar } from "@/components/FilterBar";
 import { UpcomingStrip } from "@/components/UpcomingStrip";
 import { UpcomingActivitiesStrip } from "@/components/UpcomingActivitiesStrip";
@@ -50,6 +56,12 @@ import { tr, trj, LOCALE } from "@/i18n";
 const sentAlerts = new Set<string>();
 
 // ── Lazy Card Wrapper ──
+// The days sit side by side on wide screens: each day takes as many columns of the page's grid as it
+// has cards (a full row at most), and the next day goes on in the same row while it still fits, so a
+// week of one-boss days is not a long column down the left edge.
+const DAY_SPAN = ["col-span-1", "col-span-1", "col-span-1 sm:col-span-2", "col-span-1 sm:col-span-2 lg:col-span-3", "col-span-full"];
+const daySpan = (cards: number) => DAY_SPAN[Math.min(Math.max(cards, 1), 4)];
+
 function LazyCard({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -78,6 +90,8 @@ export function BossListView() {
   const { currentServer } = useServer();
   const hasAddPermission = useHasPermission("can_manage_server_content");
   const canAddBoss = (currentServer?.role === "owner" || hasAddPermission) && !currentServer?.isExpired;
+  // Same right as deleting it in Server Settings → Activities
+  const canDeleteActivity = (currentServer?.role === "owner" || userRole === "admin" || hasAddPermission) && !isViewer && !currentServer?.isExpired;
   const isStaff = currentServer?.role === "owner" || currentServer?.role === "moderator";
   const queryClient = useQueryClient();
 
@@ -93,6 +107,9 @@ export function BossListView() {
   const [multiMode, setMultiMode] = useState(false);
   const [showAddBoss, setShowAddBoss] = useState(false);
   const [showAddActivity, setShowAddActivity] = useState(false);
+  // The activity an officer asked to delete from its card; the dialog at the bottom confirms it
+  const [deleteActivityTarget, setDeleteActivityTarget] = useState<Activity | null>(null);
+  const [deletingActivity, setDeletingActivity] = useState(false);
 
   // Track which boss just got killed for exit animation
   const [justKilledId, setJustKilledId] = useState<string | null>(null);
@@ -122,9 +139,9 @@ export function BossListView() {
 
     if (isViewer) {
       // Viewers get settings from AuthContext (fetched via get_server_by_viewer_key RPC)
-      setHasWebhook(!!ctxDiscordWebhookUrl);
-      // Also check per-guild webhooks from discord_configs
-      if (!ctxDiscordWebhookUrl) {
+      setHasWebhook(!SELF_HOSTED && !!ctxDiscordWebhookUrl);
+      // Also check per-guild webhooks from discord_configs (no Discord on a self-hosted site)
+      if (!SELF_HOSTED && !ctxDiscordWebhookUrl) {
         (async () => {
           try {
             const { data } = await supabase.from("discord_configs").select("webhook_url")
@@ -137,17 +154,21 @@ export function BossListView() {
       setViewerCanMarkDied(ctxViewerCanMarkDied);
       setViewerKey("");
     } else {
-      // Check if server has a Discord webhook and viewer edit setting
+      // Viewer edit settings, the guest-view key and whether Discord is set up. The key and the
+      // webhook are not readable from servers (migration 20261211000000): the key comes from
+      // get_server_viewer_key, which answers owners and officers only.
       const checkServer = async () => {
         try {
-          const { data } = await supabase.from("servers").select("discord_webhook_url, viewer_can_edit, viewer_can_mark_died, viewer_key").eq("id", sid).single();
-          const legacyWebhook = !!(data as any)?.discord_webhook_url;
-          // Also check per-guild webhooks
-          const { data: configs } = await supabase.from("discord_configs").select("webhook_url").eq("raidscout_server_id", sid).not("webhook_url", "is", null).limit(1);
-          setHasWebhook(legacyWebhook || (configs?.length ?? 0) > 0);
+          const { data } = await supabase.from("servers").select("viewer_can_edit, viewer_can_mark_died").eq("id", sid).single();
           setViewerCanEdit(!!(data as any)?.viewer_can_edit);
           setViewerCanMarkDied(!!(data as any)?.viewer_can_mark_died);
-          setViewerKey((data as any)?.viewer_key || "");
+          if (isStaff) {
+            const { data: key } = await supabase.rpc("get_server_viewer_key", { s_id: sid });
+            setViewerKey((key as string) || "");
+          } else setViewerKey("");
+          if (SELF_HOSTED) { setHasWebhook(false); return; }
+          const { data: configs } = await supabase.from("discord_configs").select("webhook_url").eq("raidscout_server_id", sid).not("webhook_url", "is", null).limit(1);
+          setHasWebhook((configs?.length ?? 0) > 0);
         } catch { setHasWebhook(false); setViewerCanEdit(false); setViewerCanMarkDied(false); setViewerKey(""); }
       };
       checkServer();
@@ -159,11 +180,10 @@ export function BossListView() {
       if (updated?.id !== sid) return;
       setViewerCanEdit(!!updated?.viewer_can_edit);
       setViewerCanMarkDied(!!updated?.viewer_can_mark_died);
-      setHasWebhook(!!updated?.discord_webhook_url);
     });
 
     return () => { cleanupChannel(channel); };
-  }, [currentServer?.id, isViewer, ctxViewerCanEdit, ctxViewerCanMarkDied, ctxDiscordWebhookUrl, refreshKey]);
+  }, [currentServer?.id, isViewer, isStaff, ctxViewerCanEdit, ctxViewerCanMarkDied, ctxDiscordWebhookUrl, refreshKey]);
 
   // Debounced leaderboard/analytics invalidation — batches rapid kills
   const debouncedInvalidateLeaderboard = useMemo(() => {
@@ -226,6 +246,28 @@ export function BossListView() {
 
   // Toast notification
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  // Check-in code panel for an activity. It lives here, not in the card: opening a check-in can
+  // record the activity as held, and a one-time activity then leaves the list.
+  // The check-in panel of a kill or an activity. It lives here, not in the card, because the card
+  // moves to another section (and remounts) once the kill is recorded.
+  const [checkin, setCheckin] = useState<{ target: CheckinTarget; title: string; time?: string; start?: CheckinSettings } | null>(null);
+
+  // Players: check-ins open now, shown as «Check in» on the card of that boss or activity
+  const openCheckins = useOpenCheckins();
+  const [playerCheckin, setPlayerCheckin] = useState<OpenCheckin | null>(null);
+  const playerCheckinFor = useMemo(() => {
+    const byBoss = new Map<string, OpenCheckin>();
+    const byActivity = new Map<string, OpenCheckin>();
+    for (const c of openCheckins.items) {
+      const map = c.kind === "boss" ? byBoss : byActivity;
+      const key = (c.kind === "boss" ? c.boss_id : c.activity_id) ?? "";
+      const had = map.get(key);
+      // two open at once for one boss: the one the player has not checked in to yet
+      if (!had || (had.checked_in && !c.checked_in)) map.set(key, c);
+    }
+    return { byBoss, byActivity };
+  }, [openCheckins.items]);
 
   const { spawns, isLoading } = useBossSpawns(searchText, filterType, refreshKey);
   const { data: deathRecords = [] } = useDeathRecords();
@@ -424,7 +466,7 @@ export function BossListView() {
   const recordDeath = useRecordDeath(insertDeathRecord, addAttendance);
 
   const handleRecordDeath = useCallback(
-    async (bossId: string, deathTime: Date, rallyImages: File[], attendeeIds: string[], attendeeNames: string[] = [], partyLeaders?: Record<string, string> | null, scanResults?: import("@/types").ScanResults | null) => {
+    async (bossId: string, deathTime: Date, rallyImages: File[], attendeeIds: string[], attendeeNames: string[] = [], partyLeaders?: Record<string, string> | null, scanResults?: import("@/types").ScanResults | null, onRecordCreated?: (deathRecordId: string) => void) => {
       const boss = spawns.find((s) => s.boss.id === bossId)?.boss;
       if (!boss) return;
 
@@ -447,6 +489,7 @@ export function BossListView() {
             ownerGuildName: resolvedGuildId || "",
             scanResults,
             rallyImages,
+            onRecordCreated,
             notifyDiscordChannel: true,
           });
 
@@ -498,6 +541,46 @@ export function BossListView() {
     [queryClient]
   );
 
+  // The check-in goes to the activity's latest run if it was held in the last 12 hours (or is
+  // still running); otherwise opening it records a new run now.
+  const handleActivityCheckin = useCallback((activityId: string) => {
+    const activity = activities.find(a => a.id === activityId);
+    if (!activity) return;
+    const last = activityInstances.find(ai => ai.activity_id === activityId) ?? null;
+    const at = last ? new Date(last.end_time ?? last.start_time).getTime() : 0;
+    const recent = !!last && (!last.end_time || Date.now() - at < 12 * 3600_000);
+    setCheckin({
+      target: { kind: "activity", activityId, activityInstanceId: recent ? last!.id : null },
+      title: activity.name,
+      time: recent ? (last!.end_time ?? last!.start_time) : undefined,
+    });
+  }, [activities, activityInstances]);
+
+  // «Mark Dead» by an officer: record the kill, then open its check-in with the chosen settings
+  const handleKillCheckin = useCallback(async (bossId: string, deathTime: Date, settings: CheckinSettings) => {
+    const bossName = spawns.find((s) => s.boss.id === bossId)?.boss.name ?? "";
+    await handleRecordDeath(bossId, deathTime, [], [], [], null, null, (deathRecordId) => {
+      setCheckin({ target: { kind: "kill", deathRecordId }, title: bossName, time: deathTime.toISOString(), start: settings });
+    });
+  }, [spawns, handleRecordDeath]);
+
+  // «Finish» on an activity by an officer: record it as held, then open its check-in
+  const handleActivityEndCheckin = useCallback(async (activityId: string, endTime: Date, settings: CheckinSettings) => {
+    const activity = activities.find(a => a.id === activityId);
+    if (!activity) return;
+    try {
+      const instanceId = await recordActivityEnd(activityId, endTime, [], []);
+      setCheckin({
+        target: { kind: "activity", activityId, activityInstanceId: instanceId },
+        title: activity.name, time: endTime.toISOString(), start: settings,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["activities"] });
+      await queryClient.invalidateQueries({ queryKey: ["activity_instances"] });
+    } catch (err: any) {
+      setToast({ type: "error", message: err?.message ?? tr("Failed to record activity end") });
+    }
+  }, [activities, queryClient, setToast]);
+
   const handleEditActivityTime = useCallback(
     async (activityId: string, dateStr: string, timeStr: string) => {
       try {
@@ -515,6 +598,25 @@ export function BossListView() {
     },
     [queryClient, currentServer?.timezone]
   );
+
+  const handleDeleteActivity = async () => {
+    const target = deleteActivityTarget;
+    if (!target || !currentServer) return;
+    setDeletingActivity(true);
+    try {
+      await deleteActivity(target.id, currentServer.id, target.name);
+      queryClient.invalidateQueries({ queryKey: ["activities"] });
+      queryClient.invalidateQueries({ queryKey: ["activities-all", currentServer.id] });
+      queryClient.invalidateQueries({ queryKey: ["activity-guilds"] });
+      setRefreshKey(k => k + 1);
+      setToast({ type: "success", message: tr("\"{name}\" deleted", { name: target.name }) });
+      setDeleteActivityTarget(null);
+    } catch (err: any) {
+      setToast({ type: "error", message: err?.message ?? tr("Failed to delete {type}", { type: target.name }) });
+    } finally {
+      setDeletingActivity(false);
+    }
+  };
 
   const handleSetSpawnDate = useCallback(
     async (bossId: string, spawnDate: Date) => {
@@ -846,9 +948,9 @@ export function BossListView() {
         </div>
         )
       ) : (
-        <div className="space-y-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-3 gap-y-8 items-start">
           {groupedSpawns.map((group) => (
-            <section key={group.label}>
+            <section key={group.label} className={`grid grid-cols-subgrid ${daySpan(group.spawns.length)}`}>
               {/* Day header with color-coded dot */}
               {(() => {
                 const firstStatus = group.spawns[0]?.status;
@@ -859,7 +961,7 @@ export function BossListView() {
                 if (bossCount > 0) parts.push(bossCount === 1 ? tr("{count} boss", { count: bossCount }) : tr("{count} bosses", { count: bossCount }));
                 if (activityCount > 0) parts.push(activityCount === 1 ? tr("{count} activity", { count: activityCount }) : tr("{count} activities", { count: activityCount }));
                 return (
-                  <h3 className="text-xs font-bold uppercase tracking-[0.15em] mb-4 flex items-center gap-2 text-[#a1a1aa]">
+                  <h3 className="col-span-full text-xs font-bold uppercase tracking-[0.15em] mb-4 flex items-center gap-2 text-[#a1a1aa]">
                     <span className={`w-2 h-2 rounded-full ${dotColor}`} />
                     {group.label}
                     <span className="text-[#3f3f46] font-mono font-normal normal-case tracking-normal text-[11px] ml-2">
@@ -869,7 +971,7 @@ export function BossListView() {
                 );
               })()}
 
-              <div className="grid gap-2 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-subgrid col-span-full gap-y-2 sm:gap-y-3">
                 {group.spawns.map((s) => {
                   const isAct = (s as any)._isActivity;
                   if (isAct) {
@@ -885,6 +987,12 @@ export function BossListView() {
                         onFinishActivity={handleFinishActivity}
                         onRecordEnd={handleRecordActivityEnd}
                         onEditActivityTime={handleEditActivityTime}
+                        onDeleteActivity={canDeleteActivity ? setDeleteActivityTarget : undefined}
+                        onActivityCheckin={handleActivityCheckin}
+                        onKillCheckin={isStaff && !isViewer ? handleActivityEndCheckin : undefined}
+                        playerCheckin={playerCheckinFor.byActivity.get(a.id)}
+                        checkinSkew={openCheckins.skew}
+                        onPlayerCheckin={() => setPlayerCheckin(playerCheckinFor.byActivity.get(a.id) ?? null)}
                         multiMode={false}
                         selected={false}
                         viewerCanEdit={viewerCanEdit}
@@ -907,6 +1015,10 @@ export function BossListView() {
                   <BossCard
                     spawn={s}
                     onRecordDeath={handleRecordDeath}
+                    onKillCheckin={isStaff && !isViewer ? handleKillCheckin : undefined}
+                    playerCheckin={playerCheckinFor.byBoss.get(s.boss.id)}
+                    checkinSkew={openCheckins.skew}
+                    onPlayerCheckin={() => setPlayerCheckin(playerCheckinFor.byBoss.get(s.boss.id) ?? null)}
                     onSetSpawnDate={handleSetSpawnDate}
                     multiMode={multiMode}
                     selected={selectedIds.has(s.boss.id)}
@@ -945,6 +1057,21 @@ export function BossListView() {
         <ToastMessage toast={toast} onDismiss={() => setToast(null)} />
       )}
 
+      {playerCheckin && (
+        <PlayerCheckinModal key={playerCheckin.target_id} item={playerCheckin} skew={openCheckins.skew} onClose={() => setPlayerCheckin(null)} />
+      )}
+
+      {checkin && (
+        <CheckinCodeModal
+          key={checkin.target.kind === "kill" ? checkin.target.deathRecordId : `${checkin.target.activityId}:${checkin.target.activityInstanceId ?? "new"}`}
+          target={checkin.target}
+          title={checkin.title}
+          time={checkin.time}
+          start={checkin.start}
+          onClose={() => setCheckin(null)}
+        />
+      )}
+
 
 
       {/* Floating multi-select action bar */}
@@ -981,6 +1108,16 @@ export function BossListView() {
 
       {/* Add Custom Activity Modal */}
       <AddActivityModal open={showAddActivity} onClose={() => { setShowAddActivity(false); setRefreshKey(k => k + 1); }} />
+      <ConfirmDialog
+        open={!!deleteActivityTarget}
+        title={tr("Delete Activity")}
+        message={tr("Deleting \"{name}\" will hide it permanently. All history and schedule data will be preserved.", { name: deleteActivityTarget?.name ?? "" })}
+        confirmLabel={tr("Delete")}
+        variant="danger"
+        loading={deletingActivity}
+        onConfirm={handleDeleteActivity}
+        onCancel={() => setDeleteActivityTarget(null)}
+      />
     </div>
   );
 }

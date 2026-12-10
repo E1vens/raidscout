@@ -16,6 +16,7 @@ import type {
 } from "@/types";
 
 import { tr } from "@/i18n";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 // ── CP Updates ──────────────────────────────────────────────
 
 export async function fetchCpUpdates(
@@ -538,7 +539,9 @@ export async function createItem(item: {
       category_id: item.category_id || null,
       created_by: userData.user?.id,
       created_by_username: username,
-      status: isAdmin ? "approved" : "pending",
+      // Review exists for the catalog shared between clans; a self-hosted site has no
+      // site admin to approve, and its items stay its own.
+      status: isAdmin || SELF_HOSTED ? "approved" : "pending",
     })
     .select()
     .single();

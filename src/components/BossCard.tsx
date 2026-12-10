@@ -5,11 +5,15 @@ import { useServer, useHasPermission } from "@/contexts/ServerContext";
 import { CountdownTimer } from "./CountdownTimer";
 import { DeathRecordModal } from "./DeathRecordModal";
 import { CheckinCodeModal } from "./CheckinCodeModal";
+import type { CheckinSettings } from "./CheckinSettingsFields";
+import { PlayerCheckinButton } from "./PlayerCheckin";
+import type { OpenCheckin } from "@/lib/supabase";
 import { BossImage } from "./BossImage";
 import ShareableBossCard from "./ShareableBossCard";
-import { Repeat, Timer, Skull, CheckSquare, Square, Shield, Pencil, X, Calendar, Users, Star, CheckCircle, Plus, KeyRound } from "lucide-react";
+import { Repeat, Timer, Skull, CheckSquare, Square, Shield, Pencil, X, Calendar, Users, Star, CheckCircle, Plus, KeyRound, Trash2 } from "lucide-react";
 import { useUserTimezone, formatInTimezone } from "@/hooks/useUserTimezone";
 import { utcSlotToLocal } from "@/lib/scheduleTimezone";
+import { slotEvery } from "@/lib/scheduleRepeat";
 import { useTimer } from "@/hooks/useTimer";
 import { guildColor } from "@/lib/constants";
 import { fetchStaticParties, assignPartyToBoss, assignPartyToActivity, createParty, deleteParty, addMemberToParty, removeMemberFromParty, fetchGuilds, type StaticParty } from "@/lib/supabase";
@@ -57,11 +61,23 @@ interface BossCardProps {
   onRecordEnd?: (activityId: string, endTime: Date, rallyImages: File[], attendeeIds: string[], attendeeNames: string[], scanResults?: ScanResults | null) => void;
   /** Called when user edits an activity's next start date & time */
   onEditActivityTime?: (activityId: string, dateStr: string, timeStr: string) => void;
+  /** Activity card: delete it (the parent asks for confirmation and checks the right to) */
+  onDeleteActivity?: (activity: Activity) => void;
   /** Hide schedule/time display even when status is countdown (e.g., fixed_hours after first finish) */
   hideScheduleTime?: boolean;
+  /** Activities: opens the check-in code panel (rendered by the page, so it outlives this card) */
+  onActivityCheckin?: (activityId: string) => void;
+  /** Officers: «Mark Dead» / «Finish» asks for the time and the check-in settings, then this records
+   *  the kill or the activity end and opens its code (id is the boss id, or the activity id). */
+  onKillCheckin?: (id: string, time: Date, settings: CheckinSettings) => void;
+  /** Players: the check-in open for this boss or activity right now (shows «Check in» on the card) */
+  playerCheckin?: OpenCheckin;
+  /** server clock minus this browser's, for the check-in countdown */
+  checkinSkew?: number;
+  onPlayerCheckin?: () => void;
 }
 
-export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, onCriticalSpawn, onSpawned, compact = false, multiMode = false, selected = false, onToggleSelect, ownerGuildName, ownerGuildId, ownerGuildNames, rotationGuilds, rotationCurrentIndex, rotationMode, onSetRotation, viewerCanEdit, viewerCanMarkDied, hasGuilds, justKilled, activity, onFinishActivity, onRecordEnd, onEditActivityTime, hideScheduleTime = false }: BossCardProps) {
+export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, onCriticalSpawn, onSpawned, compact = false, multiMode = false, selected = false, onToggleSelect, ownerGuildName, ownerGuildId, ownerGuildNames, rotationGuilds, rotationCurrentIndex, rotationMode, onSetRotation, viewerCanEdit, viewerCanMarkDied, hasGuilds, justKilled, activity, onFinishActivity, onRecordEnd, onEditActivityTime, onDeleteActivity, hideScheduleTime = false, onActivityCheckin, onKillCheckin, playerCheckin, checkinSkew = 0, onPlayerCheckin }: BossCardProps) {
   const { isViewer } = useAuth();
   const { currentServer } = useServer();
   const navigate = useNavigate();
@@ -296,7 +312,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                         {activity.schedule
                           .map((s: any) => {
                             const local = utcSlotToLocal(s.day, s.time, tz);
-                            return `${tr(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day])} ${local.time}`;
+                            return `${tr(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day])} ${local.time}${slotEvery(s) > 1 ? ` ${tr("every {n} wk", { n: slotEvery(s) })}` : ""}`;
                           })
                           .join("  ·  ")}
                       </div>
@@ -343,7 +359,7 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                         {boss.schedule
                           .map((s: any) => {
                             const local = utcSlotToLocal(s.day, s.time, tz);
-                            return `${tr(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day])} ${local.time}`;
+                            return `${tr(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][local.day])} ${local.time}${slotEvery(s) > 1 ? ` ${tr("every {n} wk", { n: slotEvery(s) })}` : ""}`;
                           })
                           .join("  ·  ")}
                       </div>
@@ -362,10 +378,25 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
           </div>
         </div>
 
+        {/* A check-in is open: the player enters the code here, on the boss they were at */}
+        {!compact && !multiMode && playerCheckin && onPlayerCheckin && (
+          <PlayerCheckinButton item={playerCheckin} skew={checkinSkew} onClick={onPlayerCheckin} />
+        )}
+
         {/* Bottom action buttons — activities */}
         {!compact && !multiMode && isActivity && (onFinishActivity || onEditActivityTime) && (
           <div className="flex items-center justify-end gap-1.5 mt-3 pt-3 border-t border-white/[0.05] relative z-[1] flex-wrap">
-            {onEditActivityTime && displayStatus !== "alive" && ((isViewer && viewerCanEdit) || !isViewer) && !currentServer?.isExpired && (
+            {onDeleteActivity && activity && (
+              <button
+                onClick={() => onDeleteActivity(activity)}
+                title={tr("Delete activity")}
+                aria-label={tr("Delete activity")}
+                className="mr-auto flex items-center justify-center p-1.5 rounded-lg border border-transparent text-[#52525b] hover:text-[#f87171] hover:bg-red-950/30 hover:border-red-900/40 active:scale-95 transition-all duration-200"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onEditActivityTime && displayStatus !== "alive" && ((isViewer && viewerCanEdit) || (!isViewer && canSetSpawn)) && !currentServer?.isExpired && (
               <button
                 onClick={() => {
                   // Default to the current next start time (in user's timezone)
@@ -390,6 +421,16 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
                 ) : (
                   <Users className="w-3 h-3" />
                 )}{tr("Party")}</button>
+            )}
+            {onActivityCheckin && !isViewer && canRecordDeath && !currentServer?.isExpired && (
+            <button
+              onClick={() => onActivityCheckin(activity!.id)}
+              title={tr("Open a check-in code for this activity")}
+              className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#18181b] border border-[#27272a] text-emerald-400 text-[11px] font-medium hover:bg-[#27272a] active:scale-95 transition-all duration-200 whitespace-nowrap"
+            >
+              <KeyRound className="w-3 h-3" />
+              {tr("Check-in")}
+            </button>
             )}
             {onFinishActivity && ((isViewer && viewerCanMarkDied) || (!isViewer && canRecordDeath)) && !currentServer?.isExpired && (
             <button
@@ -548,9 +589,9 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
 
       {showCheckin && spawn.deathRecord && (
         <CheckinCodeModal
-          deathRecordId={spawn.deathRecord.id}
-          bossName={boss.name}
-          deathTime={spawn.deathRecord.death_time}
+          target={{ kind: "kill", deathRecordId: spawn.deathRecord.id }}
+          title={boss.name}
+          time={spawn.deathRecord.death_time}
           onClose={() => setShowCheckin(false)}
         />
       )}
@@ -562,6 +603,10 @@ export function BossCard({ spawn, onRecordDeath, onSetSpawnDate, onUrgentSpawn, 
           activityName={activity?.name}
           ownerGuildId={ownerGuildId}
           onClose={() => setShowModal(false)}
+          onCheckin={onKillCheckin && !isViewer ? (dt, settings) => {
+            setShowModal(false);
+            onKillCheckin(isActivity ? activity!.id : boss.id, dt, settings);
+          } : undefined}
           onSubmit={(dt, imgs, ids, names, partyLeaders, scanResults) => {
             if (isActivity && onRecordEnd) {
               onRecordEnd(activity!.id, dt, imgs, ids, names, scanResults);

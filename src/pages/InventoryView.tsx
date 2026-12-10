@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1500,12 +1501,14 @@ function InventoryViewContent() {
                                 className="flex items-center gap-1 hover:text-[#d4d4d8] transition"
                               >{tr("Player")}{matrixSort === "name" ? <ChevronUp className="w-3 h-3 opacity-30" /> : matrixSort === "owned-desc" ? <ChevronDown className="w-3 h-3" /> : matrixSort === "owned-asc" ? <ChevronUp className="w-3 h-3" /> : matrixSort === "cp-desc" ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
                               </button>
+                              {!SELF_HOSTED && (<>
                               <span className="w-px h-3 bg-[#27272a]" />
                               <button
                                 onClick={() => setMatrixSort(ms => ms === "cp-desc" ? "cp-asc" : ms === "cp-asc" ? "name" : "cp-desc")}
                                 className="flex items-center gap-1 hover:text-[#d4d4d8] transition"
                               >{tr("CP")}{matrixSort === "cp-desc" ? <ChevronDown className="w-3 h-3" /> : matrixSort === "cp-asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronUp className="w-3 h-3 opacity-30" />}
                               </button>
+                              </>)}
                             </div>
                           </th>
                           {matrixItems.map(ci => (
@@ -1548,7 +1551,7 @@ function InventoryViewContent() {
                                   {(() => {
                                     const m = p.memberId ? memberById.get(p.memberId) : undefined;
                                     const g = m?.guild_id ? guilds.find(g => g.id === m.guild_id) : null;
-                                    const hasCp = (m?.combat_power ?? null) != null;
+                                    const hasCp = !SELF_HOSTED && (m?.combat_power ?? null) != null; // no combat power on a self-hosted site
                                     if (!g && !hasCp) return null;
                                     return (
                                       <>
@@ -2402,7 +2405,8 @@ function InventoryViewContent() {
               </div>
               <button
                 onClick={() => createItemMutation.mutate()}
-                disabled={!newItemName.trim() || !newItemCategory || createItemMutation.isPending}
+                // The category is optional ("None"); only a category with subcategories needs one picked
+                disabled={!newItemName.trim() || (!!newItemParent && !newItemCategory) || createItemMutation.isPending}
                 className="w-full py-2 bg-[#fafafa] text-[#09090b] rounded-lg text-sm font-medium hover:bg-[#e4e4e7] transition disabled:opacity-50"
               >
                 {createItemMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : tr("Add Item")}

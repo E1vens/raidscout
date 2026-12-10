@@ -135,7 +135,7 @@ export function ServerProvider({ children }: { children: ReactNode }) {
       if (userRole === "admin") {
         const { data: allServers } = await supabase
           .from("servers")
-          .select("id, name, owner_id, invite_code, created_at, discord_webhook_url, timezone, notification_prefix, game, deleted_at, trial_ends_at, subscription_ends_at, paypal_subscription_id")
+          .select("id, name, owner_id, created_at, timezone, notification_prefix, game, deleted_at, trial_ends_at, subscription_ends_at")
           .is("deleted_at", null)
           .order("name");
 
@@ -144,16 +144,14 @@ export function ServerProvider({ children }: { children: ReactNode }) {
           for (const s of allServers) {
             list.push({
               id: s.id, name: s.name, owner_id: s.owner_id,
-              invite_code: s.invite_code || s.id.substring(0, 8),
+              invite_code: "",
               created_at: s.created_at,
-              discord_webhook_url: s.discord_webhook_url,
               timezone: s.timezone || 'Asia/Manila',
               notification_prefix: s.notification_prefix || '@everyone',
               game: s.game ?? undefined,
               role: "owner" as "owner" | "moderator",
               trial_ends_at: s.trial_ends_at,
               subscription_ends_at: s.subscription_ends_at,
-              paypal_subscription_id: s.paypal_subscription_id,
               isExpired: computeIsExpired(s.trial_ends_at, s.subscription_ends_at),
             });
           }
@@ -200,10 +198,11 @@ export function ServerProvider({ children }: { children: ReactNode }) {
 
       const uniqueIds = [...allIds];
 
-      // Fetch servers with all fields
+      // Invite code, guest-view key, webhook and PayPal id are not readable here (migration
+      // 20261211000000): the owner gets the invite code from get_server_invite_code.
       const { data: srvData } = await supabase
         .from("servers")
-        .select("id, name, owner_id, invite_code, created_at, discord_webhook_url, timezone, notification_prefix, game, deleted_at, trial_ends_at, subscription_ends_at, paypal_subscription_id")
+        .select("id, name, owner_id, created_at, timezone, notification_prefix, game, deleted_at, trial_ends_at, subscription_ends_at")
         .in("id", uniqueIds);
 
       // Build role map
@@ -225,16 +224,14 @@ export function ServerProvider({ children }: { children: ReactNode }) {
             id: s.id,
             name: s.name,
             owner_id: s.owner_id,
-            invite_code: s.invite_code || s.id.substring(0, 8),
+            invite_code: "",
             created_at: s.created_at,
-            discord_webhook_url: s.discord_webhook_url,
             timezone: s.timezone || 'Asia/Manila',
             notification_prefix: s.notification_prefix || '@everyone',
             game: s.game ?? undefined,
             role: (role ?? "owner") as "owner" | "moderator",
             trial_ends_at: s.trial_ends_at,
             subscription_ends_at: s.subscription_ends_at,
-            paypal_subscription_id: s.paypal_subscription_id,
             isExpired: computeIsExpired(s.trial_ends_at, s.subscription_ends_at),
           });
         }

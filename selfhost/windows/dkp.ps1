@@ -3,6 +3,7 @@
 #   start.cmd  - поднять базу, функции и сайт: http://localhost:5173
 #   stop.cmd   - остановить всё; данные базы сохраняются
 #   check.cmd  - автотест отметки по коду; сайт должен быть запущен
+#   new-clan.cmd - разрешить создать ещё один клан (один раз); первый клан создаётся без этого
 #
 # Нужно: Node.js 20+, Docker Desktop. Git нужен только чтобы скачать код.
 #
@@ -10,7 +11,7 @@
 # Docker монтирует оттуда функции в контейнер. Данные базы лежат в томах Docker.
 
 param(
-  [ValidateSet("start", "stop", "check")]
+  [ValidateSet("start", "stop", "check", "new-clan")]
   [string]$Action = "start"
 )
 
@@ -246,19 +247,45 @@ function Test-Dkp {
   & (Join-Path $e2e "node_modules\.bin\playwright.cmd") install chromium
   if ($LASTEXITCODE -ne 0) { Fail "не удалось скачать Chromium для автотеста" }
 
-  Say "Автотест: офицер, босс, убийство, привязка игрока, отметка по коду, очки"
-  Note "создаёт в базе тестовый клан «E2E Clan ...» и двух пользователей @clan.test"
+  # Клан на сайте создаётся только при первом запуске: тесту разрешаем создать один свой,
+  # а после теста возвращаем разрешение как было.
+  $prev = "$(Invoke-Psql -tAc "select allow_new_server from public.selfhost_settings")".Trim()
+  if ($prev -notin "t", "f") { Fail "в базе нет таблицы selfhost_settings: примените новые миграции (README, раздел про обновление)" }
+
+  Say "Автотест: офицер, босс, убийство, привязка игрока, отметка по коду, очки, код приглашения"
+  Note "создаёт тестовый клан «E2E Clan ...» и трёх пользователей @clan.test; после теста клан скрывается"
+  $run = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString()
+  $env:E2E_RUN = $run
   $env:NODE_PATH = Join-Path $e2e "node_modules"
   $env:BASE_URL = $SiteUrl
+  Invoke-Psql -q -c "UPDATE public.selfhost_settings SET allow_new_server = true" | Out-Null
   Push-Location $e2e
-  & node (Join-Path $Repo "selfhost\e2e\checkin.e2e.cjs")
-  $rc = $LASTEXITCODE
-  Pop-Location
+  try {
+    & node (Join-Path $Repo "selfhost\e2e\checkin.e2e.cjs")
+    $rc = $LASTEXITCODE
+  } finally {
+    Pop-Location
+    # Игроки видят на сайте список кланов: тестовый клан скрываем, как кнопка «Удалить сервер»
+    # (deleted_at), данные остаются в базе.
+    Invoke-Psql -q -c "UPDATE public.selfhost_settings SET allow_new_server = '$prev'; UPDATE public.servers SET deleted_at = now() WHERE name = 'E2E Clan $run' AND deleted_at IS NULL" | Out-Null
+  }
   if ($rc -ne 0) { Fail "автотест не прошёл. Скриншоты: $e2e\e2e-officer-fail.png и e2e-player-fail.png" }
 }
 
+# Кланы создаются только при первом запуске, пока на сайте нет ни одного. Это разрешает
+# создать ещё один: следующий созданный клан разрешение забирает.
+function Open-NewClan {
+  $running = "$(& docker inspect -f "{{.State.Running}}" $DbCtr 2>$null)".Trim()
+  if ($running -ne "true") { Fail "база не запущена. Сначала start.cmd" }
+  Invoke-Psql -q -v ON_ERROR_STOP=1 -c "UPDATE public.selfhost_settings SET allow_new_server = true" | Out-Null
+  if ($LASTEXITCODE -ne 0) { Fail "не удалось: примените новые миграции (README, раздел про обновление)" }
+  Say "Можно создать один новый клан"
+  Note "войдите на сайт и выберите «Новый сервер» (или «Свой (пустой)» на стартовой странице)"
+}
+
 switch ($Action) {
-  "start" { Start-Dkp }
-  "stop"  { Stop-Dkp }
-  "check" { Test-Dkp }
+  "start"    { Start-Dkp }
+  "stop"     { Stop-Dkp }
+  "check"    { Test-Dkp }
+  "new-clan" { Open-NewClan }
 }

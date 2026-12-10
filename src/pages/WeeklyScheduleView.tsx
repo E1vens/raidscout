@@ -31,6 +31,7 @@ import { useActivities } from "@/hooks/useActivities";
 import { writeAuditEntry, AuditAction } from "@/lib/api/audit";
 import { useCopyAttendance } from "@/hooks/useAttendance";
 import { calculateActivityInfo } from "@/lib/activityCalculator";
+import { slotRunsAt } from "@/lib/scheduleRepeat";
 import { copyActivityAttendance } from "@/lib/api/activities";
 import { fetchDeathsInWindow } from "@/lib/api/deaths";
 import type { WeekDaySpawns, SpawnInfo, Boss, BossGuild, Guild, ActivityInstance, ActivityInfo, Activity, DeathRecord } from "@/types";
@@ -527,6 +528,8 @@ export function WeeklyScheduleView() {
               const [h, m] = slot.time.split(":").map(Number);
               // All fixed_schedule bosses now store times in UTC
               const spawnDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), h, m));
+              // a slot that runs every 2 weeks is skipped on its "off" weeks
+              if (!slotRunsAt(slot, spawnDate)) continue;
 
               // Skip if boss was already killed on this day (death event takes priority)
               if (addedBossIds.has(boss.id)) continue;

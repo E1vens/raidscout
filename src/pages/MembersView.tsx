@@ -3,8 +3,9 @@ import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useMembers } from "@/hooks/useMembers";
 import { useAuth } from "@/contexts/AuthContext";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
-import { updateMemberName, deleteMember, upsertMember, isSupabaseConfigured, fetchGuilds, setMemberGuild, bulkAddMembers, supabase, fetchStaticParties, createParty, deleteParty, addMemberToParty, removeMemberFromParty, type StaticParty, sendCpReminder, createProgressThread, addBackdatedCpUpdate, fetchMemberCpHistory, editCpUpdate, deleteCpUpdate, unlinkMember } from "@/lib/supabase";
+import { updateMemberName, deleteMember, upsertMember, isSupabaseConfigured, fetchGuilds, setMemberGuild, setMemberMultiplier, MULTIPLIER_CHOICES, multiplierLabel, bulkAddMembers, supabase, fetchStaticParties, createParty, deleteParty, addMemberToParty, removeMemberFromParty, type StaticParty, sendCpReminder, createProgressThread, addBackdatedCpUpdate, fetchMemberCpHistory, editCpUpdate, deleteCpUpdate, unlinkMember } from "@/lib/supabase";
 import { writeAuditEntry, AuditAction } from "@/lib/api/audit";
 import { useServerId, useHasPermission, useServer, type Server } from "@/contexts/ServerContext";
 import { useToast } from "@/contexts/ToastContext";
@@ -13,6 +14,11 @@ import type { Guild, Member, CpUpdate } from "@/types";
 import { Users, Plus, Pencil, Trash2, Loader2, X, Check, UserPlus, CheckCircle, XCircle, AlertTriangle, Image, Upload, Copy, Shield, Search, ChevronLeft, ChevronRight, TrendingUp, ChevronUp, ChevronDown, Tag, Sword, Swords, ShieldHalf, ShieldCheck, Crosshair, Wand, Heart, Zap, Flame, Snowflake, Skull, Star, Crown, Anchor, Gavel, Axe, Target, Footprints, HandMetal, Megaphone, Calendar, Clock, Eye, EyeOff, Package, MoreHorizontal, Download, Settings, Gamepad2, ArrowRightLeft } from "lucide-react";
 import { guildColor } from "@/lib/constants";
 import { GearTrackingTab } from "@/components/GearTrackingTab";
+import { fetchParties, putInParty, type PartyRow } from "@/lib/supabase";
+import { findClass, classLabel } from "@/lib/l2Classes";
+import { ClassEmblem } from "@/components/CharacterBadges";
+import { MemberAvatar } from "@/components/MemberAvatar";
+import { PartyChip, CharacterLine } from "@/components/MemberPartyLine";
 
 import { tr, trj, LOCALE } from "@/i18n";
 /** The expiry gate sits in a wrapper so it can never change the hook count of the
@@ -330,10 +336,13 @@ function MembersViewContent() {
   const [savingParties, setSavingParties] = useState(false);
   const tabParam = searchParams.get("tab");
   const [membersTab, setMembersTabState] = useState<"members" | "progress" | "gear" | "parties" | "classes">(() => {
-    if (tabParam === "members" || tabParam === "progress" || tabParam === "gear" || tabParam === "parties" || tabParam === "classes") {
+    // A self-hosted site does not track combat power, so it has no Progress tab; its parties and
+    // classes live on the «Constant Parties» page (this tab's «Save Parties» recreates every party,
+    // which would drop their leaders)
+    if ((tabParam === "members" || tabParam === "progress" || tabParam === "gear" || tabParam === "parties" || tabParam === "classes") && !(SELF_HOSTED && (tabParam === "progress" || tabParam === "parties" || tabParam === "classes"))) {
       return tabParam;
     }
-    return isViewer ? "progress" : "members";
+    return isViewer && !SELF_HOSTED ? "progress" : "members";
   });
 
   const setMembersTab = (tab: "members" | "progress" | "gear" | "parties" | "classes") => {
@@ -782,6 +791,33 @@ function MembersViewContent() {
     return date.toLocaleDateString(LOCALE, { month: "short", day: "numeric", year: "numeric" });
   };
 
+  // Constant parties (self-hosted): each member shows their party or «Solo»
+  const { data: constParties = [] } = useQuery({
+    queryKey: ["parties", serverId],
+    queryFn: () => fetchParties(serverId!),
+    enabled: SELF_HOSTED && !!serverId,
+  });
+  const partyOf = useMemo(() => {
+    const map = new Map<string, PartyRow>();
+    for (const p of constParties) for (const id of p.member_ids) map.set(id, p);
+    return map;
+  }, [constParties]);
+  const [onlySolo, setOnlySolo] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+  const assignToParty = async (member: Member, party: PartyRow) => {
+    setAssigning(true);
+    try {
+      await putInParty(party.id, member.id, { serverId: serverId!, memberName: member.name, partyName: party.name });
+    } catch (err: any) {
+      setToast({ type: "error", message: err?.message || String(err) });
+    } finally {
+      setAssigning(false);
+      queryClient.invalidateQueries({ queryKey: ["parties", serverId] });
+      queryClient.invalidateQueries({ queryKey: ["roster", serverId] });
+      invalidate(); // the multiplier moves from ×0.5 solo to ×1 with the party
+    }
+  };
+
   // Sort members by guild, then by name
   const sortedMembers = useMemo(() => {
     return [...members].sort((a, b) => {
@@ -794,10 +830,12 @@ function MembersViewContent() {
 
   // Filter by search text
   const filteredMembers = useMemo(() => {
-    if (!searchText.trim()) return sortedMembers;
+    const list = SELF_HOSTED && onlySolo ? sortedMembers.filter(m => !partyOf.has(m.id)) : sortedMembers;
+    if (!searchText.trim()) return list;
     const q = searchText.toLowerCase();
-    return sortedMembers.filter(m => m.name.toLowerCase().includes(q));
-  }, [sortedMembers, searchText]);
+    // a self-hosted clan also finds members by profession, «Bishop» or «Епископ»
+    return list.filter(m => m.name.toLowerCase().includes(q) || (SELF_HOSTED && classLabel(m.class).toLowerCase().includes(q)));
+  }, [sortedMembers, searchText, onlySolo, partyOf]);
 
   // Group members by guild (memoized)
   const guildGroups = useMemo(() => {
@@ -1188,6 +1226,7 @@ function MembersViewContent() {
           }`}
         >
           <Users className="w-3.5 h-3.5 inline mr-1" />{trj("Members{v1}", { v1: isViewer ? tr(" (View Only)") : "" })}</button>
+        {!SELF_HOSTED && (
         <button
           onClick={() => setMembersTab("progress")}
           className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition whitespace-nowrap shrink-0 ${
@@ -1197,6 +1236,7 @@ function MembersViewContent() {
           }`}
         >
           <TrendingUp className="w-3.5 h-3.5 inline mr-1" />{trj("Progress{v1}", { v1: isViewer ? tr(" (View Only)") : "" })}</button>
+        )}
         <button
           onClick={() => setMembersTab("gear")}
           className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition whitespace-nowrap shrink-0 ${
@@ -1206,7 +1246,7 @@ function MembersViewContent() {
           }`}
         >
           <Package className="w-3.5 h-3.5 inline mr-1" />{tr("Gear Tracking")}</button>
-        {!isViewer && canManageRaidMembers && (
+        {!SELF_HOSTED && !isViewer && canManageRaidMembers && (
           <button
             onClick={() => setMembersTab("parties")}
             className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition whitespace-nowrap shrink-0 ${
@@ -1218,7 +1258,7 @@ function MembersViewContent() {
           <Shield className="w-3.5 h-3.5 inline mr-1" />{tr("Parties")}{" "}{parties.length > 0 && `(${parties.length})`}
         </button>
         )}
-        {!isViewer && canManageRaidMembers && (
+        {!SELF_HOSTED && !isViewer && canManageRaidMembers && (
         <button
           onClick={() => setMembersTab("classes")}
           className={`px-3 py-1.5 rounded-t-md text-xs font-medium transition whitespace-nowrap shrink-0 ${
@@ -1421,7 +1461,7 @@ function MembersViewContent() {
       {/* Progress Tab — member CP & growth overview */}
       {membersTab === "progress" && (
       <div className="space-y-4">
-        {isViewer && (
+        {isViewer && !SELF_HOSTED && (
           <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-400">
             <Eye className="w-3.5 h-3.5 shrink-0" />
             <span>{tr("View Only — CP updates are submitted via Discord using")}{" "}<code className="px-1 py-0.5 bg-blue-500/10 rounded text-blue-300">!updatestats</code>{" "}{tr("in the progress channel.")}</span>
@@ -1485,7 +1525,8 @@ function MembersViewContent() {
               )}
             </div>
           )}
-          {canManageRaidMembers && members.length > 0 && (
+          {/* asks for CP updates in the clan's Discord: a self-hosted site has no Discord */}
+          {!SELF_HOSTED && canManageRaidMembers && members.length > 0 && (
             <button
               type="button"
               onClick={startDemandConfirm}
@@ -1676,7 +1717,9 @@ function MembersViewContent() {
                         <td className="py-2.5 px-2 align-middle">
                           <Link to={`/members/${m.id}`} className="flex items-center gap-2 text-[#fafafa] hover:text-[#e4e4e7] transition text-sm -m-2 p-2 rounded">
                             <span className="text-[11px] text-[#52525b] font-mono w-4 shrink-0 text-right">{i + 1}</span>
-                            {m.class && classIcons[m.class] && (() => { const CIcon = getClassIcon(classIcons[m.class]); const color = classColors[m.class] || "#a1a1aa"; return <CIcon className="w-3.5 h-3.5 shrink-0" style={{ color }} />; })()}
+                            <span className="w-5 h-5 shrink-0 flex items-center justify-center">
+                              <MemberAvatar path={m.avatar_path} className="w-5 h-5" fallback={m.class && classIcons[m.class] && (() => { const CIcon = getClassIcon(classIcons[m.class]); const color = classColors[m.class] || "#a1a1aa"; return <CIcon className="w-3.5 h-3.5 shrink-0" style={{ color }} />; })()} />
+                            </span>
                             <span>{m.name}</span>
                           </Link>
                         </td>
@@ -1785,8 +1828,8 @@ function MembersViewContent() {
           )));
         })()}
 
-        <p className="text-[11px] text-[#52525b] text-center">{tr("Members update their CP via Discord using")}{" "}<code className="px-1 py-0.5 bg-[#18181b] rounded text-[#a1a1aa]">!updatestats PlayerName CP</code>
-        </p>
+        {!SELF_HOSTED && <p className="text-[11px] text-[#52525b] text-center">{tr("Members update their CP via Discord using")}{" "}<code className="px-1 py-0.5 bg-[#18181b] rounded text-[#a1a1aa]">!updatestats PlayerName CP</code>
+        </p>}
 
         {/* ── Backdated CP Update Modal ── */}
         {cpModalMember && canManageRaidMembers && (
@@ -2014,7 +2057,7 @@ function MembersViewContent() {
                 )}
 
                 {discordConfigs.length === 0 && (
-                  <p className="text-sm text-[#52525b] py-3 text-center">{tr("No Discord servers linked to this RaidScout server.")}</p>
+                  <p className="text-sm text-[#52525b] py-3 text-center">{tr("No Discord servers linked to this server.")}</p>
                 )}
 
                 <div className="flex items-center gap-2 mt-3">
@@ -2295,6 +2338,13 @@ function MembersViewContent() {
               </button>
             )}
           </div>
+          {SELF_HOSTED && (
+            <button onClick={() => setOnlySolo(v => !v)} aria-pressed={onlySolo}
+              title={tr("Only members who are not in a constant party")}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition shrink-0 ${onlySolo ? "bg-amber-500/15 border-amber-700 text-amber-300" : "bg-[#18181b] border-[#27272a] text-[#71717a] hover:text-[#d4d4d8]"}`}>
+              {tr("Solo")} <span className="tabular-nums">{members.filter(m => !partyOf.has(m.id)).length}</span>
+            </button>
+          )}
           <div className="flex bg-[#18181b] rounded-lg p-0.5">
             <button
               onClick={() => setSortMode("guild")}
@@ -2403,7 +2453,12 @@ function MembersViewContent() {
                           <h3 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                             {isClassGroup ? (
                               <>
-                                {(group as typeof classGroups[number]).className && classIcons[(group as typeof classGroups[number]).className!] ? (() => {
+                                {SELF_HOSTED && findClass((group as typeof classGroups[number]).className) ? (
+                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] border border-[#27272a] bg-[#18181b] text-[#d4d4d8] normal-case">
+                                    <ClassEmblem name={(group as typeof classGroups[number]).className} size="xs" />
+                                    {classLabel((group as typeof classGroups[number]).className)}
+                                  </span>
+                                ) : (group as typeof classGroups[number]).className && classIcons[(group as typeof classGroups[number]).className!] ? (() => {
                                   const cls = (group as typeof classGroups[number]).className!;
                                   const CIcon = getClassIcon(classIcons[cls]);
                                   const color = classColors[cls] || "#a1a1aa";
@@ -2442,6 +2497,7 @@ function MembersViewContent() {
                         }`}
                       >
                         <span className="text-[11px] font-mono text-[#52525b] w-5 shrink-0">{(idx + 1).toString().padStart(2, "\u00A0")}</span>
+                        {SELF_HOSTED && findClass(member.class) ? <ClassEmblem name={member.class} size="md" /> : (
                         <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#18181b] text-[#a1a1aa] font-bold text-sm shrink-0">
                           {member.class && classIcons[member.class] ? (() => {
                             const CIcon = getClassIcon(classIcons[member.class]);
@@ -2449,6 +2505,7 @@ function MembersViewContent() {
                             return <CIcon className="w-4 h-4" style={{ color }} />;
                           })() : member.name.charAt(0).toUpperCase()}
                         </div>
+                        )}
 
                         {editingId === member.id ? (
                           <div className="flex-1 min-w-0 flex gap-2">
@@ -2533,6 +2590,14 @@ function MembersViewContent() {
                           </>
                         )}
 
+                        {SELF_HOSTED && editingId !== member.id && (
+                          <>
+                            <CharacterLine cls={member.class} level={member.level} subclasses={member.subclasses} />
+                            <PartyChip memberId={member.id} memberName={member.name} party={partyOf.get(member.id)} parties={constParties}
+                              disabled={assigning} onAssign={isStaff && !isViewer ? (p => assignToParty(member, p)) : undefined} />
+                          </>
+                        )}
+
                         {editingId !== member.id && guilds.length > 0 && !isViewer && isStaff && (
                           <select
                             value={member.guild_id ?? ""}
@@ -2550,6 +2615,27 @@ function MembersViewContent() {
                             {guilds.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
                           </select>
                         )}
+
+                        {editingId !== member.id && !isViewer && isStaff && (() => {
+                          // Share of each kill's points and DKP: constant party ×1, solo ×0.5, ...
+                          const current = Number(member.points_multiplier ?? 1);
+                          const choices = MULTIPLIER_CHOICES.includes(current) ? MULTIPLIER_CHOICES : [...MULTIPLIER_CHOICES, current].sort((a, b) => b - a);
+                          return (
+                            <select
+                              value={String(current)}
+                              aria-label={tr("Points multiplier")}
+                              title={tr("Points multiplier: share of each kill's points and DKP")}
+                              onChange={async (e) => {
+                                try { await setMemberMultiplier(member.id, Number(e.target.value)); invalidate(); } catch (err: any) {
+                                  setToast({ type: "error", message: err?.message || tr("Failed to update member") });
+                                }
+                              }}
+                              className={`bg-[#18181b] border rounded px-1.5 py-1 text-[11px] sm:text-xs outline-none focus:border-[#52525b] transition max-w-[100px] shrink-0 ${current === 1 ? "border-[#27272a] text-[#a1a1aa]" : "border-amber-800/60 text-amber-300"}`}
+                            >
+                              {choices.map(v => <option key={v} value={String(v)}>{multiplierLabel(v)}</option>)}
+                            </select>
+                          );
+                        })()}
 
                         {editingId !== member.id && canManageRaidMembers && (
                           <button
@@ -2712,6 +2798,7 @@ function MembersViewContent() {
                   className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b] transition"
                 />
               </div>
+              {!SELF_HOSTED && (
               <div>
                 <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Combat Power")}</label>
                 <input
@@ -2722,6 +2809,7 @@ function MembersViewContent() {
                   className="w-full mt-1 px-3 py-2 bg-[#18181b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b] transition"
                 />
               </div>
+              )}
               {classes.length > 0 && (
                 <div>
                   <label className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Class")}</label>

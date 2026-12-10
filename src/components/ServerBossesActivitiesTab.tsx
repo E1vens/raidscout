@@ -7,7 +7,7 @@ import { useToast } from "@/contexts/ToastContext";
 import {
   fetchAllBossesForServer, fetchAllActivitiesForServer,
   updateCustomBoss, updateCustomActivity,
-  toggleBossEnabled, toggleActivityEnabled,
+  toggleBossEnabled, toggleActivityEnabled, deleteActivity,
   supabase, fetchGames, fetchGuilds, setBossGuilds, setActivityGuilds,
   writeAuditEntry, AuditAction,
 } from "@/lib/supabase";
@@ -152,17 +152,14 @@ export function ServerBossesActivitiesTab({ mode = "all" }: { mode?: "all" | "bo
         if (error) throw error;
         writeAuditEntry({ action: AuditAction.BOSS_DELETE, server_id: serverId, target_id: deleteTarget.id, details: { boss_name: deleteTarget.name } });
       } else if (deleteTarget.type === "activity") {
-        const { data, error } = await supabase.from("activities").update({ deleted_at: new Date().toISOString(), is_enabled: false }).eq("id", deleteTarget.id).select("id");
-        if (error) throw error;
-        if (!data || data.length === 0) throw new Error(tr("No rows updated — you may not have permission."));
-        writeAuditEntry({ action: AuditAction.ACTIVITY_DELETE, server_id: serverId, target_id: deleteTarget.id, details: { activity_name: deleteTarget.name } });
+        await deleteActivity(deleteTarget.id, serverId, deleteTarget.name);
       }
       const queryKey = deleteTarget.type === "boss" ? "bosses-all" : "activities-all";
       queryClient.invalidateQueries({ queryKey: [queryKey, serverId] });
       queryClient.refetchQueries({ queryKey: [queryKey, serverId] });
       queryClient.invalidateQueries({ queryKey: [deleteTarget.type === "boss" ? "bosses" : "activities"] });
       queryClient.invalidateQueries({ queryKey: ["activity-guilds", serverId] });
-      toast("success", deleteTarget.type === "activity" ? tr("\"{name}\" disabled", { name: deleteTarget.name }) : tr("\"{name}\" deleted", { name: deleteTarget.name }));
+      toast("success", tr("\"{name}\" deleted", { name: deleteTarget.name }));
       setDeleteTarget(null);
     } catch (err: any) {
       toast("error", err?.message ?? tr("Failed to delete {type}", { type: deleteTarget.type }));
@@ -794,7 +791,7 @@ export function ServerBossesActivitiesTab({ mode = "all" }: { mode?: "all" | "bo
       {deleteTarget && (
         <ConfirmDialog
           open={!!deleteTarget}
-          title={`${deleteTarget.type === "boss" ? "Delete Boss" : "Delete Activity"}`}
+          title={deleteTarget.type === "boss" ? tr("Delete Boss") : tr("Delete Activity")}
           message={deleteTarget.type === "activity"
             ? tr("Deleting \"{name}\" will hide it permanently. All history and schedule data will be preserved.", { name: deleteTarget.name })
             : tr("Deleting \"{name}\" will hide it permanently. All history and schedule data will be preserved.", { name: deleteTarget.name })

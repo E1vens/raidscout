@@ -7,6 +7,10 @@
 export interface ScheduleSlot {
   day: number; // 0=Sun, 6=Sat — UTC
   time: string; // "HH:MM" — UTC
+  /** Repeat every N weeks (2 = every other week); missing or 1 = every week */
+  every_weeks?: number;
+  /** ISO time of one run of a slot that skips weeks: fixes which weeks are "on" */
+  anchor?: string;
 }
 
 /**

@@ -207,6 +207,17 @@ export async function toggleActivityEnabled(id: string, enabled: boolean, server
   writeAuditEntry({ action: AuditAction.ACTIVITY_TOGGLE, server_id: serverId!, target_id: id, details: { activity_name: activityName || id, enabled } });
 }
 
+/** Hides the activity for good; its history (finished runs, check-ins, points) stays. */
+export async function deleteActivity(id: string, serverId: string, activityName: string): Promise<void> {
+  const { data, error } = await supabase.from("activities")
+    .update({ deleted_at: new Date().toISOString(), is_enabled: false })
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error(tr("No rows updated — you may not have permission."));
+  writeAuditEntry({ action: AuditAction.ACTIVITY_DELETE, server_id: serverId, target_id: id, details: { activity_name: activityName } });
+}
+
 export async function finishActivity(activityId: string, serverId?: string, activityName?: string): Promise<void> {
   const { data: activity } = await supabase.from("activities").select("schedule_type").eq("id", activityId).single();
   if (!activity) throw new Error(tr("Activity not found"));

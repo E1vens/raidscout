@@ -14,6 +14,7 @@ export {
 // Servers & moderation
 export {
   createServer,
+  canCreateServer,
   updateServerName,
   updateServerTimezone,
   deleteServer,
@@ -24,6 +25,7 @@ export {
   addServerModeratorById,
   removeServerModerator,
   fetchServerMembers,
+  resetMemberPassword,
   fetchModeratorPermissions,
   updateModeratorPermissions,
   toggleViewerCanEdit,
@@ -99,6 +101,7 @@ export {
   updateCustomActivity,
   toggleBossEnabled,
   toggleActivityEnabled,
+  deleteActivity,
   finishActivity,
   recordActivityEnd,
   setBossSpawnTime,
@@ -129,6 +132,7 @@ export {
   subscribeToServerSettings,
   subscribeToSpawnAlerts,
   cleanupChannel,
+  uniqueChannelName,
 } from "./api/realtime";
 
 // Members
@@ -152,6 +156,8 @@ export {
   unlinkParty,
 } from "./api/parties";
 export type { StaticParty } from "./api/parties";
+export { fetchRoster, fetchParties, setMemberCharacter, createStaticParty, renameStaticParty, deleteStaticParty, putInParty, takeOutOfParty, setPartyLeader } from "./api/characters";
+export type { RosterMember, PartyRow } from "./api/characters";
 
 // Guilds
 export {
@@ -362,5 +368,6 @@ export {
   removeManualOwnership,
 } from "./api/collections";
 export type { ItemCollection, ItemCollectionItem } from "./api/collections";
-export { openCheckin, closeCheckin, getCheckinStatus, checkinWithCode } from "./api/checkin";
-export type { CheckinSession, CheckinStatus, CheckinAttendee, CheckinResult, CheckinResultStatus } from "./api/checkin";
+export { openCheckin, closeCheckin, getCheckinStatus, openActivityCheckin, closeActivityCheckin, getActivityCheckinStatus, checkinWithCode, uploadCheckinScreenshot, deleteCheckinScreenshot, getCheckinScreenshotUrls, setMemberMultiplier, MULTIPLIER_CHOICES, multiplierLabel, getOpenCheckins } from "./api/checkin";
+export { countClanEvents, fetchClanEvents } from "./api/clanEvents";
+export type { CheckinSession, CheckinStatus, CheckinAttendee, CheckinResult, CheckinResultStatus, OpenCheckin, OpenCheckins } from "./api/checkin";

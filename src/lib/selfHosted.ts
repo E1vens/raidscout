@@ -5,5 +5,11 @@
  */
 export const SELF_HOSTED = import.meta.env.VITE_SELF_HOSTED === "true";
 
-/** Where users of this instance can get its source code (AGPL). */
-export const SOURCE_URL = import.meta.env.VITE_SOURCE_URL || "https://github.com/E1vens/raidscout";
+/** The site's name in the header, the browser tab and the installed app (VITE_SITE_NAME). */
+export const SITE_NAME: string = import.meta.env.VITE_SITE_NAME || "RaidScout";
+
+/**
+ * Link to the instance's source code at the bottom of the pages (VITE_SOURCE_URL). Without it the
+ * site shows no such link; the AGPL asks a modified version run as a site to offer its source.
+ */
+export const SOURCE_URL: string = (import.meta.env.VITE_SOURCE_URL || "").trim();

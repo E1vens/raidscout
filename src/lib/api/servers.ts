@@ -16,10 +16,25 @@ export async function createServer(name: string, gameId: string | null, seed: bo
       p_guild_name: guildName?.trim() || null,
     });
 
-  if (error) throw error;
+  if (error) {
+    if ((error as any).hint === "server_creation_closed") throw new Error(tr("Creating a new clan is closed on this site."));
+    throw error;
+  }
   const serverId = data as string;
   writeAuditEntry({ action: AuditAction.SERVER_CREATE, server_id: serverId, details: { server_name: name.trim(), game_id: gameId } });
   return { id: serverId, name: name.trim() };
+}
+
+/**
+ * The self-hosted site serves one clan: a clan can be created only while the site has none, or
+ * once the admin allowed one more (see migration 20261210000000). The database enforces it; this
+ * only decides whether to offer it.
+ */
+export async function canCreateServer(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("can_create_server");
+  // A database without that migration does not restrict creation, so offer it as before.
+  if (error) return error.code === "PGRST202";
+  return data === true;
 }
 
 export async function updateServerName(serverId: string, name: string): Promise<void> {
@@ -88,6 +103,18 @@ export async function transferServerOwnershipByEmail(serverId: string, email: st
     .rpc("transfer_server_ownership", { s_id: serverId, new_owner_id: data as string });
 
   if (transferErr) throw transferErr;
+}
+
+/**
+ * Self-hosted site (it sends no email): the clan owner gives a player's account a temporary
+ * password. Signs the player out everywhere; after signing in with it the site asks for their own.
+ * Returns the password, shown to the owner once. Audited by the database function.
+ */
+export async function resetMemberPassword(serverId: string, userId: string): Promise<string> {
+  const { data, error } = await supabase
+    .rpc("reset_member_password", { p_server_id: serverId, p_user_id: userId });
+  if (error) throw new Error(tr(error.message));
+  return data as string;
 }
 
 export async function addServerModerator(serverId: string, email: string): Promise<void> {

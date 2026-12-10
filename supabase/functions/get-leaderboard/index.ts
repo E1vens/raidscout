@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
     const pageSize = 1000;
     while (true) {
       const { data: page, error: attErr } = await supabase.from("attendance_records")
-        .select("id, member_id, death_record_id, created_at")
+        .select("id, member_id, death_record_id, created_at, points_multiplier")
         .eq("server_id", server_id)
         .order("created_at", { ascending: false })
         .range(offset, offset + pageSize - 1);
@@ -173,7 +173,8 @@ Deno.serve(async (req: Request) => {
             if (r.s <= r.e ? hour >= r.s && hour < r.e : hour >= r.s || hour < r.e) mult = Math.max(mult, r.m);
           }
         }
-        points += basePts * mult;
+        // the player's own multiplier when marked (constant party 1, solo 0.5, ...)
+        points += basePts * mult * (a.points_multiplier ?? 1);
       }
       // Adjustments, gated by the same window as kills above.
       const windowStartRaw = since || (hasReset ? guildResets.get(guildName)! : null);
@@ -191,7 +192,7 @@ Deno.serve(async (req: Request) => {
         adjPoints += a.points;
       }
 
-      scores.set(m.id, { name: m.name, points: points + adjPoints });
+      scores.set(m.id, { name: m.name, points: Math.round(points + adjPoints) });
     }
 
     const entries = [...scores.entries()].sort((a, b) => b[1].points - a[1].points).map(([id, s]) => ({ id, name: s.name, points: s.points }));

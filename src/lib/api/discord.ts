@@ -1,5 +1,6 @@
 import { supabase, supabaseUrl, supabaseKey, getCurrentServerId } from "./client";
 import { writeAuditEntry, AuditAction } from "./audit";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 
 // ── Discord Notifications ──────────────────────────────────
 
@@ -11,7 +12,9 @@ export async function notifyDiscord(
   data: { boss_name: string; attendees?: string[]; spawn_time?: string; guild_name?: string; recorded_by?: string },
   target?: "commands"
 ): Promise<{ ok: boolean; skipped?: boolean }> {
-  if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+  // A self-hosted site has no Discord bot: without this every kill would call localhost:3003
+  // from the player's browser and show "Discord notification failed".
+  if (SELF_HOSTED || (typeof window !== "undefined" && window.location.hostname === "localhost")) {
     return { ok: true };
   }
   try {

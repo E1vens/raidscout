@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBosses } from "./useBosses";
 import { useDeathRecords } from "./useDeathRecords";
 import { fetchSpawnOverrides } from "@/lib/supabase";
-import { supabase } from "@/lib/supabase";
+import { supabase, uniqueChannelName } from "@/lib/supabase";
 import { useServerId } from "@/contexts/ServerContext";
 import type { Boss, DeathRecord, BossWithSpawn } from "@/types";
 import { calculateSpawnInfo } from "@/lib/spawnCalculator";
@@ -24,7 +24,7 @@ export function useBossSpawns(filterText: string = "", filterType: string = "all
   // Realtime subscription for boss_spawn_overrides (forcespawn)
   useEffect(() => {
     if (!serverId) return;
-    const channelName = `spawn-overrides-${serverId}-${Date.now()}`;
+    const channelName = uniqueChannelName(`spawn-overrides-${serverId}`);
     const channel = supabase
       .channel(channelName)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "boss_spawn_overrides" }, () => {

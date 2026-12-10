@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchMemberProfile, addMemberNote, deleteMemberNote, isSupabaseConfigured, fetchGuilds, supabase } from "@/lib/supabase";
+import { fetchMemberProfile, addMemberNote, deleteMemberNote, isSupabaseConfigured, fetchGuilds, supabase, countClanEvents, fetchClanEvents } from "@/lib/supabase";
+import { attendanceRate, weeklyAttendance, WEEK } from "@/lib/attendanceRate";
 import { useServer } from "@/contexts/ServerContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { guildColor } from "@/lib/constants";
@@ -14,10 +15,22 @@ import {
   User, MessageSquare, Clock, Package, Skull, Activity,
   Gift, AlertTriangle, Shield, Star, Calendar, X,
   Sword, Swords, HandMetal, ShieldHalf, ShieldCheck, Gavel, Axe, Crosshair,
-  Target, Wand, Heart, Zap, Flame, Snowflake, Anchor, Footprints, Crown, Tag,
+  Target, Wand, Heart, Zap, Flame, Snowflake, Anchor, Footprints, Crown, Tag, Pencil,
 } from "lucide-react";
+import { ClassBadge, SubclassList } from "@/components/CharacterBadges";
+import { CharacterModal } from "@/components/CharacterModal";
+import { ProfileAvatar } from "@/components/MemberAvatar";
+import { MemberContactInfo } from "@/components/MemberContact";
 
 import { tr, trj, LOCALE } from "@/i18n";
+import { SELF_HOSTED, SITE_NAME } from "@/lib/selfHosted";
+
+// The self-hosted clan does not track combat power (CP): no CP cards, charts or timeline entries.
+// Its score is attendance alone: the share of the clan's events the member was checked in on.
+// Loot goes to the whole clan, so it does not count either.
+const TRACK_CP = !SELF_HOSTED;
+// Nor is loot shown per player there: no items card, no loot line, no loot history.
+const TRACK_LOOT = !SELF_HOSTED;
 const RARITY_COLORS: Record<ItemRarity, string> = {
   common: "#71717a",
   uncommon: "#22c55e",
@@ -28,7 +41,7 @@ const RARITY_COLORS: Record<ItemRarity, string> = {
 };
 
 // ── Score Gauge ──
-function ScoreGauge({ score }: { score: number }) {
+function ScoreGauge({ score, text }: { score: number; text?: string }) {
   const r = 22; const circ = 2 * Math.PI * r;
   const pct = Math.min(score / 100, 1);
   const colors = score >= 75 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
@@ -38,7 +51,7 @@ function ScoreGauge({ score }: { score: number }) {
       <circle cx="28" cy="28" r={r} fill="none" stroke={colors} strokeWidth="4"
         strokeDasharray={`${pct * circ} ${circ}`} strokeLinecap="round"
         transform="rotate(-90 28 28)"/>
-      <text x="28" y="28" textAnchor="middle" dy="0.35em" fill="#fafafa" fontSize="14" fontWeight="bold">{score}</text>
+      <text x="28" y="28" textAnchor="middle" dy="0.35em" fill="#fafafa" fontSize={text && text.length > 3 ? 12 : 14} fontWeight="bold">{text ?? score}</text>
     </svg>
   );
 }
@@ -79,7 +92,8 @@ export function MemberProfileView() {
   const { memberId } = useParams<{ memberId: string }>();
   const navigate = useNavigate();
   const { currentServer } = useServer();
-  const { isViewer } = useAuth();
+  const { isViewer, user } = useAuth();
+  const [editCharacter, setEditCharacter] = useState(false);
   const queryClient = useQueryClient();
   const configured = isSupabaseConfigured();
 
@@ -149,37 +163,8 @@ export function MemberProfileView() {
   const { data: totalEventsSinceJoined = 0 } = useQuery({
     queryKey: ["totalEventsSinceJoined", memberId, profile?.created_at, profile?.guild_id],
     queryFn: async () => {
-      if (!profile?.created_at || !serverId) return 0;
-      const guildId = profile.guild_id;
-      if (!guildId) return 0;
-      // Owned boss kills + assisted boss kills
-      const [{ data: assistBosses }, { count: ownedKills }] = await Promise.all([
-        supabase.from("boss_assists").select("boss_id").eq("assistant_guild_id", guildId),
-        supabase.from("death_records").select("*", { count: "exact", head: true }).eq("server_id", serverId).eq("owner_guild_id", guildId).gte("death_time", profile.created_at),
-      ]);
-      // Count guild activity instances separately (avoids PGRST200 with double !inner joins)
-      let activities = 0;
-      {
-        const { data: guildActs } = await supabase.from("activity_guilds")
-          .select("activity_id, activities!inner(server_id)")
-          .eq("activities.server_id", serverId)
-          .eq("guild_id", guildId);
-        const actIds = (guildActs || []).map((a: any) => a.activity_id);
-        if (actIds.length > 0) {
-          const { count } = await supabase.from("activity_instances")
-            .select("*", { count: "exact", head: true })
-            .in("activity_id", actIds)
-            .gte("end_time", profile.created_at);
-          activities = count ?? 0;
-        }
-      }
-      let assistedKills = 0;
-      if (assistBosses?.length) {
-        const bossIds = [...new Set(assistBosses.map((a: any) => a.boss_id))];
-        const { count } = await supabase.from("death_records").select("*", { count: "exact", head: true }).eq("server_id", serverId).in("boss_id", bossIds).gte("death_time", profile.created_at);
-        assistedKills = count ?? 0;
-      }
-      return (ownedKills ?? 0) + assistedKills + (activities ?? 0);
+      if (!profile?.created_at || !serverId || (TRACK_CP && !profile.guild_id)) return 0;
+      return countClanEvents(serverId, profile.guild_id ?? null, profile.created_at);
     },
     enabled: !!serverId && !!memberId && configured,
   });
@@ -198,78 +183,35 @@ export function MemberProfileView() {
         p_since: weekStartISO,
       });
       const rows = (data || []) as { member_id: string; count: number }[];
-      return rows.find(r => r.member_id === memberId)?.count ?? 0;
+      // One row for boss kills and one for activities
+      return rows.filter(r => r.member_id === memberId).reduce((n, r) => n + Number(r.count), 0);
     },
-    enabled: !!serverId && !!memberId && configured,
+    enabled: TRACK_CP && !!serverId && !!memberId && configured,
   });
 
-  const { data: totalEventsWeek = 0 } = useQuery({
+  const { data: clanWeekCount = 0 } = useQuery({
     queryKey: ["totalEventsWeek", serverId, weekStartISO, profile?.guild_id],
     queryFn: async () => {
-      if (!serverId) return 0;
-      const guildId = profile?.guild_id; if (!guildId) return 0;
-      const [{ data: assistBosses }, { count: ownedKills }] = await Promise.all([
-        supabase.from("boss_assists").select("boss_id").eq("assistant_guild_id", guildId),
-        supabase.from("death_records").select("*", { count: "exact", head: true }).eq("server_id", serverId).eq("owner_guild_id", guildId).gte("death_time", weekStartISO),
-      ]);
-      let activities = 0;
-      {
-        const { data: guildActs } = await supabase.from("activity_guilds")
-          .select("activity_id, activities!inner(server_id)")
-          .eq("activities.server_id", serverId)
-          .eq("guild_id", guildId);
-        const actIds = (guildActs || []).map((a: any) => a.activity_id);
-        if (actIds.length > 0) {
-          const { count } = await supabase.from("activity_instances")
-            .select("*", { count: "exact", head: true })
-            .in("activity_id", actIds)
-            .gte("end_time", weekStartISO);
-          activities = count ?? 0;
-        }
-      }
-      let assistedKills = 0;
-      if (assistBosses?.length) {
-        const bossIds = [...new Set(assistBosses.map((a: any) => a.boss_id))];
-        const { count } = await supabase.from("death_records").select("*", { count: "exact", head: true }).eq("server_id", serverId).in("boss_id", bossIds).gte("death_time", weekStartISO);
-        assistedKills = count ?? 0;
-      }
-      return (ownedKills ?? 0) + assistedKills + (activities ?? 0);
+      if (!serverId || !profile?.guild_id) return 0;
+      return countClanEvents(serverId, profile.guild_id, weekStartISO);
     },
-    enabled: !!serverId && configured,
+    enabled: TRACK_CP && !!serverId && configured,
   });
-  const { data: totalEventsMonth = 0 } = useQuery({
+  const { data: clanMonthCount = 0 } = useQuery({
     queryKey: ["totalEventsMonth", serverId, monthStartISO, profile?.guild_id],
     queryFn: async () => {
-      if (!serverId) return 0;
-      const guildId = profile?.guild_id; if (!guildId) return 0;
-      const [{ data: assistBosses }, { count: ownedKills }] = await Promise.all([
-        supabase.from("boss_assists").select("boss_id").eq("assistant_guild_id", guildId),
-        supabase.from("death_records").select("*", { count: "exact", head: true }).eq("server_id", serverId).eq("owner_guild_id", guildId).gte("death_time", monthStartISO),
-      ]);
-      let activities = 0;
-      {
-        const { data: guildActs } = await supabase.from("activity_guilds")
-          .select("activity_id, activities!inner(server_id)")
-          .eq("activities.server_id", serverId)
-          .eq("guild_id", guildId);
-        const actIds = (guildActs || []).map((a: any) => a.activity_id);
-        if (actIds.length > 0) {
-          const { count } = await supabase.from("activity_instances")
-            .select("*", { count: "exact", head: true })
-            .in("activity_id", actIds)
-            .gte("end_time", monthStartISO);
-          activities = count ?? 0;
-        }
-      }
-      let assistedKills = 0;
-      if (assistBosses?.length) {
-        const bossIds = [...new Set(assistBosses.map((a: any) => a.boss_id))];
-        const { count } = await supabase.from("death_records").select("*", { count: "exact", head: true }).eq("server_id", serverId).in("boss_id", bossIds).gte("death_time", monthStartISO);
-        assistedKills = count ?? 0;
-      }
-      return (ownedKills ?? 0) + assistedKills + (activities ?? 0);
+      if (!serverId || !profile?.guild_id) return 0;
+      return countClanEvents(serverId, profile.guild_id, monthStartISO);
     },
-    enabled: !!serverId && configured,
+    enabled: TRACK_CP && !!serverId && configured,
+  });
+
+  // Self-hosted: the clan's events of the last 12 weeks, to measure attendance against
+  const clanEventsSince = new Date(Math.floor(Date.now() / 86400000) * 86400000 - 12 * WEEK).toISOString();
+  const { data: clanEvents = [] } = useQuery({
+    queryKey: ["clanEvents", serverId, profile?.guild_id, clanEventsSince],
+    queryFn: () => fetchClanEvents(serverId!, profile?.guild_id ?? null, clanEventsSince),
+    enabled: !TRACK_CP && !!serverId && !!profile && configured,
   });
 
   // ── Gear Planner data ──
@@ -425,7 +367,7 @@ export function MemberProfileView() {
     const acts = (profile.activity_attendance || []).filter((a: any) => attEventTime(a) >= cutoff).length;
     return hunts + acts;
   }, [profile, weekStart]);
-  const monthEvents = useMemo(() => {
+  const monthAttendedAll = useMemo(() => {
     if (!profile) return 0;
     const cutoff = monthStart.getTime();
     const hunts = (profile.attendance_history || []).filter((a: any) => attEventTime(a) >= cutoff).length;
@@ -433,8 +375,30 @@ export function MemberProfileView() {
     return hunts + acts;
   }, [profile, monthStart]);
 
+  // Self-hosted: attendance against the clan's events, counted from the member's first day
+  const attendedIds = useMemo(() => new Set<string>([
+    ...(profile?.attendance_history || []).map((a: any) => a.death_record_id),
+    ...(profile?.activity_attendance || []).map((a: any) => a.activity_instance_id),
+  ].filter(Boolean)), [profile]);
+  const joinedAt = useMemo(() => {
+    if (!profile) return 0;
+    const first = Math.min(
+      profile.created_at ? new Date(profile.created_at).getTime() : Infinity,
+      ...(profile.attendance_history || []).map(attEventTime),
+      ...(profile.activity_attendance || []).map(attEventTime),
+    );
+    return Number.isFinite(first) ? first : 0;
+  }, [profile]);
+  const weekStartMs = weekStart.getTime(), monthStartMs = monthStart.getTime();
+  const weekRate = useMemo(() => attendanceRate(clanEvents, attendedIds, Math.max(weekStartMs, joinedAt), Infinity), [clanEvents, attendedIds, weekStartMs, joinedAt]);
+  const monthRate = useMemo(() => attendanceRate(clanEvents, attendedIds, Math.max(monthStartMs, joinedAt), Infinity), [clanEvents, attendedIds, monthStartMs, joinedAt]);
+  const rate4w = useMemo(() => attendanceRate(clanEvents, attendedIds, Math.max(Date.now() - 4 * WEEK, joinedAt), Infinity), [clanEvents, attendedIds, joinedAt]);
+  const totalEventsWeek = TRACK_CP ? clanWeekCount : weekRate.events;
+  const totalEventsMonth = TRACK_CP ? clanMonthCount : monthRate.events;
+  const monthEvents = TRACK_CP ? monthAttendedAll : monthRate.attended;
+
   // Use the server-scoped RPC value for weekly display (matches MembersView progress tab)
-  const serverWeekEvents = memberAttendanceWeek;
+  const serverWeekEvents = TRACK_CP ? memberAttendanceWeek : weekRate.attended;
   const eventsDisplay = eventsRange === "weekly" ? serverWeekEvents : eventsRange === "monthly" ? monthEvents : totalEvents;
   const eventsLabel = eventsRange === "weekly" ? tr("This Week") : eventsRange === "monthly" ? tr("This Month") : tr("All Time");
   const fmtShortDate = (d: Date) => d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
@@ -476,26 +440,29 @@ export function MemberProfileView() {
   const risks: string[] = useMemo(() => {
     if (!profile) return [];
     const r: string[] = [];
-    const daysActive = lastAttended ? Math.floor((Date.now() - new Date(lastAttended).getTime()) / 86400000) : 999;
-    if (daysActive >= 7) r.push(`Inactive ${daysActive} days`);
+    // Days since the last check-in, or since joining for someone not checked in yet
+    // (was a flat "Inactive 999 days" even for a member who joined yesterday)
+    const daysActive = Math.floor((Date.now() - new Date(lastAttended ?? profile.created_at).getTime()) / 86400000);
+    if (daysActive >= 7) r.push(lastAttended ? tr("No activity for {days} days", { days: daysActive }) : tr("Not checked in once in {days} days in the clan", { days: daysActive }));
     const lastCp = approvedUpdates.length > 0 ? approvedUpdates[0].submitted_at : null;
     const daysCp = lastCp ? Math.floor((Date.now() - new Date(lastCp).getTime()) / 86400000) : 999;
-    if (daysCp >= 14) r.push("No CP update in 14+ days");
-    if (profile.cp_growth_7d != null && profile.cp_growth_7d < 0) r.push("Declining CP");
+    if (TRACK_CP && daysCp >= 14) r.push(tr("No CP update in 14+ days"));
+    if (TRACK_CP && profile.cp_growth_7d != null && profile.cp_growth_7d < 0) r.push(tr("Declining CP"));
     return r;
   }, [profile, lastAttended, approvedUpdates]);
   const daysSinceActive = lastAttended ? Math.floor((Date.now() - new Date(lastAttended).getTime()) / 86400000) : 999;
   const score = useMemo(() => {
     if (!profile) return 0;
+    if (!TRACK_CP) return rate4w.pct ?? 0; // attendance over the last 4 weeks, in %
     let s = 0;
     s += Math.min(40, totalEvents * 2);
     const growth = profile.cp_growth_30d ?? 0;
-    s += Math.min(30, Math.max(0, growth / 100));
+    if (TRACK_CP) s += Math.min(30, Math.max(0, growth / 100));
     s += Math.max(0, 20 - daysSinceActive * 1.5);
     const recent = (profile.attendance_history || []).filter((a: any) => attEventTime(a) > Date.now() - 14 * 86400000);
     s += Math.min(10, recent.length * 2);
     return Math.round(Math.min(100, Math.max(0, s)));
-  }, [profile, totalEvents, daysSinceActive]);
+  }, [profile, totalEvents, daysSinceActive, rate4w]);
   const cpSparkData = useMemo(() => {
     const items = approvedUpdates.slice(0, 20).reverse(); // oldest first
     return items.map((u: CpUpdate, i: number) => {
@@ -532,7 +499,9 @@ export function MemberProfileView() {
     const lines: { text: string; colorClass: string }[] = [];
 
     // CP progress commentary
-    if (cpTrend === "up" && cpPctChange != null) {
+    if (!TRACK_CP) {
+      // no combat power on a self-hosted site
+    } else if (cpTrend === "up" && cpPctChange != null) {
       lines.push({ text: tr("CP is trending up +{cpPctChange}% over your last {length} updates — great progress!", { cpPctChange: cpPctChange.toFixed(1), length: cpSparkData.length }), colorClass: "text-green-400" });
     } else if (cpTrend === "down" && cpPctChange != null) {
       lines.push({ text: tr("CP is down {cpPctChange}% — time to gear up and catch up!", { cpPctChange: cpPctChange.toFixed(1) }), colorClass: "text-red-400" });
@@ -567,7 +536,12 @@ export function MemberProfileView() {
     }
 
     // Score commentary
-    if (score >= 75) {
+    if (!TRACK_CP) {
+      if (rate4w.pct != null) {
+        const { pct, attended, events } = rate4w;
+        lines.push({ text: tr("Attendance over the last 4 weeks: {pct}% ({attended} of {events} clan events).", { pct, attended, events }), colorClass: pct >= 75 ? "text-green-400" : pct >= 50 ? "text-amber-400" : "text-red-400" });
+      }
+    } else if (score >= 75) {
       lines.push({ text: tr("Excellent performance score of {score}/100.", { score }), colorClass: "text-green-400" });
     } else if (score >= 50) {
       lines.push({ text: tr("Decent score of {score}/100 — room to grow.", { score }), colorClass: "text-amber-400" });
@@ -580,11 +554,11 @@ export function MemberProfileView() {
     }
 
     if (lines.length === 0) {
-      lines.push({ text: tr("Not enough data yet — start attending events and updating CP to see your summary."), colorClass: "text-[#a1a1aa]" });
+      lines.push({ text: (TRACK_CP ? tr("Not enough data yet — start attending events and updating CP to see your summary.") : tr("Not enough data yet — start attending events to see your summary.")), colorClass: "text-[#a1a1aa]" });
     }
 
     return lines;
-  }, [profile, cpTrend, cpPctChange, cpSparkData.length, totalEvents, daysSinceActive, score, risks]);
+  }, [profile, cpTrend, cpPctChange, cpSparkData.length, totalEvents, daysSinceActive, score, risks, rate4w, totalEventsWeek, serverWeekEvents]);
 
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
@@ -597,7 +571,11 @@ export function MemberProfileView() {
   // ── Weekly Performance Score (12 weeks) ──
   const weeklyPerf = useMemo(() => {
     if (!profile) return [];
-    const weeks: { label: string; score: number }[] = [];
+    const weekLabel = (end: number) => new Date(end).toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
+    // Self-hosted: each week's share of the clan's events, 0% weeks included
+    if (!TRACK_CP) return weeklyAttendance(clanEvents, attendedIds, Date.now(), 12, joinedAt)
+      .map(w => ({ label: weekLabel(w.end), score: w.pct, attended: w.attended, events: w.events }));
+    const weeks: { label: string; score: number; attended?: number; events?: number }[] = [];
     const now = Date.now();
     for (let w = 11; w >= 0; w--) {
       const start = now - (w + 1) * 7 * 86400000;
@@ -616,10 +594,10 @@ export function MemberProfileView() {
         const t = new Date(l.distributed_at).getTime(); return t >= start && t < end;
       }).length;
       const total = Math.round(Math.min(100, attCount * 20) * 0.4 + Math.min(100, growthVal / 10) * 0.4 + Math.min(100, actCount * 20) * 0.2);
-      weeks.push({ label: new Date(end).toLocaleDateString(LOCALE, { month: "short", day: "numeric" }), score: total });
+      weeks.push({ label: weekLabel(end), score: total });
     }
     return weeks.filter(w => w.score > 0);
-  }, [profile, approvedUpdates]);
+  }, [profile, approvedUpdates, clanEvents, attendedIds, joinedAt]);
 
   // ── Daily Activity (filterable) ──
   const [activityDays, setActivityDays] = useState<number>(7);
@@ -673,7 +651,7 @@ export function MemberProfileView() {
   const timeline = useMemo(() => {
     if (!profile) return [];
     const items: { type: "cp"|"attendance"|"note"; date: string; data: any }[] = [];
-    profile.cp_history.forEach((u: CpUpdate) => items.push({ type: "cp", date: u.submitted_at, data: u }));
+    if (TRACK_CP) profile.cp_history.forEach((u: CpUpdate) => items.push({ type: "cp", date: u.submitted_at, data: u }));
     (profile.attendance_history || []).forEach((a: any) => items.push({ type: "attendance", date: a.created_at, data: a }));
     profile.notes.forEach((n: any) => items.push({ type: "note", date: n.created_at, data: n }));
     return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -707,22 +685,27 @@ export function MemberProfileView() {
     <div className="w-full max-w-[100%] 2xl:max-w-[1600px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
       {/* Back */}
       <button onClick={() => (isViewer || !isStaff) ? navigate("/") : navigate(-1)} className="flex items-center gap-1.5 text-[#a1a1aa] hover:text-[#fafafa] text-sm transition">
-        <ArrowLeft className="w-4 h-4"/>{(isViewer || !isStaff) ? tr("Back to RaidScout") : tr("Back to Members")}
+        <ArrowLeft className="w-4 h-4"/>{(isViewer || !isStaff) ? tr("Back to {site}", { site: SITE_NAME }) : tr("Back to Members")}
       </button>
 
       {/* ── Profile Header ── */}
       <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex items-start gap-4 flex-1 min-w-0">
-            <div className="w-14 h-14 rounded-full bg-[#27272a] flex items-center justify-center shrink-0 ring-2 ring-[#3f3f46]">
-              {profile.class && classIcons[profile.class] ? (() => {
+            {/* Avatar: the player uploads their own, the leader and officers can change or remove anyone's */}
+            <ProfileAvatar
+              memberId={profile.id}
+              serverId={profile.server_id ?? ""}
+              path={profile.avatar_path}
+              canEdit={SELF_HOSTED && !isViewer && (isStaff || (!!user && (profile as any).user_id === user.id))}
+              fallback={profile.class && classIcons[profile.class] ? (() => {
                 const CIcon = getClassIcon(classIcons[profile.class]);
                 const color = classColors[profile.class] || "#a1a1aa";
                 return <CIcon className="w-7 h-7" style={{ color }} />;
               })() : (
                 <User className="w-7 h-7 text-[#a1a1aa]" />
               )}
-            </div>
+            />
             <div className="min-w-0">
               <h1 className="text-xl font-bold text-[#fafafa] truncate">{profile.name}</h1>
               <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -739,6 +722,23 @@ export function MemberProfileView() {
                 {profile.discord_user_id && <span className="text-[11px] text-[#52525b] flex items-center gap-1"><MessageSquare className="w-2.5 h-2.5"/>{tr("Discord linked")}</span>}
                 <span className="text-[11px] text-[#52525b] flex items-center gap-1"><Calendar className="w-2.5 h-2.5"/>{trj("Joined {fmtDate}", { fmtDate: fmtDate(profile.created_at) })}</span>
               </div>
+              {SELF_HOSTED && (
+                // Class, level and subclasses: the player edits their own, the leader and officers anyone's
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
+                  <ClassBadge name={profile.class} level={(profile as any).level ?? null} />
+                  {((profile as any).subclasses ?? []).some((s: any) => s.class) && <SubclassList subclasses={(profile as any).subclasses} />}
+                  {!isViewer && (isStaff || (!!user && (profile as any).user_id === user.id)) && (
+                    <button onClick={() => setEditCharacter(true)} className="text-[11px] text-[#71717a] hover:text-[#fafafa] inline-flex items-center gap-1">
+                      <Pencil className="w-3 h-3"/>{tr("Edit character")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {SELF_HOSTED && !isViewer && !!user && (
+                // Prime time and Telegram: only members of this clan get them (member_contacts)
+                <MemberContactInfo memberId={profile.id} memberName={profile.name} serverTz={serverTz}
+                  canEdit={isStaff || (profile as any).user_id === user.id} own={(profile as any).user_id === user.id} />
+              )}
             </div>
           </div>
           {/* Risk indicators */}
@@ -754,11 +754,17 @@ export function MemberProfileView() {
         </div>
 
         {/* KPI Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
+        <div className={`grid grid-cols-2 ${TRACK_CP ? "sm:grid-cols-5" : TRACK_LOOT ? "sm:grid-cols-4" : "sm:grid-cols-2"} gap-3 mt-5`}>
           <div className="bg-[#09090b] rounded-lg p-3 flex items-center gap-3">
-            <ScoreGauge score={score}/>
-            <div><p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Score")}</p><p className="text-xs text-[#52525b]">/100</p></div>
+            <ScoreGauge score={score} text={TRACK_CP ? undefined : rate4w.pct == null ? "—" : `${score}%`}/>
+            {TRACK_CP
+              ? <div><p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Score")}</p><p className="text-xs text-[#52525b]">/100</p></div>
+              : <div title={tr("Share of the clan's events (boss kills and activities) you were checked in on, over the last 4 weeks.")}>
+                  <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Attendance")}</p>
+                  <p className="text-xs text-[#52525b]">{rate4w.events > 0 ? tr("{attended} of {events} · 4 weeks", { attended: rate4w.attended, events: rate4w.events }) : tr("no clan events in 4 weeks")}</p>
+                </div>}
           </div>
+          {TRACK_CP && (
           <div className="bg-[#09090b] rounded-lg p-3">
             <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Combat Power")}</p>
             <p className="text-lg font-bold text-[#fafafa] mt-0.5">{fmtCp(profile.current_cp)}</p>
@@ -775,6 +781,7 @@ export function MemberProfileView() {
               );
             })()}
           </div>
+          )}
           <div className="bg-[#09090b] rounded-lg p-3 col-span-2 sm:col-span-1">
             <div className="flex items-center justify-between mb-1.5">
               <p className="text-[11px] text-[#71717a] uppercase tracking-wider">{tr("Events")}</p>
@@ -797,8 +804,8 @@ export function MemberProfileView() {
                 const hunts = (profile.attendance_history || []).filter((a: any) => new Date(a.created_at).getTime() >= start.getTime()).length;
                 const acts = (profile.activity_attendance || []).filter((a: any) => new Date(a.created_at).getTime() >= start.getTime()).length;
                 const parts: string[] = [];
-                if (hunts > 0) parts.push(`${hunts} bosses`);
-                if (acts > 0) parts.push(`${acts} activities`);
+                if (hunts > 0) parts.push(tr("bosses: {hunts}", { hunts }));
+                if (acts > 0) parts.push(tr("activities: {acts}", { acts }));
                 const label = eventsRange === "weekly" ? tr("This Week · {fmtShortDate}–today", { fmtShortDate: fmtShortDate(weekStart) }) : eventsRange === "monthly" ? tr("This Month · {fmtShortDate}–today", { fmtShortDate: fmtShortDate(monthStart) }) : tr("All Time");
                 const detail = parts.length > 0 ? parts.join(" · ") + " · " : "";
                 return `${label}${detail ? " · " + detail : ""}`;
@@ -806,6 +813,7 @@ export function MemberProfileView() {
               {displayAbsences > 0 && <span className="ml-1.5 text-red-400">{trj("−{displayAbsences} missed", { displayAbsences })}</span>}
             </p>
           </div>
+          {TRACK_LOOT && (
           <div
             className="bg-[#09090b] rounded-lg p-3 col-span-2 sm:col-span-1 overflow-hidden cursor-pointer hover:bg-[#0f0f12] transition"
             onClick={() => document.getElementById("loot-history")?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -832,10 +840,11 @@ export function MemberProfileView() {
               })}
             </div>
           </div>
+          )}
         </div>
 
         {/* CP Trend Sparkline */}
-        {cpSparkData.length > 0 && (() => {
+        {TRACK_CP && cpSparkData.length > 0 && (() => {
           const lastCp = cpSparkData[cpSparkData.length - 1].cp;
           return (
           <div className="mt-3 bg-[#09090b] rounded-lg p-2.5 sm:p-3">
@@ -946,15 +955,15 @@ export function MemberProfileView() {
                   iconSize={10}
                   formatter={(v: string) => <span className="text-[#a1a1aa]">{v}</span>}
                 />
-                <Line type="monotone" dataKey="hunts" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: "#18181b", stroke: "#3b82f6", strokeWidth: 2 }} name="Hunts"
+                <Line type="monotone" dataKey="hunts" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: "#18181b", stroke: "#3b82f6", strokeWidth: 2 }} name={tr("Bosses")}
                   label={({ x, y, value }: any) => value > 0 ? <text x={x} y={y - 8} textAnchor="middle" fontSize={9} fill="#60a5fa">{value}</text> : null}
                 />
-                <Line type="monotone" dataKey="activities" stroke="#a855f7" strokeWidth={2} dot={{ r: 3, fill: "#18181b", stroke: "#a855f7", strokeWidth: 2 }} name="Acts"
+                <Line type="monotone" dataKey="activities" stroke="#a855f7" strokeWidth={2} dot={{ r: 3, fill: "#18181b", stroke: "#a855f7", strokeWidth: 2 }} name={tr("Activities")}
                   label={({ x, y, value }: any) => value > 0 ? <text x={x} y={y - 8} textAnchor="middle" fontSize={9} fill="#c084fc">{value}</text> : null}
                 />
-                <Line type="monotone" dataKey="loot" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3, fill: "#18181b", stroke: "#f59e0b", strokeWidth: 2 }} name="Loot"
+                {TRACK_LOOT && <Line type="monotone" dataKey="loot" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3, fill: "#18181b", stroke: "#f59e0b", strokeWidth: 2 }} name={tr("Loot")}
                   label={({ x, y, value }: any) => value > 0 ? <text x={x} y={y - 8} textAnchor="middle" fontSize={9} fill="#fbbf24">{value}</text> : null}
-                />
+                />}
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -971,10 +980,10 @@ export function MemberProfileView() {
             <Clock className="w-4 h-4 text-[#a1a1aa]"/>
             <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Activity Timeline")}</h2>
             <div className="flex gap-1 ml-auto">
-              {["all","cp","attendance","note"].map(f => (
+              {(TRACK_CP ? ["all","cp","attendance","note"] : ["all","attendance","note"]).map(f => (
                 <button key={f} onClick={() => setTimelineFilter(f)}
                   className={`px-2 py-1 rounded text-[11px] font-medium capitalize transition ${timelineFilter === f ? "bg-[#27272a] text-[#fafafa]" : "text-[#52525b] hover:text-[#a1a1aa]"}`}>
-                  {f}
+                  {f === "all" ? tr("All") : f === "attendance" ? tr("Attendance") : f === "note" ? tr("Notes") : f === "cp" ? "CP" : f}
                 </button>
               ))}
             </div>
@@ -1060,12 +1069,12 @@ export function MemberProfileView() {
           </div>
         </div>
 
-        {/* Loot History (or Performance Score if empty) */}
-        {(profile.loot_history || []).length === 0 ? (
+        {/* Loot History (or Performance Score if empty, and always on a self-hosted site) */}
+        {!TRACK_LOOT || (profile.loot_history || []).length === 0 ? (
           <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
             <div className="flex items-center gap-2 mb-3">
               <TrendingUp className="w-4 h-4 text-purple-400"/>
-              <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Performance Score")}</h2>
+              <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{TRACK_CP ? tr("Performance Score") : tr("Attendance by week")}</h2>
               <span className="text-[11px] text-[#52525b] ml-auto">{trj("{length} weeks", { length: weeklyPerf.length })}</span>
             </div>
             {weeklyPerf.length > 1 ? (
@@ -1082,19 +1091,19 @@ export function MemberProfileView() {
                     <Tooltip
                       contentStyle={{ background: "#18181b", border: "1px solid #27272a", borderRadius: 8, fontSize: 12 }}
                       labelStyle={{ color: "#a1a1aa" }}
-                      formatter={(v: any) => [`${v}/100`, "Score"]}
+                      formatter={(v: any, _n: any, item: any) => TRACK_CP ? [`${v}/100`, "Score"] : [`${v}% (${item?.payload?.attended ?? 0}/${item?.payload?.events ?? 0})`, tr("Attendance")]}
                     />
                     <Area type="monotone" dataKey="score" stroke="#a855f7" strokeWidth={2.5} fill="url(#perfGrad2)" dot={{ r: 5, fill: "#18181b", stroke: "#a855f7", strokeWidth: 2 }}
-                      label={{ position: "top", fontSize: 10, fontWeight: "bold", fill: "#c084fc", formatter: (v: any) => v > 0 ? v : "" }}
+                      label={{ position: "top", fontSize: 10, fontWeight: "bold", fill: "#c084fc", formatter: (v: any) => TRACK_CP ? (v > 0 ? v : "") : `${v}%` }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-sm text-[#52525b] py-4 text-center">{tr("Collecting data for performance tracking")}</p>
+              <p className="text-sm text-[#52525b] py-4 text-center">{TRACK_CP ? tr("Collecting data for performance tracking") : tr("The chart appears once the clan has had events in two different weeks.")}</p>
             )}
             <p className="text-[11px] text-[#52525b] mt-2 leading-relaxed border-t border-[#27272a] pt-2">
-              <span className="text-[#a1a1aa] font-medium">{tr("How it works:")}</span>{" "}{tr("Your score is based on")}{" "}<span className="text-blue-400">{tr("attendance (40%)")}</span>, <span className="text-purple-400">{tr("CP growth (40%)")}</span>{tr(", and")}{" "}<span className="text-amber-400">{tr("activity (20%)")}</span>{" "}{tr("each week. Score increases as you attend more events, grow your combat power, and stay active.")}</p>
+              <span className="text-[#a1a1aa] font-medium">{tr("How it works:")}</span>{" "}{TRACK_CP ? <>{tr("Your score is based on")}{" "}<span className="text-blue-400">{tr("attendance (40%)")}</span>, <span className="text-purple-400">{tr("CP growth (40%)")}</span>{tr(", and")}{" "}<span className="text-amber-400">{tr("activity (20%)")}</span>{" "}{tr("each week. Score increases as you attend more events, grow your combat power, and stay active.")}</> : <>{tr("attendance is")}{" "}<span className="text-blue-400">{tr("the share of the clan's events")}</span>{" "}{tr("(boss kills and activities) you were checked in on. For example, 3 of 4 events in a week is 75%. The gauge at the top covers the last 4 weeks. Loot goes to the whole clan and does not count.")}</>}</p>
             {accountSummary && accountSummary.length > 0 && (
               <div className="border-t border-[#27272a] pt-2 mt-2 space-y-1">
                 {accountSummary.map((line, i) => (
@@ -1145,11 +1154,11 @@ export function MemberProfileView() {
       </div>
 
       {/* ── Performance Score (only when Loot History has items) ── */}
-      {(profile.loot_history || []).length > 0 && (
+      {TRACK_LOOT && (profile.loot_history || []).length > 0 && (
       <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3">
           <TrendingUp className="w-4 h-4 text-purple-400"/>
-          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{tr("Performance Score")}</h2>
+          <h2 className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider">{TRACK_CP ? tr("Performance Score") : tr("Attendance by week")}</h2>
           <span className="text-[11px] text-[#52525b] ml-auto">{trj("{length} weeks", { length: weeklyPerf.length })}</span>
         </div>
         {weeklyPerf.length > 1 ? (
@@ -1166,19 +1175,19 @@ export function MemberProfileView() {
                 <Tooltip
                   contentStyle={{ background: "#18181b", border: "1px solid #27272a", borderRadius: 8, fontSize: 12 }}
                   labelStyle={{ color: "#a1a1aa" }}
-                  formatter={(v: any) => [`${v}/100`, "Score"]}
+                  formatter={(v: any, _n: any, item: any) => TRACK_CP ? [`${v}/100`, "Score"] : [`${v}% (${item?.payload?.attended ?? 0}/${item?.payload?.events ?? 0})`, tr("Attendance")]}
                 />
                 <Area type="monotone" dataKey="score" stroke="#a855f7" strokeWidth={2.5} fill="url(#perfGrad)" dot={{ r: 5, fill: "#18181b", stroke: "#a855f7", strokeWidth: 2 }}
-                  label={{ position: "top", fontSize: 10, fontWeight: "bold", fill: "#c084fc", formatter: (v: any) => v > 0 ? v : "" }}
+                  label={{ position: "top", fontSize: 10, fontWeight: "bold", fill: "#c084fc", formatter: (v: any) => TRACK_CP ? (v > 0 ? v : "") : `${v}%` }}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="text-sm text-[#52525b] py-4 text-center">{tr("Collecting data for performance tracking")}</p>
+          <p className="text-sm text-[#52525b] py-4 text-center">{TRACK_CP ? tr("Collecting data for performance tracking") : tr("The chart appears once the clan has had events in two different weeks.")}</p>
         )}
         <p className="text-[11px] text-[#52525b] mt-2 leading-relaxed border-t border-[#27272a] pt-2">
-          <span className="text-[#a1a1aa] font-medium">{tr("How it works:")}</span>{" "}{tr("Your score is based on")}{" "}<span className="text-blue-400">{tr("attendance (40%)")}</span>, <span className="text-purple-400">{tr("CP growth (40%)")}</span>{tr(", and")}{" "}<span className="text-amber-400">{tr("activity (20%)")}</span>{" "}{tr("each week. Score increases as you attend more events, grow your combat power, and stay active.")}</p>
+          <span className="text-[#a1a1aa] font-medium">{tr("How it works:")}</span>{" "}{TRACK_CP ? <>{tr("Your score is based on")}{" "}<span className="text-blue-400">{tr("attendance (40%)")}</span>, <span className="text-purple-400">{tr("CP growth (40%)")}</span>{tr(", and")}{" "}<span className="text-amber-400">{tr("activity (20%)")}</span>{" "}{tr("each week. Score increases as you attend more events, grow your combat power, and stay active.")}</> : <>{tr("attendance is")}{" "}<span className="text-blue-400">{tr("the share of the clan's events")}</span>{" "}{tr("(boss kills and activities) you were checked in on. For example, 3 of 4 events in a week is 75%. The gauge at the top covers the last 4 weeks. Loot goes to the whole clan and does not count.")}</>}</p>
         {accountSummary && accountSummary.length > 0 && (
           <div className="border-t border-[#27272a] pt-2 mt-2 space-y-1">
             {accountSummary.map((line, i) => (
@@ -1272,6 +1281,12 @@ export function MemberProfileView() {
         </div>
       )}
 
+      {editCharacter && serverId && (
+        <CharacterModal serverId={serverId} own={!!user && (profile as any).user_id === user.id}
+          member={{ id: profile.id, name: profile.name, class: profile.class ?? null, level: (profile as any).level ?? null, subclasses: (profile as any).subclasses ?? [] }}
+          onClose={() => setEditCharacter(false)}
+          onSaved={() => { queryClient.invalidateQueries({ queryKey: ["memberProfile", memberId] }); queryClient.invalidateQueries({ queryKey: ["myMember"] }); }} />
+      )}
     </div>
   );
 }

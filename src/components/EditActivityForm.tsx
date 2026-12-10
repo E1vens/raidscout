@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Loader2, Plus, Save, X, Image } from "lucide-react";
-import { localSlotToUtc, utcSlotToLocal, type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { slotFromForm, slotToForm, firstFormSlot } from "@/lib/scheduleRepeat";
+import { SlotRepeatSelect } from "./SlotRepeatSelect";
 import { toUtcTime } from "@/lib/activityCalculator";
 import { updateActivityTemplate, uploadActivityImage, updateCustomActivity } from "@/lib/supabase";
 
@@ -39,7 +41,7 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
   const [schedule, setSchedule] = useState<any>(() => {
     // Convert UTC schedule slots to local for editing
     if (activity.schedule_type === "fixed_schedule" && Array.isArray(activity.schedule)) {
-      return (activity.schedule as ScheduleSlot[]).map(s => utcSlotToLocal(s.day, s.time, tz));
+      return (activity.schedule as ScheduleSlot[]).map(s => slotToForm(s, tz));
     }
     return activity.schedule ?? null;
   });
@@ -86,7 +88,7 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
     try {
       let processedSchedule: any = null;
       if (scheduleType === "fixed_schedule" && Array.isArray(schedule) && schedule.length > 0) {
-        processedSchedule = schedule.map((s: ScheduleSlot) => localSlotToUtc(s.day, s.time, tz));
+        processedSchedule = schedule.map((s: ScheduleSlot) => slotFromForm(s, tz));
       } else if (scheduleType === "fixed_hours" || scheduleType === "one_time") {
         processedSchedule = {
           time: `${String(startHours).padStart(2, "0")}:${String(startMinutes).padStart(2, "0")}`,
@@ -134,11 +136,16 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
         </div>
         <div>
           <label className="block text-xs text-[#71717a] mb-0.5">{tr("Schedule Type")}</label>
-          <select value={scheduleType} onChange={e => setScheduleType(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
+          <select value={scheduleType} onChange={e => {
+            const v = e.target.value;
+            setScheduleType(v);
+            if (v === "fixed_schedule" && !(Array.isArray(schedule) && schedule.length > 0)) setSchedule([firstFormSlot(startDate, `${String(startHours).padStart(2, "0")}:${String(startMinutes).padStart(2, "0")}`)]);
+          }} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
             <option value="fixed_hours">{tr("Fixed Hours")}</option>
             <option value="fixed_schedule">{tr("Fixed Schedule")}</option>
             <option value="one_time">{tr("One Time")}</option>
           </select>
+          {scheduleType === "fixed_hours" && <p className="mt-1 text-[11px] text-[#71717a]">{tr("Interval: N hours after the previous time. For the same day and time every week or every 2 weeks, choose «Fixed Schedule».")}</p>}
         </div>
         {(scheduleType === "fixed_hours" || scheduleType === "one_time") && (
           <>
@@ -193,6 +200,11 @@ export function EditActivityForm({ activity, gameSlug, serverId, timezone, onSav
                     updated[i] = { ...updated[i], time: e.target.value };
                     setSchedule(updated);
                   }} className="w-28 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
+                  <SlotRepeatSelect slot={slot} tz={tz} onChange={next => {
+                    const updated = [...(Array.isArray(schedule) ? schedule : [])];
+                    updated[i] = next;
+                    setSchedule(updated);
+                  }} className="min-w-0 flex-1 px-2 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
                   <button onClick={() => {
                     setSchedule((Array.isArray(schedule) ? schedule : []).filter((_, j) => j !== i));
                   }} className="text-[#71717a] hover:text-[#f87171] transition"><X className="w-3 h-3" /></button>

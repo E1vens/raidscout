@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 
 import { tr } from "@/i18n";
+import { SITE_NAME } from "@/lib/selfHosted";
 export function MaintenancePage() {
   const { user } = useAuth();
   const [endTime, setEndTime] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function MaintenancePage() {
         </div>
         <div className="space-y-2">
           <h1 className="text-2xl font-bold text-[#fafafa]">{tr("Under Maintenance")}</h1>
-          <p className="text-[#a1a1aa] leading-relaxed">{tr("RaidScout is currently undergoing scheduled maintenance. The web app and Discord bot will be temporarily unavailable.")}</p>
+          <p className="text-[#a1a1aa] leading-relaxed">{tr("{site} is currently undergoing scheduled maintenance and will be temporarily unavailable.", { site: SITE_NAME })}</p>
           {endTime ? (
             <p className="text-sm text-[#71717a]">{tr("Expected to be back by")}{" "}<span className="text-[#fafafa] font-medium">{endTime}</span>
             </p>
@@ -86,7 +87,7 @@ export function MaintenancePage() {
           )
         )}
 
-        <p className="text-xs text-[#52525b] pt-4">{tr("RaidScout v0.13.25")}</p>
+        <p className="text-xs text-[#52525b] pt-4">{SITE_NAME}</p>
       </div>
     </div>
   );

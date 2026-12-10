@@ -37,6 +37,7 @@ export const AuditAction = {
   ATTENDANCE_ADD: "attendance_add",
   ATTENDANCE_REMOVE: "attendance_remove",
   ATTENDANCE_CHECKIN: "attendance_checkin", // written by the checkin_with_code RPC
+  MEMBER_MULTIPLIER_CHANGE: "member_multiplier_change", // written by the set_member_multiplier RPC
 
   // Activities
   ACTIVITY_CREATE: "activity_create",
@@ -54,6 +55,7 @@ export const AuditAction = {
   MEMBER_REMOVE: "member_remove",
   MEMBER_CLAIM_ACCEPT: "member_claim_accept",
   MEMBER_UNLINK: "member_unlink",
+  MEMBER_PASSWORD_RESET: "member_password_reset",
   MEMBER_CLAIM_DECLINE: "member_claim_decline",
   MEMBER_CLASS_SET: "member_class_set",
   MEMBER_ACTIVE_TOGGLE: "member_active_toggle",
@@ -247,6 +249,7 @@ export const AUDIT_ACTION_GROUPS: { label: string; actions: AuditActionType[] }[
       AuditAction.MEMBER_CLAIM_ACCEPT,
       AuditAction.MEMBER_CLAIM_DECLINE,
       AuditAction.MEMBER_UNLINK,
+      AuditAction.MEMBER_PASSWORD_RESET,
       AuditAction.MEMBER_NAME_EDIT,
       AuditAction.MEMBER_GUILD_CHANGE,
       AuditAction.MEMBER_CLASS_SET,

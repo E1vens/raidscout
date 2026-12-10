@@ -13,6 +13,7 @@ import { NoMembersBanner } from "@/components/NoMembersBanner";
 import { useOnboardingProgress } from "@/hooks/useOnboardingProgress";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { MemberAvatar } from "@/components/MemberAvatar";
 import { useSpawnAlerts } from "@/hooks/useSpawnAlerts";
 import { Calendar, LogOut, Clock, Trophy, Users, BarChart3, Server, Settings, Plus, Shield, Eye, ChevronDown, Globe, Loader2, Package, User, PanelLeftClose, PanelLeft, Crown, Swords, CreditCard, Bell, ScrollText, X, Coins, KeyRound } from "lucide-react";
 import { version } from "../../package.json";
@@ -28,8 +29,10 @@ import { useClaimNotifications } from "@/hooks/useClaimNotifications";
 import { useQueryClient, useIsFetching } from "@tanstack/react-query";
 
 import { tr, trj, LOCALE } from "@/i18n";
-import { SELF_HOSTED, SOURCE_URL } from "@/lib/selfHosted";
+import { SELF_HOSTED, SITE_NAME, SOURCE_URL } from "@/lib/selfHosted";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useMyMember } from "@/hooks/useMyMember";
+import { CharacterModal } from "@/components/CharacterModal";
 let _audioCtx: AudioContext | null = null;
 function getAudioContext(): AudioContext { if (!_audioCtx || _audioCtx.state === "closed") _audioCtx = new AudioContext(); return _audioCtx; }
 function playAlertSound() {
@@ -72,6 +75,9 @@ export function Layout() {
   }, [user?.id, currentServer?.id]);
 
   const displayName = claimedName || (user?.email?.split("@")[0] ?? "User");
+  // «My character»: the class, level and subclasses of the member linked to this account
+  const { data: myMember } = useMyMember();
+  const [showCharacter, setShowCharacter] = useState(false);
   const [spawnToast, setSpawnToast] = useState<string | null>(null);
   const [discordGuilds, setDiscordGuilds] = useState<{ guild_id: string; name: string; icon_url: string | null }[]>([]);
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
@@ -170,8 +176,8 @@ export function Layout() {
 
   useEffect(() => { if (serverLoading) return; if (isAdmin && !hasServer && !localStorage.getItem("lordnine-current-server-id") && location.pathname !== "/admin") navigate("/admin", { replace: true }); }, [isAdmin, hasServer, location.pathname, navigate]);
   useEffect(() => {
-    const t: Record<string,string> = {"/":tr("Bosses / Activities"),"/schedule":tr("Weekly Schedule"),"/leaderboard":tr("Leaderboard"),"/dkp":"DKP","/history":tr("Kill History"),"/members":tr("Members"),"/inventory":tr("Inventory"),"/analytics":tr("Analytics"),"/server-settings":tr("Server Settings"),"/checkin":tr("Check in"),"/admin":tr("Admin Panel"),...(SELF_HOSTED?{}:{"/billing":tr("Billing")})};
-    document.title = t[location.pathname] ? tr("{v1} — RaidScout", { v1: t[location.pathname] }) : "RaidScout";
+    const t: Record<string,string> = {"/":tr("Bosses / Activities"),"/schedule":tr("Weekly Schedule"),"/leaderboard":tr("Leaderboard"),"/dkp":"DKP","/history":tr("Kill History"),"/members":tr("Members"),"/inventory":tr("Inventory"),"/parties":tr("Constant Parties"),"/analytics":tr("Analytics"),"/server-settings":tr("Server Settings"),"/checkin":tr("Check in"),"/admin":tr("Admin Panel"),...(SELF_HOSTED?{}:{"/billing":tr("Billing")})};
+    document.title = t[location.pathname] ? `${t[location.pathname]} — ${SITE_NAME}` : SITE_NAME;
   }, [location.pathname]);
   // Auto-collapse sidebar on settings pages, restore when leaving (don't persist)
   useEffect(() => {
@@ -184,9 +190,9 @@ export function Layout() {
       setSidebarCollapsed(false);
     }
   }, [location.pathname]);
-  // Fetch Discord guild info for connected servers
+  // Fetch Discord guild info for connected servers (a self-hosted site has no Discord)
   useEffect(() => {
-    if (!currentServer?.id) { setDiscordGuilds([]); return; }
+    if (SELF_HOSTED || !currentServer?.id) { setDiscordGuilds([]); return; }
     let cancelled = false;
     const fetchGuilds = async () => {
       const { data: links } = await supabase.from("discord_configs").select("discord_guild_id").eq("raidscout_server_id", currentServer.id);
@@ -269,8 +275,8 @@ export function Layout() {
       {/* -- Top Bar -- */}
       <header className="shrink-0 h-12 bg-[#0a0a0c] border-b border-[#1a1a1e] flex items-center px-2 sm:px-4 gap-1.5 sm:gap-3 z-40">
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <img src="/logo.png" alt={tr("RaidScout")} className="w-6 h-6 rounded-md" />
-          <span className="hidden sm:inline font-semibold text-[#fafafa] text-sm tracking-tight">{tr("RaidScout")}</span>
+          <img src="/emblem.png" alt={SITE_NAME} className="h-6 w-auto" />
+          <span className="hidden sm:inline font-semibold text-[#fafafa] text-sm tracking-tight">{SITE_NAME}</span>
         </div>
         {/* Mobile server name + Pro badge */}
         {currentServer && (
@@ -316,7 +322,8 @@ export function Layout() {
         )}
         {/* Bot status */}
         <ClaimNotificationBadge />
-        <BotStatusIndicator timezone={timezone} />
+        {/* the Discord bot's status: a self-hosted site has no bot */}
+        {!SELF_HOSTED && <BotStatusIndicator timezone={timezone} />}
         {/* Activity Log button */}
         {currentServer && !isViewer && (
           <button
@@ -411,8 +418,8 @@ export function Layout() {
         )}
         {/* User dropdown */}
         <div className="relative shrink-0">
-          <button ref={menuBtnRef} onClick={()=>{if(!showUserMenu&&menuBtnRef.current){const r=menuBtnRef.current.getBoundingClientRect();setMenuPos({top:r.bottom+4,right:Math.max(4,window.innerWidth-r.right)})}setShowUserMenu(!showUserMenu)}} className="flex items-center gap-1.5 text-[#fafafa]/70 hover:text-[#fafafa] text-sm transition p-1.5 rounded-md hover:bg-[#18181b]" title={tr("Account")}><User className="w-4 h-4"/><span className="hidden sm:block text-xs max-w-[120px] truncate">{displayName}</span><ChevronDown className={`w-3 h-3 transition ${showUserMenu?"rotate-180":""}`}/></button>
-          {showUserMenu&&createPortal(<><div className="fixed inset-0 z-[9998]" onClick={()=>setShowUserMenu(false)}/><div className="fixed z-[9999] w-56 bg-[#18181b] border border-[#27272a] rounded-xl shadow-2xl overflow-hidden max-h-[80vh] overflow-y-auto" style={menuPos?{top:menuPos.top,right:menuPos.right}:{}}><div className="px-4 py-3 border-b border-[#27272a]"><div className="text-sm font-semibold text-[#fafafa]">{displayName}</div><div className="text-xs text-[#71717a]">{user?.email}</div></div><div className="py-1"><div className="px-4 py-1.5 flex items-center gap-2 text-xs text-[#71717a]"><Globe className="w-3.5 h-3.5"/><select defaultValue={timezone} onChange={e=>setTimezone(e.target.value)} onClick={e=>e.stopPropagation()} className="flex-1 bg-transparent text-[#a1a1aa] text-xs focus:outline-none cursor-pointer">{TIMEZONES.map(tz=>(<option key={tz.value} value={tz.value} className="bg-[#11161e]">{tz.label}</option>))}</select></div>{hasServer&&!isViewer&&<div className="md:hidden"><NavLink to="/server-settings" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Settings className="w-4 h-4"/>{tr("Server Settings")}</NavLink>{!SELF_HOSTED&&<NavLink to="/billing" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><CreditCard className="w-4 h-4"/>{tr("Billing")}</NavLink>}</div>}{isAdmin&&<NavLink to="/admin" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Shield className="w-4 h-4"/>{tr("Admin Panel")}</NavLink>}<button onClick={()=>{setShowUserMenu(false);setShowLogoutConfirm(true)}} className="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition border-t border-white/[0.06]"><LogOut className="w-4 h-4"/>{tr("Sign Out")}</button></div></div></>,document.body)}
+          <button ref={menuBtnRef} onClick={()=>{if(!showUserMenu&&menuBtnRef.current){const r=menuBtnRef.current.getBoundingClientRect();setMenuPos({top:r.bottom+4,right:Math.max(4,window.innerWidth-r.right)})}setShowUserMenu(!showUserMenu)}} className="flex items-center gap-1.5 text-[#fafafa]/70 hover:text-[#fafafa] text-sm transition p-1.5 rounded-md hover:bg-[#18181b]" title={tr("Account")}><MemberAvatar path={myMember?.avatar_path} className="w-5 h-5" fallback={<User className="w-4 h-4"/>}/><span className="hidden sm:block text-xs max-w-[120px] truncate">{displayName}</span><ChevronDown className={`w-3 h-3 transition ${showUserMenu?"rotate-180":""}`}/></button>
+          {showUserMenu&&createPortal(<><div className="fixed inset-0 z-[9998]" onClick={()=>setShowUserMenu(false)}/><div className="fixed z-[9999] w-56 bg-[#18181b] border border-[#27272a] rounded-xl shadow-2xl overflow-hidden max-h-[80vh] overflow-y-auto" style={menuPos?{top:menuPos.top,right:menuPos.right}:{}}><div className="px-4 py-3 border-b border-[#27272a]"><div className="text-sm font-semibold text-[#fafafa]">{displayName}</div><div className="text-xs text-[#71717a]">{user?.email}</div></div><div className="py-1"><div className="px-4 py-1.5 flex items-center gap-2 text-xs text-[#71717a]"><Globe className="w-3.5 h-3.5"/><select defaultValue={timezone} onChange={e=>setTimezone(e.target.value)} onClick={e=>e.stopPropagation()} className="flex-1 bg-transparent text-[#a1a1aa] text-xs focus:outline-none cursor-pointer">{TIMEZONES.map(tz=>(<option key={tz.value} value={tz.value} className="bg-[#11161e]">{tz.label}</option>))}</select></div>{hasServer&&!isViewer&&<div className="md:hidden"><NavLink to="/server-settings" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Settings className="w-4 h-4"/>{tr("Server Settings")}</NavLink>{!SELF_HOSTED&&<NavLink to="/billing" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><CreditCard className="w-4 h-4"/>{tr("Billing")}</NavLink>}</div>}{myMember&&<button onClick={()=>{setShowUserMenu(false);setShowCharacter(true)}} className="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><User className="w-4 h-4"/>{tr("My character")}</button>}{isAdmin&&<NavLink to="/admin" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><Shield className="w-4 h-4"/>{tr("Admin Panel")}</NavLink>}{user&&!isViewer&&<NavLink to="/change-password" onClick={()=>setShowUserMenu(false)} className="flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition"><KeyRound className="w-4 h-4"/>{tr("Change Password")}</NavLink>}<button onClick={()=>{setShowUserMenu(false);setShowLogoutConfirm(true)}} className="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-[#a1a1aa] hover:bg-[#18181b] transition border-t border-white/[0.06]"><LogOut className="w-4 h-4"/>{tr("Sign Out")}</button></div></div></>,document.body)}
         </div>
       </header>
 
@@ -438,7 +445,7 @@ export function Layout() {
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          {!onboardingShowing && <DiscordWebhookBanner />}
+          {!onboardingShowing && !SELF_HOSTED && <DiscordWebhookBanner />}
           {!onboardingShowing && <NoMembersBanner />}
           <SubscriptionBanner/>
           {/* Claim notification banner */}
@@ -456,7 +463,7 @@ export function Layout() {
             </div>
           )}
           <main className="flex-1 overflow-y-auto pb-16 md:pb-0 flex flex-col"><div className="flex-1"><Outlet/></div>
-          <footer className="shrink-0 border-t border-[#1a1a1e] bg-[#09090b]"><div className="px-4 py-2 flex items-center justify-between text-[11px] text-[#52525b]"><span>{trj("© {toLocaleDateString} RaidScout · v{formatVersionInTimezone}", { toLocaleDateString: new Date().toLocaleDateString(LOCALE, { timeZone: timezone, year: "numeric" }), formatVersionInTimezone: formatVersionInTimezone(APP_VERSION, timezone) })}</span><div className="flex items-center gap-3">{SELF_HOSTED?<a href={SOURCE_URL} target="_blank" rel="noreferrer" className="hover:text-[#a1a1aa] transition">{tr("Source code")}</a>:<><Link to="/terms" className="hover:text-[#a1a1aa] transition">{tr("Terms")}</Link><Link to="/privacy" className="hover:text-[#a1a1aa] transition">{tr("Privacy")}</Link><Link to="/refund" className="hover:text-[#a1a1aa] transition">{tr("Refunds")}</Link><Link to="/changelog" className="hover:text-[#a1a1aa] transition">{tr("Changelog")}</Link></>}</div></div></footer>
+          <footer className="shrink-0 border-t border-[#1a1a1e] bg-[#09090b]"><div className="px-4 py-2 flex items-center justify-between text-[11px] text-[#52525b]"><span>{SELF_HOSTED ? `${SITE_NAME} · v${formatVersionInTimezone(APP_VERSION, timezone)}` : trj("© {toLocaleDateString} RaidScout · v{formatVersionInTimezone}", { toLocaleDateString: new Date().toLocaleDateString(LOCALE, { timeZone: timezone, year: "numeric" }), formatVersionInTimezone: formatVersionInTimezone(APP_VERSION, timezone) })}</span><div className="flex items-center gap-3">{SELF_HOSTED?(SOURCE_URL?<a href={SOURCE_URL} target="_blank" rel="noreferrer" className="hover:text-[#a1a1aa] transition">{tr("Source code (AGPL)")}</a>:null):<><Link to="/terms" className="hover:text-[#a1a1aa] transition">{tr("Terms")}</Link><Link to="/privacy" className="hover:text-[#a1a1aa] transition">{tr("Privacy")}</Link><Link to="/refund" className="hover:text-[#a1a1aa] transition">{tr("Refunds")}</Link><Link to="/changelog" className="hover:text-[#a1a1aa] transition">{tr("Changelog")}</Link></>}</div></div></footer>
           </main>
         </div>
       </div>
@@ -476,6 +483,10 @@ export function Layout() {
       </nav>
 
       {showCreate && <CreateServerModal onClose={() => setShowCreate(false)} />}
+      {showCharacter && myMember && currentServer?.id && (
+        <CharacterModal member={myMember} serverId={currentServer.id} own onClose={() => setShowCharacter(false)}
+          onSaved={() => { queryClient.invalidateQueries({ queryKey: ["myMember"] }); queryClient.invalidateQueries({ queryKey: ["roster"] }); }} />
+      )}
       <ConfirmDialog open={showLogoutConfirm} title={tr("Sign Out")} message={tr("Are you sure you want to sign out?")} confirmLabel={tr("Sign Out")} onConfirm={async () => { setShowLogoutConfirm(false); await signOut(); }} onCancel={() => setShowLogoutConfirm(false)} />
       {spawnToast && (<div className="fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#18181b] border border-[#27272a] rounded-xl px-4 py-3 shadow-2xl animate-slide-up"><p className="text-sm text-[#fafafa]">{spawnToast}</p></div>)}
 

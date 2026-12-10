@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { SELF_HOSTED } from "@/lib/selfHosted"; // no combat power (CP) column on a self-hosted site
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   supabase,
@@ -753,13 +754,15 @@ export function GearTrackingTab() {
             </span>
           )}
         </td>
+        {!SELF_HOSTED && (
         <td className="py-1.5 px-2 text-center text-xs text-[#a1a1aa] font-mono tabular-nums">
-          {m.combat_power ? (
+          {!SELF_HOSTED && m.combat_power ? (
             m.combat_power.toLocaleString()
           ) : (
             <span className="text-[#3f3f46]">—</span>
           )}
         </td>
+        )}
         {allSlotIds.map((slotId) => {
           const g = gear[slotId];
           // Prefer FK-embedded catalog_item, fallback to itemCatalogItems lookup
@@ -915,7 +918,7 @@ export function GearTrackingTab() {
                             {m.class}
                           </span>
                         )}
-                        {m.combat_power ? (
+                        {!SELF_HOSTED && m.combat_power ? (
                           <span className="text-[11px] text-[#71717a] font-mono tabular-nums ml-auto">{trj("{combat_power} CP", { combat_power: m.combat_power.toLocaleString() })}</span>
                         ) : null}
                       </div>
@@ -984,7 +987,7 @@ export function GearTrackingTab() {
                                 {m.class}
                               </span>
                             )}
-                            {m.combat_power ? (
+                            {!SELF_HOSTED && m.combat_power ? (
                               <span className="text-[11px] font-mono tabular-nums opacity-60">
                                 {m.combat_power.toLocaleString()}
                               </span>
@@ -1399,6 +1402,7 @@ export function GearTrackingTab() {
                               : "⇅"}
                           </span>
                         </th>
+                        {!SELF_HOSTED && (
                         <th
                           onClick={() => toggleSort("cp")}
                           className="text-center py-2 px-2 min-w-[60px] cursor-pointer hover:bg-[#27272a]/30 transition select-none group"
@@ -1418,6 +1422,7 @@ export function GearTrackingTab() {
                               : "⇅"}
                           </span>
                         </th>
+                        )}
                         {allSlotIds.map((slot) => (
                           <th
                             key={slot}
@@ -1485,6 +1490,7 @@ export function GearTrackingTab() {
                               : "⇅"}
                           </span>
                         </th>
+                        {!SELF_HOSTED && (
                         <th
                           onClick={() => toggleSort("cp")}
                           className="text-center py-2 px-2 min-w-[60px] cursor-pointer hover:bg-[#27272a]/30 transition select-none group"
@@ -1504,6 +1510,7 @@ export function GearTrackingTab() {
                               : "⇅"}
                           </span>
                         </th>
+                        )}
                         {allSlotIds.map((slot) => (
                           <th
                             key={slot}

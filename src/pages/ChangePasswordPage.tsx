@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
-import { Lock, Loader2, CheckCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { Lock, Loader2, CheckCircle, ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 import { tr } from "@/i18n";
+import { SITE_NAME } from "@/lib/selfHosted";
 export function ChangePasswordPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -14,6 +15,9 @@ export function ChangePasswordPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  // Signed in with a temporary password the clan owner issued (reset_member_password); the site
+  // keeps sending them here until they choose their own, which clears the mark.
+  const isTemp = user?.user_metadata?.temp_password === true;
 
   // Only accessible when coming from a password reset link (user has a recovery session)
   useEffect(() => {
@@ -38,11 +42,11 @@ export function ChangePasswordPage() {
     }
 
     setSaving(true);
-    const { error: err } = await supabase.auth.updateUser({ password });
+    const { error: err } = await supabase.auth.updateUser(isTemp ? { password, data: { temp_password: null } } : { password });
     setSaving(false);
 
     if (err) {
-      setError(err.message);
+      setError((err as { code?: string }).code === "same_password" ? tr("The new password must be different from the current one.") : err.message);
     } else {
       setSuccess(true);
     }
@@ -59,6 +63,13 @@ export function ChangePasswordPage() {
   return (
     <div className="min-h-screen bg-[#09090b] flex items-center justify-center px-4">
       <div className="w-full max-w-md">
+        {!isTemp && !success && (
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm text-[#a1a1aa] hover:text-[#fafafa] mb-8 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />{tr("Back to {site}", { site: SITE_NAME })}</Link>
+        )}
         <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-6 sm:p-8">
           {success ? (
             <div className="text-center space-y-5">
@@ -72,7 +83,7 @@ export function ChangePasswordPage() {
               <button
                 onClick={() => navigate("/", { replace: true })}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition"
-              >{tr("Go to RaidScout")}<ArrowRight className="w-4 h-4" />
+              >{tr("Go to {site}", { site: SITE_NAME })}<ArrowRight className="w-4 h-4" />
               </button>
             </div>
           ) : (
@@ -85,6 +96,10 @@ export function ChangePasswordPage() {
                 <p className="text-sm text-[#a1a1aa] mt-1.5">{tr("Enter a new password for")}{" "}{user?.email ? <strong className="text-[#d4d4d8]">{user.email}</strong> : tr("your account")}.
                 </p>
               </div>
+
+              {isTemp && (
+                <p className="text-xs text-amber-300/90 bg-amber-400/10 border border-amber-400/20 rounded-lg px-3 py-2 mb-4">{tr("You signed in with a temporary password from the clan leader. Choose your own password to continue.")}</p>
+              )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>

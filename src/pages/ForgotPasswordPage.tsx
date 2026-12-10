@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
-import { ArrowLeft, Mail, Loader2, CheckCircle } from "lucide-react";
+import { ArrowLeft, Mail, Loader2, CheckCircle, KeyRound } from "lucide-react";
 
 import { tr } from "@/i18n";
+import { SELF_HOSTED, SITE_NAME } from "@/lib/selfHosted";
 const COOLDOWN_SECONDS = 300; // 5 minutes
 const COOLDOWN_KEY = "raidscout-pw-reset-cooldown";
 
@@ -63,6 +64,34 @@ export function ForgotPasswordPage() {
     return `${m}:${sec.toString().padStart(2, "0")}`;
   };
 
+  // The self-hosted site sends no email: the clan owner issues a temporary password instead
+  // (Server Settings → Moderator/Permissions → Reset password, reset_member_password).
+  if (SELF_HOSTED) {
+    return (
+      <div className="min-h-screen bg-[#09090b] flex items-center justify-center px-4">
+        <div className="w-full max-w-md">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm text-[#a1a1aa] hover:text-[#fafafa] mb-8 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />{tr("Back to {site}", { site: SITE_NAME })}</Link>
+          <div className="bg-[#09090b] border border-[#27272a] rounded-2xl p-6 sm:p-8 text-center space-y-4">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#27272a]">
+              <KeyRound className="w-7 h-7 text-[#a1a1aa]" />
+            </div>
+            <h1 className="text-xl font-bold text-[#fafafa]">{tr("Reset your password")}</h1>
+            <p className="text-sm text-[#a1a1aa] leading-relaxed">{tr("Ask the clan leader to reset your password. They will give you a temporary one: sign in with your email and that password, and the site will ask you to choose your own.")}</p>
+            <p className="text-xs text-[#71717a] leading-relaxed">{tr("For the leader: {path}.", { path: `${tr("Server Settings")} → ${tr("Moderator/Permissions")} → ${tr("Reset password")}` })}</p>
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition"
+            >{tr("Sign in")}</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#09090b] flex items-center justify-center px-4">
       <div className="w-full max-w-md">
@@ -70,7 +99,7 @@ export function ForgotPasswordPage() {
           to="/"
           className="inline-flex items-center gap-1.5 text-sm text-[#a1a1aa] hover:text-[#fafafa] mb-8 transition"
         >
-          <ArrowLeft className="w-4 h-4" />{tr("Back to RaidScout")}</Link>
+          <ArrowLeft className="w-4 h-4" />{tr("Back to {site}", { site: SITE_NAME })}</Link>
 
         <div className="bg-[#09090b] border border-[#27272a] rounded-2xl p-6 sm:p-8">
           {sent ? (

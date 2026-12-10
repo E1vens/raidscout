@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Mail, Eye, EyeOff, LogIn, UserPlus, AlertTriangle, CheckCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { SOURCE_URL } from "@/lib/selfHosted";
+import { SITE_NAME, SOURCE_URL } from "@/lib/selfHosted";
 import { tr } from "@/i18n";
 
 /** Self-hosted mode: the clan's own instance opens on sign-in, without the marketing site. */
@@ -47,8 +47,8 @@ export function SelfHostedAuthPage() {
   return (
     <div className="min-h-screen bg-[#09090b] text-[#fafafa] flex flex-col">
       <header className="h-12 px-4 flex items-center gap-2 border-b border-[#1a1a1e]">
-        <img src="/logo.png" alt="" className="w-6 h-6 rounded-md" />
-        <span className="font-semibold text-sm">{tr("RaidScout")}</span>
+        <img src="/emblem.png" alt="" className="h-6 w-auto" />
+        <span className="font-semibold text-sm">{SITE_NAME}</span>
         <div className="flex-1" />
         <LanguageSwitcher />
       </header>
@@ -115,10 +115,12 @@ export function SelfHostedAuthPage() {
         </div>
       </main>
 
-      <footer className="px-4 py-3 text-center text-[11px] text-[#52525b]">
-        {tr("RaidScout, free software under the AGPL.")}{" "}
-        <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="underline hover:text-[#a1a1aa]">{tr("Source code")}</a>
-      </footer>
+      {SOURCE_URL && (
+        <footer className="px-4 py-3 text-center text-[11px] text-[#52525b]">
+          {tr("Free software under the AGPL.")}{" "}
+          <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="underline hover:text-[#a1a1aa]">{tr("Source code")}</a>
+        </footer>
+      )}
     </div>
   );
 }

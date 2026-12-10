@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock, Zap, X, Upload, Check, Plus, Search, Users, ClipboardPaste, Sparkles, Loader2, Pencil, ImagePlus } from "lucide-react";
+import { Clock, Zap, X, Upload, Check, Plus, Search, Users, ClipboardPaste, Sparkles, Loader2, Pencil, ImagePlus, KeyRound } from "lucide-react";
+import { CheckinSettingsFields, loadCheckinSettings, saveCheckinSettings, checkinCodeProblem, type CheckinSettings } from "@/components/CheckinSettingsFields";
 import { RallyImageOverlay } from "@/components/RallyImageOverlay";
 import { useMembers } from "@/hooks/useMembers";
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,9 +28,13 @@ interface DeathRecordModalProps {
  isActivity?: boolean;
  /** Activity name (used in title when isActivity) */
  activityName?: string;
+ /** Officers: the time step also shows the check-in settings, and confirming hands the time and
+  *  settings here (the caller records the kill and opens the code) instead of going on to the
+  *  attendance step, which stays reachable as "mark the participants manually". */
+ onCheckin?: (deathTime: Date, settings: CheckinSettings) => void;
 }
 
-export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hideCustomTime, ownerGuildId, isActivity = false, activityName }: DeathRecordModalProps) {
+export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hideCustomTime, ownerGuildId, isActivity = false, activityName, onCheckin }: DeathRecordModalProps) {
  const { user, isViewer } = useAuth();
  const serverId = useServerId();
  const queryClient = useQueryClient();
@@ -37,8 +42,10 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
 
  // Step tracking
  const [step, setStep] = useState<"death" | "attendance">(() =>
- defaultDeathTime ? "attendance" : "death"
+ defaultDeathTime && !onCheckin ? "attendance" : "death"
  );
+ const [checkinSettings, setCheckinSettings] = useState<CheckinSettings>(loadCheckinSettings);
+ const [stepError, setStepError] = useState<string | null>(null);
  const [deathTime, setDeathTime] = useState<Date | null>(defaultDeathTime ?? null);
 
  // Death time state
@@ -165,8 +172,33 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
 
  const displayTime = defaultDeathTime ?? now;
 
+ // The time chosen on this step, or null while the custom date or time is not filled in
+ const pickedTime = (): Date | null => {
+ if (mode === "now" || hideCustomTime) return defaultDeathTime ?? new Date();
+ if (!customDate || !customTime) return null;
+ const [y, m, d] = customDate.split("-").map(Number);
+ const [h, min, s = 0] = customTime.split(":").map(Number);
+ const dt = new Date(y, m - 1, d, h, min, s);
+ return isNaN(dt.getTime()) ? null : dt;
+ };
+
+ const handleCheckin = () => {
+ const dt = pickedTime();
+ const problem = dt ? checkinCodeProblem(checkinSettings.code) : tr("Enter the date and time");
+ if (problem) { setStepError(problem); return; }
+ saveCheckinSettings(checkinSettings);
+ onCheckin!(dt!, checkinSettings);
+ };
+
+ const handleManual = () => {
+ const dt = pickedTime();
+ if (!dt) { setStepError(tr("Enter the date and time")); return; }
+ goToAttendance(dt);
+ };
+
  const handleCustomSubmit = (e: React.FormEvent) => {
  e.preventDefault();
+ if (onCheckin) { handleCheckin(); return; }
  if (!customDate || !customTime) return;
 
  // Parse date parts explicitly — avoids browser timezone ambiguity
@@ -649,12 +681,14 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  ) : isActivity ? (
  <p className="text-[#71717a] text-sm mt-2">{tr("Next start: determined by activity schedule")}</p>
  ) : null}
+ {!onCheckin && (
  <button
  onClick={handleDiedNow}
  className="mt-4 w-full py-2.5 rounded-lg font-semibold bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:bg-[#3f3f46] hover: transition"
  >
  {isActivity ? tr("Confirm End & Add Attendance") : tr("Confirm Death & Add Attendance")}
  </button>
+ )}
  </div>
  ) : (
  <form onSubmit={handleCustomSubmit} className="space-y-3">
@@ -682,11 +716,40 @@ export function DeathRecordModal({ boss, onClose, onSubmit, defaultDeathTime, hi
  </div>
  <button
  type="submit"
- className="w-full py-2.5 rounded-lg font-semibold bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:bg-[#3f3f46] hover: transition"
+ className={onCheckin ? "hidden" : "w-full py-2.5 rounded-lg font-semibold bg-[#18181b] border border-[#27272a] text-[#a1a1aa] hover:bg-[#3f3f46] hover: transition"}
  >
  {isActivity ? tr("Confirm End & Add Attendance") : tr("Confirm Death & Add Attendance")}
  </button>
  </form>
+ )}
+
+ {onCheckin && (
+ <div className="space-y-3">
+ <div className="rounded-xl border border-[#27272a] bg-[#11161e] p-4">
+ <div className="flex items-center gap-2 text-sm font-semibold text-[#fafafa] mb-1">
+ <KeyRound className="w-4 h-4 text-emerald-400" />{tr("Check-in by code")}
+ </div>
+ <p className="text-xs text-[#71717a] mb-3">
+ {isActivity
+ ? tr("Players who have claimed their character enter the code on the site and are added to this activity's attendance.")
+ : tr("Players who have claimed their character enter the code on the site and are added to this kill's attendance.")}
+ </p>
+ <CheckinSettingsFields value={checkinSettings} onChange={s => { setCheckinSettings(s); setStepError(null); }} idPrefix="kill-checkin" />
+ </div>
+ {stepError && <p className="text-sm text-[#f87171]">{stepError}</p>}
+ <button
+ onClick={handleCheckin}
+ className="w-full py-2.5 rounded-lg font-semibold bg-[#F8FAFC] text-[#040816] hover:bg-white transition"
+ >
+ {isActivity ? tr("Confirm End & Open Check-in") : tr("Confirm Death & Open Check-in")}
+ </button>
+ <button
+ onClick={handleManual}
+ className="w-full text-center text-xs text-[#71717a] hover:text-[#d4d4d8] transition"
+ >
+ {tr("or mark the participants manually")}
+ </button>
+ </div>
  )}
  </>
  ) : (

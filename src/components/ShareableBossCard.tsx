@@ -5,6 +5,7 @@ import { useToast } from "@/contexts/ToastContext";
 import type { BossWithSpawn } from "@/types";
 
 import { tr, trj, LOCALE } from "@/i18n";
+import { SITE_NAME } from "@/lib/selfHosted";
 interface Props {
   spawn: BossWithSpawn;
   ownerGuildName?: string;
@@ -172,7 +173,7 @@ export default function ShareableBossCard({ spawn, ownerGuildName, serverName }:
 
           {/* Footer */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12, paddingTop: 12, borderTop: "1px solid #27272a" }}>
-            <span style={{ fontSize: 10, color: "#52525b" }}>{tr("Powered by RaidScout")}</span>
+            <span style={{ fontSize: 10, color: "#52525b" }}>{SITE_NAME}</span>
             {ownerGuildName && (
               <span style={{ fontSize: 11, fontWeight: 600, color: "#a1a1aa" }}>⚔️ {ownerGuildName}</span>
             )}
@@ -232,9 +233,11 @@ function InfoBlock({ label, value, highlight }: { label: string; value: string; 
 }
 
 function formatRemaining(ms: number): string {
-  if (ms <= 0) return "any moment";
-  const h = Math.floor(ms / 3600_000);
+  if (ms <= 0) return tr("any moment");
+  const d = Math.floor(ms / 86400_000);
+  const h = Math.floor((ms % 86400_000) / 3600_000);
   const m = Math.floor((ms % 3600_000) / 60_000);
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m`;
+  if (d > 0) return `${tr("{d}d", { d })} ${tr("{h}h", { h })} ${tr("{m}m", { m })}`;
+  if (h > 0) return `${tr("{h}h", { h })} ${tr("{m}m", { m })}`;
+  return tr("{m}m", { m });
 }

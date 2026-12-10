@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import { Analytics } from "@vercel/analytics/react";
+import { registerSW } from "virtual:pwa-register";
 import { SELF_HOSTED } from "@/lib/selfHosted";
 import App from "./App";
 import "./index.css";
@@ -45,6 +46,12 @@ window.addEventListener("error", (event) => {
 window.addEventListener("vite:preloadError", () => {
   handleStaleBuild();
 });
+
+// ── New version after a deploy ─────────────────────────────
+// The service worker serves the cached build first and fetches the new one in the background.
+// Once the new one is installed and active (registerType "autoUpdate" in vite.config.ts), the page
+// reloads itself, so players get the new version a few seconds after opening the site.
+registerSW({ immediate: true });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

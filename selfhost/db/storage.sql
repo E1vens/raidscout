@@ -42,3 +42,35 @@ CREATE POLICY "Server members read own rally images" ON storage.objects AS PERMI
 DROP POLICY IF EXISTS "Service can insert cp-screenshots" ON storage.objects;
 CREATE POLICY "Service can insert cp-screenshots" ON storage.objects AS PERMISSIVE FOR INSERT TO public
   WITH CHECK (((bucket_id = 'cp-screenshots'::text) AND (auth.role() = 'service_role'::text)));
+
+-- Check-in screenshots (migration 20261208000000): private bucket. A player uploads into their
+-- own folder <user id>/ and may delete an upload until it is attached to attendance; the
+-- uploader and the staff of the kill's server can view it.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) VALUES ('checkin-screenshots', 'checkin-screenshots', false, 10485760, '{image/png,image/jpeg,image/webp}') ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Check-in screenshots: upload own" ON storage.objects;
+CREATE POLICY "Check-in screenshots: upload own" ON storage.objects AS PERMISSIVE FOR INSERT TO authenticated
+  WITH CHECK ((bucket_id = 'checkin-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text));
+DROP POLICY IF EXISTS "Check-in screenshots: delete own unused" ON storage.objects;
+CREATE POLICY "Check-in screenshots: delete own unused" ON storage.objects AS PERMISSIVE FOR DELETE TO authenticated
+  USING ((bucket_id = 'checkin-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) AND (NOT public.checkin_screenshot_in_use(name)));
+DROP POLICY IF EXISTS "Check-in screenshots: read own or as staff" ON storage.objects;
+CREATE POLICY "Check-in screenshots: read own or as staff" ON storage.objects AS PERMISSIVE FOR SELECT TO authenticated
+  USING ((bucket_id = 'checkin-screenshots'::text) AND (((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) OR public.can_view_checkin_screenshot(name)));
+
+-- Member avatars (migration 20261219000000): public bucket; the player uploads and deletes their
+-- own avatar, the clan owner and officers anyone's in their clan (public.can_edit_member_avatar).
+-- Storage: public bucket, files up to 1 MB (the site uploads 256×256 pictures of 10–40 KB).
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) VALUES ('member-avatars', 'member-avatars', true, 1048576, '{image/webp,image/jpeg,image/png}') ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Member avatars: upload own or as staff" ON storage.objects;
+CREATE POLICY "Member avatars: upload own or as staff" ON storage.objects AS PERMISSIVE FOR INSERT TO authenticated
+  WITH CHECK ((bucket_id = 'member-avatars'::text) AND public.can_edit_member_avatar(name));
+DROP POLICY IF EXISTS "Member avatars: delete own or as staff" ON storage.objects;
+CREATE POLICY "Member avatars: delete own or as staff" ON storage.objects AS PERMISSIVE FOR DELETE TO authenticated
+  USING ((bucket_id = 'member-avatars'::text) AND public.can_edit_member_avatar(name));
+-- Deleting through the Storage API reads the row back, so it needs SELECT as well. Viewing goes
+-- through the public URL and needs no policy, so nobody else can list the bucket.
+DROP POLICY IF EXISTS "Member avatars: read own or as staff" ON storage.objects;
+CREATE POLICY "Member avatars: read own or as staff" ON storage.objects AS PERMISSIVE FOR SELECT TO authenticated
+  USING ((bucket_id = 'member-avatars'::text) AND public.can_edit_member_avatar(name));

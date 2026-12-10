@@ -1,4 +1,5 @@
 import type { Activity, ActivityInstance, ActivityInfo, ScheduleSlot } from "@/types";
+import { hasMultiWeekSlots, nextOccurrence, prevOccurrence } from "./scheduleRepeat";
 
 /**
  * Convert a local date+time in a given timezone to a UTC ISO timestamp.
@@ -165,6 +166,7 @@ export function calculateActivityInfo(
 
 /** Find the most recent schedule slot before `now` (within the past 7 days). */
 function findMostRecentSlot(schedule: ScheduleSlot[], now: Date): Date | null {
+  if (hasMultiWeekSlots(schedule)) return prevOccurrence(schedule, now);
   let recent: Date | null = null;
   for (let d = 0; d <= 7; d++) {
     const check = new Date(now);
@@ -219,6 +221,7 @@ function buildTimeDate(now: Date, timeStr: string | null, startDateStr?: string 
 
 /** Find next schedule slot after `after` (like spawnCalculator's findNextScheduleSlot). */
 function findNextScheduleSlot(schedule: ScheduleSlot[], after: Date): Date {
+  if (hasMultiWeekSlots(schedule)) return nextOccurrence(schedule, after)!;
   const currentDay = after.getUTCDay();
   const currentMinutes = after.getUTCHours() * 60 + after.getUTCMinutes();
 

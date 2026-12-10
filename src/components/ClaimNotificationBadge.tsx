@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useServerId, useServer } from "@/contexts/ServerContext";
 import { useToast } from "@/contexts/ToastContext";
-import { getPendingClaims, reviewClaimRequest, markClaimRead, getMyClaims, isSupabaseConfigured, supabase, type PendingClaim, type ClaimRequest } from "@/lib/supabase";
+import { getPendingClaims, reviewClaimRequest, markClaimRead, getMyClaims, isSupabaseConfigured, supabase, uniqueChannelName, type PendingClaim, type ClaimRequest } from "@/lib/supabase";
 import { writeAuditEntry, AuditAction } from "@/lib/api/audit";
 import { UserCheck, Check, X, Loader2 } from "lucide-react";
 
@@ -43,7 +43,7 @@ export function ClaimNotificationBadge() {
   useEffect(() => {
     if (!serverId || !isSupabaseConfigured()) return;
     const channel = supabase
-      .channel("claim-changes")
+      .channel(uniqueChannelName("claim-changes"))
       .on("postgres_changes",
         { event: "*", schema: "public", table: "member_claim_requests", filter: `server_id=eq.${serverId}` },
         () => {

@@ -23,6 +23,7 @@ export function AddBossModal({ open, onClose }: Props) {
   const [selectedGuildIds, setSelectedGuildIds] = useState<string[]>([]);
   const [scheduleDays, setScheduleDays] = useState<Record<number, string | null>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [formSaving, setFormSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -123,6 +124,7 @@ export function AddBossModal({ open, onClose }: Props) {
             onCreatedWithId={handleAssignGuilds}
             hideSubmitButton
             formRef={formRef}
+            onSavingChange={setFormSaving}
           />
 
           {/* Guild Assignment Section */}
@@ -217,10 +219,10 @@ export function AddBossModal({ open, onClose }: Props) {
         <div className="p-4 border-t border-[#27272a]">
           <button
             onClick={() => formRef.current?.requestSubmit()}
-            disabled={submitting}
+            disabled={submitting || formSaving}
             className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {submitting ? <><Loader2 className="w-4 h-4 animate-spin" />{" "}{tr("Creating...")}</> : tr("Add Boss")}
+            {submitting || formSaving ? <><Loader2 className="w-4 h-4 animate-spin" />{" "}{tr("Creating...")}</> : tr("Add Boss")}
           </button>
         </div>
       </div>

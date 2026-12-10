@@ -208,10 +208,15 @@ export function ParticipantModal({
   const addAttendance = useAddAttendance();
   const removeAttendance = useRemoveAttendance();
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  // when each member was last ticked or unticked, so a double click does not add and remove at once
+  const lastToggleRef = useRef<Map<string, number>>(new Map());
   const queryClient = useQueryClient();
   const serverId = useServerId();
   const toggleAttendance = useCallback(async (memberId: string, memberName: string, isAttending: boolean, readOnly: boolean) => {
     if (readOnly) return;
+    const now = Date.now();
+    if (now - (lastToggleRef.current.get(memberId) ?? 0) < 800) return;
+    lastToggleRef.current.set(memberId, now);
     setPendingIds(prev => new Set(prev).add(memberId));
     try {
       if (isAttending) {

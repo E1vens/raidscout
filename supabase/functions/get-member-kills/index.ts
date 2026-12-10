@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
     // Fetch attendance with death & boss info
     let query = supabase
       .from("attendance_records")
-      .select("death_record_id, death_records!inner(death_time, boss_id, owner_guild_id, bosses!inner(name, boss_points, image_url))")
+      .select("death_record_id, points_multiplier, death_records!inner(death_time, boss_id, owner_guild_id, bosses!inner(name, boss_points, image_url))")
       .eq("member_id", member_id)
       .eq("server_id", server_id)
       .order("created_at", { ascending: false });
@@ -143,7 +143,7 @@ Deno.serve(async (req: Request) => {
         death_record_id: r.death_record_id,
         boss_name: r.death_records?.bosses?.name ?? "Unknown",
         killed_at: r.death_records?.death_time,
-        points: basePts * mult,
+        points: basePts * mult * (r.points_multiplier ?? 1),
         image_url: r.death_records?.bosses?.image_url || null,
         guild_name: ownerGuildId ? guildNameMap.get(ownerGuildId) || null : null,
       };

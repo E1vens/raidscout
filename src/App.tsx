@@ -1,4 +1,4 @@
-import { SELF_HOSTED } from "@/lib/selfHosted";
+import { SELF_HOSTED, SITE_NAME } from "@/lib/selfHosted";
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,6 +30,7 @@ const BillingView = lazy(() => import("@/pages/BillingView").then(m => ({ defaul
 const AdminPanelView = lazy(() => import("@/pages/AdminPanelView").then(m => ({ default: m.AdminPanelView })));
 const MemberProfileView = lazy(() => import("@/pages/MemberProfileView").then(m => ({ default: m.MemberProfileView })));
 const InventoryView = lazy(() => import("@/pages/InventoryView").then(m => ({ default: m.InventoryView })));
+const PartiesView = lazy(() => import("@/pages/PartiesView"));
 const TermsOfServiceView = lazy(() => import("@/pages/TermsOfService").then(m => ({ default: m.TermsOfServiceView })));
 const PrivacyPolicyView = lazy(() => import("@/pages/PrivacyPolicy").then(m => ({ default: m.PrivacyPolicyView })));
 const RefundPolicyView = lazy(() => import("@/pages/RefundPolicy").then(m => ({ default: m.RefundPolicyView })));
@@ -120,8 +121,9 @@ function AppContent() {
         {/* Public member profile — direct ID access (redirects to landing if not authed) */}
         <Route path="/members/:memberId" element={<Suspense fallback={<PageLoader />}><MemberProfileView /></Suspense>} />
 
-        {/* Authenticated routes */}
-        <Route path="*" element={!user && !isViewer ? (SELF_HOSTED ? <SelfHostedAuthPage /> : <LandingPage />) : <AppRoutes />} />
+        {/* Authenticated routes. Signed in with a temporary password from the clan owner
+            (reset_member_password): choose your own first. */}
+        <Route path="*" element={!user && !isViewer ? (SELF_HOSTED ? <SelfHostedAuthPage /> : <LandingPage />) : user?.user_metadata?.temp_password === true ? <Navigate to="/change-password" replace /> : <AppRoutes />} />
       </Routes>
     </ServerProvider>
   );
@@ -151,7 +153,7 @@ function AppRoutes() {
 
   // Dynamically set the page title to the current server name
   useEffect(() => {
-    document.title = currentServer?.name || "RaidScout";
+    document.title = currentServer?.name || SITE_NAME;
   }, [currentServer]);
 
   // Use a single stable <Routes> tree to prevent Layout remounting
@@ -185,7 +187,7 @@ function AppRoutes() {
           ) : !hasServer ? (
             <div className="min-h-screen bg-[#09090b]">
               <div className="max-w-[90rem] mx-auto px-4 h-14 flex items-center">
-                <span className="font-bold text-[#fafafa]">{tr("RaidScout")}</span>
+                <span className="font-bold text-[#fafafa]">{SITE_NAME}</span>
               </div>
               <NoServerView />
             </div>
@@ -200,6 +202,7 @@ function AppRoutes() {
         <Route path="/leaderboard" element={<Suspense fallback={<PageLoader />}><LeaderboardView /></Suspense>} />
         <Route path="/members" element={<Suspense fallback={<PageLoader />}><MembersView /></Suspense>} />
         <Route path="/inventory" element={<Suspense fallback={<PageLoader />}><InventoryView /></Suspense>} />
+        <Route path="/parties" element={<Suspense fallback={<PageLoader />}><PartiesView /></Suspense>} />
         <Route path="/analytics" element={<Suspense fallback={<PageLoader />}><AnalyticsView /></Suspense>} />
         <Route path="/server-settings" element={<Suspense fallback={<PageLoader />}><ServerSettingsView /></Suspense>} />
         <Route path="/billing" element={SELF_HOSTED ? <Navigate to="/" replace /> : <Suspense fallback={<PageLoader />}><BillingView /></Suspense>} />

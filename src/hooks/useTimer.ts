@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { tr } from "@/i18n";
 
 /**
  * Live countdown hook. Returns the remaining time in formatted strings.
@@ -32,6 +33,7 @@ export function useTimer(target: Date | null) {
   const absMs = Math.abs(remainingMs);
 
   const totalSeconds = Math.floor(absMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
@@ -44,7 +46,10 @@ export function useTimer(target: Date | null) {
     hours: pad(h),
     minutes: pad(m),
     seconds: pad(s),
-    display: `${pad(h)}:${pad(m)}:${pad(s)}`,
+    // A day or more reads as "13 d 23:12:01" rather than "335:12:01"
+    display: days > 0
+      ? `${tr("{d}d", { d: days })} ${pad(h % 24)}:${pad(m)}:${pad(s)}`
+      : `${pad(h)}:${pad(m)}:${pad(s)}`,
     totalSeconds,
   };
 }

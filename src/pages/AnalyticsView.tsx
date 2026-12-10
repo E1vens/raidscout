@@ -8,6 +8,7 @@ import { guildColor } from "@/lib/constants";
 import type { Guild, Member } from "@/types";
 import { BarChart3, TrendingUp, Users, Skull, Activity, Loader2, Shield, Swords, HandMetal, ShieldHalf, ShieldCheck, Gavel, Axe, Crosshair, Target, Wand, Heart, Zap, Flame, Snowflake, Star, Crown, Anchor, Footprints, Sword, Tag } from "lucide-react";
 import { useServerTimezone } from "@/hooks/useServerTimezone";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 
 import { tr, trj } from "@/i18n";
 const CLASS_ICONS: { name: string; icon: React.ElementType }[] = [
@@ -127,7 +128,7 @@ export function AnalyticsView() {
       return { map7, map30, mapAll };
     },
     staleTime: 60_000,
-    enabled: !!serverId,
+    enabled: !!serverId && !SELF_HOSTED,
   });
 
   // Primary list: all members with CP, sorted highest first
@@ -297,7 +298,7 @@ export function AnalyticsView() {
         )}
       </Section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className={`grid grid-cols-1 ${SELF_HOSTED ? "" : "lg:grid-cols-2"} gap-4`}>
       <Section title={tr("Most Active Hunters")} icon={<Users className="w-4 h-4" />}>
         <div className="space-y-1.5">
           {data.topHunters.slice(0, huntersPage * HUNTERS_PER_PAGE).map((h, i) => {
@@ -356,6 +357,8 @@ export function AnalyticsView() {
         </div>
       </Section>
 
+      {/* combat power is not tracked on a self-hosted site */}
+      {!SELF_HOSTED && (
       <Section title={tr("Top Combat Power")} icon={<TrendingUp className="w-4 h-4" />}>
         <div className="space-y-1.5">
           {cpList.length === 0 ? (
@@ -409,6 +412,7 @@ export function AnalyticsView() {
             </>)}
         </div>
       </Section>
+      )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

@@ -4,18 +4,21 @@ import { useNavigate, useSearchParams, Link as RouterLink } from "react-router-d
 import { useQueryClient } from "@tanstack/react-query";
 import { useServer } from "@/contexts/ServerContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { fetchAuditLog, AUDIT_ACTION_GROUPS, writeAuditEntry, AuditAction, deleteServer, updateServerName, updateServerTimezone, transferServerOwnership, removeServerModerator, addServerModerator, supabase, fetchServerMembers, type ServerMember, fetchGuilds, createGuild, updateGuildName, deleteGuild, fetchBossGuilds, setBossGuilds, fetchAllBossGuildsForServer, upsertBossGuildPoints, batchSetGuildSalary, fetchBosses, fetchAllBossesForServer, setBossPoints, setBossSalary, notifyDiscord, fetchModeratorPermissions, updateModeratorPermissions, updateThreadConfig, fetchPointRules, createPointRule, updatePointRule, deletePointRule, fetchBossAssists, toggleBossAssist, fetchAllActivitiesForServer, fetchAllActivityGuildsForServer, upsertActivityGuildPoints, fetchActivityAssists, toggleActivityAssist, type ModeratorPermissions, DEFAULT_MODERATOR_PERMISSIONS } from "@/lib/supabase";
+import { fetchAuditLog, AUDIT_ACTION_GROUPS, writeAuditEntry, AuditAction, deleteServer, updateServerName, updateServerTimezone, transferServerOwnership, removeServerModerator, addServerModerator, supabase, fetchServerMembers, resetMemberPassword, type ServerMember, fetchGuilds, createGuild, updateGuildName, deleteGuild, fetchBossGuilds, setBossGuilds, fetchAllBossGuildsForServer, upsertBossGuildPoints, batchSetGuildSalary, fetchBosses, fetchAllBossesForServer, setBossPoints, setBossSalary, notifyDiscord, fetchModeratorPermissions, updateModeratorPermissions, updateThreadConfig, fetchPointRules, createPointRule, updatePointRule, deletePointRule, fetchBossAssists, toggleBossAssist, fetchAllActivitiesForServer, fetchAllActivityGuildsForServer, upsertActivityGuildPoints, fetchActivityAssists, toggleActivityAssist, type ModeratorPermissions, DEFAULT_MODERATOR_PERMISSIONS } from "@/lib/supabase";
 import type { Guild, BossGuild, Boss, PointRule, BossAssist, Activity, ActivityGuild, ActivityAssist } from "@/types";
-import { Loader2, Trash2, Crown, ArrowLeft, Server, Check, Key, Copy, RefreshCw, Plus, LogIn, Users, Bell, Link as LinkIcon, Settings, AlertTriangle, X, Shield, Pencil, Swords, ChevronUp, ChevronDown, CheckSquare, Square, Eye, EyeOff, UserPlus, Minus, Trophy, Send, Save, MessageCircle, Zap, Calendar, Search, Skull, CreditCard, Lock, Mail, MailCheck, MailWarning, ScrollText, Coins } from "lucide-react";
+import { Loader2, Trash2, Crown, ArrowLeft, Server, Check, Key, KeyRound, Copy, RefreshCw, Plus, LogIn, Users, Bell, Link as LinkIcon, Settings, AlertTriangle, X, Shield, Pencil, Swords, ChevronUp, ChevronDown, CheckSquare, Square, Eye, EyeOff, UserPlus, Minus, Trophy, Send, Save, MessageCircle, Zap, Calendar, Search, Skull, CreditCard, Lock, Mail, MailCheck, MailWarning, ScrollText, Coins } from "lucide-react";
 import { ServerBossesActivitiesTab } from "@/components/ServerBossesActivitiesTab";
 import { ActivityGuildsTab } from "@/components/server/ActivityGuildsTab";
 import { DkpSettingsTab } from "@/components/DkpSettingsTab";
 import { ActivityPointsMatrix } from "@/components/server/ActivityPointsMatrix";
 import { CreateServerModal } from "@/components/CreateServerModal";
+import { useCanCreateServer } from "@/hooks/useCanCreateServer";
 import { ExpiredGate } from "@/components/ExpiredGate";
 import { useToast } from "@/contexts/ToastContext";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { formatAuditDetails } from "@/lib/auditFormat";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { TempPasswordDialog } from "@/components/TempPasswordDialog";
 
 import { tr, trj, LOCALE } from "@/i18n";
 export function ServerSettingsView() {
@@ -165,6 +168,7 @@ export function ServerSettingsView() {
   const [transferId, setTransferId] = useState("");
   const [transferring, setTransferring] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const canCreateServer = useCanCreateServer();
   const [inviteCode, setInviteCode] = useState("");
   const [joining, setJoining] = useState(false);
   const [pendingTimezone, setPendingTimezone] = useState<string | null>(null);
@@ -172,6 +176,10 @@ export function ServerSettingsView() {
   const [membersLoading, setMembersLoading] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<Record<string, boolean>>({});
   const [adminUserIds, setAdminUserIds] = useState<Set<string>>(new Set());
+  // Self-hosted: the clan owner gives a player a temporary password (the site sends no email)
+  const [resetPasswordTarget, setResetPasswordTarget] = useState<ServerMember | null>(null);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [tempPassword, setTempPassword] = useState<{ email: string; password: string } | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [activitiesLoading, setActivitiesLoading] = useState(false);
   const [allActivityGuilds, setAllActivityGuilds] = useState<ActivityGuild[]>([]);
@@ -184,6 +192,8 @@ export function ServerSettingsView() {
   const [addingMod, setAddingMod] = useState(false);
   const [viewerKey, setViewerKey] = useState("");
   const [showInviteCode, setShowInviteCode] = useState(false);
+  // Only the owner can read the invite code (get_server_invite_code), it is not in currentServer
+  const [ownInviteCode, setOwnInviteCode] = useState("");
   const [showViewerKey, setShowViewerKey] = useState(false);
   const [discordLinks, setDiscordLinks] = useState<{ id: string; discord_guild_id: string; label?: string; webhook_url?: string; command_prefix?: string; notification_channel_id?: string; command_channel_id?: string; progress_channel_id?: string; thread_channel_id?: string; thread_guilds?: string[]; notification_prefix?: string }[]>([]);
   const [newDiscordId, setNewDiscordId] = useState("");
@@ -210,7 +220,8 @@ export function ServerSettingsView() {
   const [savingPerms, setSavingPerms] = useState<string | null>(null); // user_id being saved
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const initialTab = (tabParam === "general" || tabParam === "members" || tabParam === "integrations" || tabParam === "danger" || tabParam === "boss-points" || tabParam === "bosses" || tabParam === "activities" || tabParam === "activity-points" || tabParam === "activity-guilds" || tabParam === "boss-guilds" || tabParam === "guilds" || tabParam === "account" || tabParam === "dkp")
+  // A self-hosted site has no Discord, so no Integrations tab
+  const initialTab = !(SELF_HOSTED && tabParam === "integrations") && (tabParam === "general" || tabParam === "members" || tabParam === "integrations" || tabParam === "danger" || tabParam === "boss-points" || tabParam === "bosses" || tabParam === "activities" || tabParam === "activity-points" || tabParam === "activity-guilds" || tabParam === "boss-guilds" || tabParam === "guilds" || tabParam === "account" || tabParam === "dkp")
     ? tabParam
     : "general";
   const [tab, setTab] = useState<string>(initialTab);
@@ -486,6 +497,13 @@ export function ServerSettingsView() {
     fetchKey();
   }, [currentServer?.id]);
 
+  useEffect(() => {
+    setOwnInviteCode("");
+    if (!currentServer || currentServer.role !== "owner") return;
+    supabase.rpc("get_server_invite_code", { s_id: currentServer.id })
+      .then(({ data }) => { if (data) setOwnInviteCode(data as string); });
+  }, [currentServer?.id, currentServer?.role]);
+
   if (serversLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -526,6 +544,21 @@ export function ServerSettingsView() {
       setDeleting(false);
       setShowDeleteConfirm(false);
       setDeleteConfirmName("");
+    }
+  };
+
+  const handleResetPassword = async () => {
+    const target = resetPasswordTarget;
+    if (!currentServer || !target || resettingPassword) return;
+    setResettingPassword(true);
+    try {
+      const password = await resetMemberPassword(currentServer.id, target.user_id);
+      setResetPasswordTarget(null);
+      setTempPassword({ email: target.email ?? target.user_id, password });
+    } catch (err: any) {
+      toast("error", err?.message ?? tr("Failed to reset password"));
+    } finally {
+      setResettingPassword(false);
     }
   };
 
@@ -625,7 +658,7 @@ export function ServerSettingsView() {
       });
       if (rpcErr) throw rpcErr;
       if ((data as any)?.error) {
-        toast("error", (data as any).error);
+        toast("error", tr((data as any).error));
         return;
       }
       await refreshServers();
@@ -642,9 +675,7 @@ export function ServerSettingsView() {
     try {
       const { data, error: rpcErr } = await supabase.rpc("regenerate_invite_code", { s_id: currentServer.id });
       if (rpcErr) throw rpcErr;
-      const newCode = data as string;
-      // Update current server in-memory so UI refreshes immediately
-      setCurrentServer({ ...currentServer, invite_code: newCode });
+      setOwnInviteCode(data as string);
       await refreshServers();
       writeAuditEntry({ action: AuditAction.INVITE_REGENERATE, server_id: currentServer.id });
       toast("success", tr("Invite code regenerated!"));
@@ -1060,7 +1091,7 @@ export function ServerSettingsView() {
 
       {/* Mobile tab bar */}
       <div className="sm:hidden flex flex-wrap items-center gap-1 pb-1 mt-2">
-        {(["general","guilds","dkp","bosses","boss-points","boss-guilds","activities","activity-points","activity-guilds","members","integrations","account",...(isOwner?["danger"]:[])] as string[]).map((key) => {
+        {(["general","guilds","dkp","bosses","boss-points","boss-guilds","activities","activity-points","activity-guilds","members",...(SELF_HOSTED?[]:["integrations"]),"account",...(isOwner?["danger"]:[])] as string[]).map((key) => {
           const labels: Record<string,string> = {general:tr("General"),guilds:tr("Guilds"),dkp:tr("DKP"),bosses:tr("Bosses"),"boss-points":tr("Boss Points"),"boss-guilds":tr("Boss Guild Assignments"),activities:tr("Activities"),"activity-points":tr("Activity Points"),"activity-guilds":tr("Activity Guild Assignments"),members:tr("Moderator/Permissions"),integrations:tr("Integrations"),account:tr("Account"),danger:tr("Danger")};
           const locked = (isExpired && GATED_TABS.has(key)) || (!isStaff && (GATED_TABS.has(key) || STAFF_TABS.has(key)));
           return <button key={key} onClick={() => { if (!locked) setTabAndUrl(key); }}
@@ -1079,8 +1110,8 @@ export function ServerSettingsView() {
         {/* Sidebar — hidden on mobile */}
         <div className="hidden sm:block w-[220px] lg:w-[260px] shrink-0 space-y-3 sm:space-y-4 sticky top-6">
           <div className="space-y-2">
-            <button onClick={() => setShowCreateModal(true)} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#18181b] border border-[#27272a] text-[#fafafa] hover:bg-[#27272a] transition">
-              <Plus className="w-3.5 h-3.5" />{" "}{tr("Create New")}</button>
+            {canCreateServer && <button onClick={() => setShowCreateModal(true)} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#18181b] border border-[#27272a] text-[#fafafa] hover:bg-[#27272a] transition">
+              <Plus className="w-3.5 h-3.5" />{" "}{tr("Create New")}</button>}
             <div className="flex gap-1">
               <input type="text" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder={tr("Invite code...")}
                 className="flex-1 bg-[#18181b] border border-[#27272a] rounded-lg px-2.5 py-2 text-xs text-[#fafafa] placeholder-[#71717a] outline-none focus:border-[#52525b] transition" />
@@ -1092,7 +1123,7 @@ export function ServerSettingsView() {
           </div>
           {showCreateModal && <CreateServerModal onClose={() => setShowCreateModal(false)} />}
           <nav className="bg-[#18181b] border border-[#27272a] rounded-xl p-1 space-y-0.5">
-            {(["general","guilds","dkp","bosses","boss-points","boss-guilds","activities","activity-points","activity-guilds","members","integrations","account",...(isOwner?["danger"]:[])] as string[]).map((key) => {
+            {(["general","guilds","dkp","bosses","boss-points","boss-guilds","activities","activity-points","activity-guilds","members",...(SELF_HOSTED?[]:["integrations"]),"account",...(isOwner?["danger"]:[])] as string[]).map((key) => {
               const icons: Record<string,React.ComponentType<{className?:string}>> = {general:Settings,guilds:Shield,dkp:Coins,bosses:Skull,"boss-points":Trophy,"boss-guilds":Swords,activities:Calendar,"activity-points":Trophy,"activity-guilds":Calendar,members:Users,integrations:Bell,account:Key,danger:AlertTriangle};
               const labels: Record<string,string> = {general:tr("General"),guilds:tr("Guilds"),dkp:tr("DKP"),bosses:tr("Bosses"),"boss-points":tr("Boss Points"),"boss-guilds":tr("Boss Guild Assignments"),activities:tr("Activities"),"activity-points":tr("Activity Points"),"activity-guilds":tr("Activity Guild Assignments"),members:tr("Moderator/Permissions"),integrations:tr("Integrations"),account:tr("Account"),danger:tr("Danger")};
               const Icon = icons[key];
@@ -1178,13 +1209,13 @@ export function ServerSettingsView() {
 
           <section className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 space-y-3">
             <h3 className="text-sm font-semibold text-[#fafafa]">{tr("Server Timezone")}</h3>
-            <p className="text-xs text-[#71717a] leading-relaxed">{tr("This timezone is used by the")}{" "}<strong className="text-[#a1a1aa]">{tr("Discord bot")}</strong>{" "}{tr("when processing")}{" "}<code className="text-[11px] bg-[#18181b] px-1 py-0.5 rounded">!kill</code>{" "}{tr("and")}{" "}<code className="text-[11px] bg-[#18181b] px-1 py-0.5 rounded">!nextspawn</code>{" "}{tr("commands. Schedule boss times and date boundaries depend on this setting. Changing it may shift all displayed spawn times.")}</p>
+            {SELF_HOSTED ? <p className="text-xs text-[#71717a] leading-relaxed">{tr("Boss schedules and day boundaries use this timezone. Changing it shifts all displayed spawn times.")}</p> : <p className="text-xs text-[#71717a] leading-relaxed">{tr("This timezone is used by the")}{" "}<strong className="text-[#a1a1aa]">{tr("Discord bot")}</strong>{" "}{tr("when processing")}{" "}<code className="text-[11px] bg-[#18181b] px-1 py-0.5 rounded">!kill</code>{" "}{tr("and")}{" "}<code className="text-[11px] bg-[#18181b] px-1 py-0.5 rounded">!nextspawn</code>{" "}{tr("commands. Schedule boss times and date boundaries depend on this setting. Changing it may shift all displayed spawn times.")}</p>}
             {pendingTimezone ? (
               <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 space-y-2">
                 <p className="text-xs text-amber-300 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5" />{tr("Change timezone to")}{" "}<strong>{pendingTimezone}</strong>?
                 </p>
-                <p className="text-[11px] text-amber-400/70">{tr("The Discord bot relies on this timezone. Boss spawn times and schedule days will shift.")}</p>
+                <p className="text-[11px] text-amber-400/70">{SELF_HOSTED ? tr("Boss spawn times and schedule days will shift.") : tr("The Discord bot relies on this timezone. Boss spawn times and schedule days will shift.")}</p>
                 <div className="flex gap-2">
                   <button
                     onClick={async () => {
@@ -1239,7 +1270,7 @@ export function ServerSettingsView() {
               <p className="text-sm text-[#a1a1aa]">{tr("Share this code with others so they can join as moderators.")}</p>
               <div className="flex items-center gap-2">
                 <code className={`flex-1 bg-[#18181b] border border-[#27272a] rounded-lg px-3 py-2 text-base font-mono tracking-wider text-center select-all transition ${showInviteCode ? "text-[#a1a1aa]" : "text-[#71717a]"}`}>
-                  {showInviteCode ? currentServer.invite_code : "••••••••"}
+                  {showInviteCode ? ownInviteCode : "••••••••"}
                 </code>
                 <button
                   onClick={() => setShowInviteCode(!showInviteCode)}
@@ -1249,7 +1280,7 @@ export function ServerSettingsView() {
                   {showInviteCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
                 <button
-                  onClick={() => { navigator.clipboard.writeText(currentServer.invite_code); toast("success", tr("Invite code copied!")); }}
+                  onClick={() => { navigator.clipboard.writeText(ownInviteCode); toast("success", tr("Invite code copied!")); }}
                   className="p-2 rounded-lg text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] transition"
                   title={tr("Copy invite code")}
                 >
@@ -2195,6 +2226,17 @@ export function ServerSettingsView() {
               )}
             </span>
             <div className="flex items-center gap-2">
+              {SELF_HOSTED && isOwner && m.role !== "owner" && m.user_id !== user?.id && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setResetPasswordTarget(m); }}
+                  className="text-[11px] px-2 py-0.5 rounded transition flex items-center gap-1 whitespace-nowrap bg-[#18181b] text-[#71717a] hover:text-[#d4d4d8] hover:bg-[#27272a]"
+                  title={tr("Reset password")}
+                  aria-label={tr("Reset password")}
+                >
+                  <KeyRound className="w-3 h-3 shrink-0" />
+                  <span className="hidden sm:inline">{tr("Reset password")}</span>
+                </button>
+              )}
               {isOwner && m.role === "moderator" && (
                 <span className={`text-[11px] px-2 py-0.5 rounded transition flex items-center gap-1 whitespace-nowrap ${isExpanded ? "bg-[#27272a] text-[#d4d4d8]" : "bg-[#18181b] text-[#52525b] group-hover:text-[#a1a1aa] group-hover:bg-[#27272a]"}`}>
                   {isExpanded ? <ChevronUp className="w-3 h-3 shrink-0" /> : <Settings className="w-3 h-3 shrink-0" />}
@@ -2252,6 +2294,17 @@ export function ServerSettingsView() {
 
         return (
         <div className="space-y-4">
+          <ConfirmDialog
+            open={resetPasswordTarget !== null}
+            title={tr("Reset password")}
+            message={tr("Reset the password for {email}? The current password stops working and the player is signed out on all devices. You will get a temporary password to pass on to them.", { email: resetPasswordTarget?.email ?? "" })}
+            confirmLabel={tr("Reset password")}
+            variant="warning"
+            loading={resettingPassword}
+            onConfirm={handleResetPassword}
+            onCancel={() => { if (!resettingPassword) setResetPasswordTarget(null); }}
+          />
+          <TempPasswordDialog email={tempPassword?.email ?? null} password={tempPassword?.password ?? ""} onClose={() => setTempPassword(null)} />
           {membersLoading ? (
             <div className="flex items-center justify-center py-8"><Loader2 className="w-5 h-5 text-[#71717a] animate-spin" /></div>
           ) : (
@@ -2344,7 +2397,7 @@ export function ServerSettingsView() {
       })()}
 
       {/* Integrations Tab — Discord Bot & Notifications */}
-      {tab === "integrations" && (
+      {tab === "integrations" && !SELF_HOSTED && (
         <div className="space-y-6">
           {/* Connected Servers */}
           <section className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 space-y-4">

@@ -4,10 +4,22 @@ import { supabase, supabaseUrl, supabaseKey, getCurrentServerId } from "./client
 
 const activeChannels = new Map<string, ReturnType<typeof supabase.channel>>();
 
+let channelSeq = 0;
+/**
+ * A topic no other channel of this client uses. supabase.channel(name) hands back an
+ * existing channel with the same name: adding postgres_changes listeners to it after
+ * subscribe() throws, and one that is still leaving never re-joins. Only for channels
+ * that listen to postgres_changes, where the topic name means nothing to the server;
+ * broadcast channels must keep their shared topic.
+ */
+export function uniqueChannelName(base: string): string {
+  return `${base}-${++channelSeq}`;
+}
+
 function getOrCreateChannel(chanName: string): { channel: ReturnType<typeof supabase.channel>; isNew: boolean } {
   const existing = activeChannels.get(chanName);
   if (existing) return { channel: existing, isNew: false };
-  const channel = supabase.channel(chanName);
+  const channel = supabase.channel(uniqueChannelName(chanName));
   activeChannels.set(chanName, channel);
   return { channel, isNew: true };
 }

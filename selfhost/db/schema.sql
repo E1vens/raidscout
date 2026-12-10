@@ -9171,6 +9171,23 @@ ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."test_cron_status"
 
 
 
+-- Realtime broadcast: members of a server may join its private "dkp:<server id>" topic
+-- (live auction bids and lifecycle events sent by public.dkp_broadcast).
+DROP POLICY IF EXISTS "Server members join dkp topics" ON "realtime"."messages";
+CREATE POLICY "Server members join dkp topics" ON "realtime"."messages"
+  FOR SELECT TO "authenticated"
+  USING (
+    "realtime"."messages"."extension" = 'broadcast'
+    AND left("realtime"."topic"(), 4) = 'dkp:'
+    AND EXISTS (
+      SELECT 1 FROM "public"."server_members" sm
+      WHERE sm."user_id" = (SELECT "auth"."uid"())
+        AND sm."server_id"::text = split_part("realtime"."topic"(), ':', 2)
+    )
+  );
+
+
+
 
 
 
@@ -10804,32 +10821,2271 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TAB
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
 
 
+-- ════ supabase/migrations/20261208000000_checkin_screenshots_multiplier.sql ════
+
+-- Player points multiplier and screenshots for check-in by code.
+--
+-- 1. members.points_multiplier is each player's share of a kill: for example 1 for players in a
+--    constant party and 0.5 for solo players. Only server staff can change it
+--    (set_member_multiplier, guarded by a trigger because the members table is writable by
+--    any signed-in user).
+-- 2. attendance_records / activity_attendance.points_multiplier keep the player's multiplier at
+--    the moment they were marked (filled in by a trigger, whoever inserts the row), so changing a
+--    player's multiplier later does not rewrite past kills.
+-- 3. DKP (award_dkp_on_kill), the leaderboard (get_leaderboard) and late-attendance credits
+--    multiply by it.
+-- 4. A check-in window can require a screenshot: the player uploads it to the private
+--    checkin-screenshots bucket under <user id>/ and passes its path to checkin_with_code; the
+--    officer's panel (get_checkin_status) lists it next to the player.
+
+ALTER TABLE public.members
+  ADD COLUMN IF NOT EXISTS points_multiplier NUMERIC(4,2) NOT NULL DEFAULT 1
+    CHECK (points_multiplier >= 0 AND points_multiplier <= 10);
+ALTER TABLE public.attendance_records
+  ADD COLUMN IF NOT EXISTS points_multiplier NUMERIC(4,2) NOT NULL DEFAULT 1;
+ALTER TABLE public.attendance_records
+  ADD COLUMN IF NOT EXISTS checkin_screenshot TEXT;
+ALTER TABLE public.activity_attendance
+  ADD COLUMN IF NOT EXISTS points_multiplier NUMERIC(4,2) NOT NULL DEFAULT 1;
+ALTER TABLE public.checkin_sessions
+  ADD COLUMN IF NOT EXISTS require_screenshot BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS attendance_records_checkin_screenshot_idx
+  ON public.attendance_records (checkin_screenshot) WHERE checkin_screenshot IS NOT NULL;
+
+-- ── Only staff change a multiplier ───────────────────────────────────────────────────────────
+-- Players may still insert or edit member rows elsewhere (claims), so a non-staff insert gets 1
+-- and a non-staff update may not touch the multiplier. No JWT (database admin) or the service
+-- role pass.
+CREATE OR REPLACE FUNCTION public.guard_points_multiplier()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR auth.role() = 'service_role' THEN RETURN NEW; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.server_members sm
+    WHERE sm.server_id = NEW.server_id AND sm.user_id = auth.uid() AND sm.role IN ('owner', 'moderator')
+  ) THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.points_multiplier := 1;
+  ELSIF NEW.points_multiplier IS DISTINCT FROM OLD.points_multiplier THEN
+    RAISE EXCEPTION 'Only server staff can change the points multiplier';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_points_multiplier ON public.members;
+CREATE TRIGGER trg_guard_points_multiplier
+  BEFORE INSERT OR UPDATE ON public.members
+  FOR EACH ROW EXECUTE FUNCTION public.guard_points_multiplier();
+
+-- ── Attendance keeps the multiplier the player had when marked ───────────────────────────────
+CREATE OR REPLACE FUNCTION public.fill_points_multiplier()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  NEW.points_multiplier := COALESCE(
+    (SELECT m.points_multiplier FROM public.members m WHERE m.id = NEW.member_id), 1);
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_attendance_points_multiplier ON public.attendance_records;
+CREATE TRIGGER trg_attendance_points_multiplier
+  BEFORE INSERT ON public.attendance_records
+  FOR EACH ROW EXECUTE FUNCTION public.fill_points_multiplier();
+DROP TRIGGER IF EXISTS trg_activity_attendance_points_multiplier ON public.activity_attendance;
+CREATE TRIGGER trg_activity_attendance_points_multiplier
+  BEFORE INSERT ON public.activity_attendance
+  FOR EACH ROW EXECUTE FUNCTION public.fill_points_multiplier();
+
+-- ── set_member_multiplier: officer sets a player's multiplier ───────────────────────────────
+CREATE OR REPLACE FUNCTION public.set_member_multiplier(p_member_id UUID, p_multiplier NUMERIC)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_member RECORD;
+  v_value  NUMERIC := round(p_multiplier, 2);
+BEGIN
+  SELECT m.server_id, m.name, m.points_multiplier INTO v_member
+  FROM public.members m WHERE m.id = p_member_id;
+  PERFORM public.assert_server_staff(v_member.server_id);
+  IF v_value IS NULL OR v_value < 0 OR v_value > 10 THEN
+    RAISE EXCEPTION 'Multiplier must be between 0 and 10';
+  END IF;
+  IF v_value = v_member.points_multiplier THEN RETURN; END IF;
+  UPDATE public.members SET points_multiplier = v_value WHERE id = p_member_id;
+  INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, details, server_id)
+  VALUES (auth.uid(), 'member_multiplier_change', 'member', p_member_id::TEXT,
+          jsonb_build_object('member_name', v_member.name, 'old', v_member.points_multiplier, 'new', v_value),
+          v_member.server_id);
+END;
+$$;
+
+-- ── Who may see a check-in screenshot ────────────────────────────────────────────────────────
+-- Used by the storage policies: staff of the server whose kill the screenshot is attached to.
+CREATE OR REPLACE FUNCTION public.can_view_checkin_screenshot(p_name TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.attendance_records ar
+    JOIN public.server_members sm ON sm.server_id = ar.server_id
+    WHERE ar.checkin_screenshot = p_name
+      AND sm.user_id = auth.uid() AND sm.role IN ('owner', 'moderator'));
+$$;
+
+-- A screenshot attached to attendance is evidence: its owner may no longer delete it.
+CREATE OR REPLACE FUNCTION public.checkin_screenshot_in_use(p_name TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT EXISTS (SELECT 1 FROM public.attendance_records ar WHERE ar.checkin_screenshot = p_name);
+$$;
+
+-- ── DKP, late-attendance credit and leaderboard multiply by the attendance multiplier ─────────
+CREATE OR REPLACE FUNCTION "public"."award_dkp_on_kill"("p_death_record_id" "uuid") RETURNS SETOF "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+DECLARE
+  v_server_id UUID; v_boss_points INTEGER; v_multiplier REAL; v_amount INTEGER; v_member_amount INTEGER;
+  v_attendee RECORD; v_existing RECORD; v_txn_id UUID;
+BEGIN
+  SELECT dr.server_id, COALESCE(b.boss_points, 1) INTO v_server_id, v_boss_points
+  FROM public.death_records dr JOIN public.bosses b ON b.id = dr.boss_id WHERE dr.id = p_death_record_id;
+  IF NOT FOUND THEN RETURN; END IF;
+  SELECT COALESCE(dkp_multiplier, 1.0) INTO v_multiplier FROM public.dkp_config WHERE server_id = v_server_id;
+  IF NOT FOUND OR v_multiplier = 0 THEN RETURN; END IF;
+  v_amount := ROUND(v_boss_points * v_multiplier);
+  FOR v_attendee IN SELECT ar.member_id, COALESCE(ar.points_multiplier, 1) AS mult FROM public.attendance_records ar WHERE ar.death_record_id = p_death_record_id
+  LOOP
+    SELECT id INTO v_existing FROM public.dkp_transactions
+    WHERE reference_id = p_death_record_id AND reference_type = 'death_record' AND member_id = v_attendee.member_id AND type = 'earn_kill' LIMIT 1;
+    -- each player's share: boss points × DKP multiplier × the player's multiplier when marked
+    v_member_amount := ROUND((v_boss_points * v_multiplier)::NUMERIC * v_attendee.mult);
+    IF v_existing.id IS NULL AND v_member_amount > 0 THEN
+      INSERT INTO public.dkp_transactions (server_id, member_id, amount, type, reason, reference_id, reference_type)
+      VALUES (v_server_id, v_attendee.member_id, v_member_amount, 'earn_kill', 'Boss kill', p_death_record_id, 'death_record') RETURNING id INTO v_txn_id;
+      RETURN NEXT v_txn_id;
+    END IF;
+  END LOOP;
+  FOR v_existing IN SELECT dt.id, dt.member_id, dt.amount FROM public.dkp_transactions dt
+    WHERE dt.reference_id = p_death_record_id AND dt.reference_type = 'death_record' AND dt.type = 'earn_kill'
+    AND dt.member_id NOT IN (SELECT ar.member_id FROM public.attendance_records ar WHERE ar.death_record_id = p_death_record_id)
+  LOOP
+    -- Idempotency guard: skip if a reversal for this member/kill was already recorded.
+    IF NOT EXISTS (
+      SELECT 1 FROM public.dkp_transactions
+      WHERE reference_id = p_death_record_id AND reference_type = 'death_record'
+        AND member_id = v_existing.member_id AND type = 'earn_adjustment' AND reason = 'Removed from attendance'
+    ) THEN
+      INSERT INTO public.dkp_transactions (server_id, member_id, amount, type, reason, reference_id, reference_type)
+      VALUES (v_server_id, v_existing.member_id, -v_existing.amount, 'earn_adjustment', 'Removed from attendance', p_death_record_id, 'death_record')
+      RETURNING id INTO v_txn_id; RETURN NEXT v_txn_id;
+    END IF;
+  END LOOP;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."credit_late_attendance"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+DECLARE
+  v_server_id   UUID;
+  v_tz          TEXT;
+  v_server_created_at TIMESTAMPTZ;
+  v_cutoff      TIMESTAMPTZ;
+  v_death_time  TIMESTAMPTZ;
+  v_boss_id     UUID;
+  v_boss_name   TEXT;
+  v_guild_id    UUID;
+  v_guild_name  TEXT;
+  v_points      NUMERIC;
+BEGIN
+  SELECT dr.death_time, dr.boss_id, COALESCE(NEW.server_id, dr.server_id)
+  INTO v_death_time, v_boss_id, v_server_id
+  FROM public.death_records dr WHERE dr.id = NEW.death_record_id;
+
+  IF v_death_time IS NULL OR v_server_id IS NULL THEN RETURN NEW; END IF;
+
+  SELECT m.guild_id INTO v_guild_id FROM public.members m WHERE m.id = NEW.member_id;
+  SELECT g.name INTO v_guild_name FROM public.guilds g WHERE g.id = v_guild_id;
+
+  SELECT COALESCE(s.timezone, 'UTC'), s.created_at
+  INTO v_tz, v_server_created_at
+  FROM public.servers s WHERE s.id = v_server_id;
+
+  SELECT COALESCE(
+    (SELECT a.value::timestamptz FROM public.app_settings a
+      WHERE a.server_id = v_server_id
+        AND a.key = 'leaderboard_reset_at:' || v_guild_name),
+    v_server_created_at
+  ) INTO v_cutoff;
+
+  -- Not late: the kill is inside the open period and already scores normally.
+  IF v_cutoff IS NULL OR v_death_time >= v_cutoff THEN RETURN NEW; END IF;
+
+  SELECT
+    COALESCE(bg.points, b.boss_points, 0) * COALESCE((
+      SELECT MAX((pr.config->>'multiplier')::numeric) FROM public.point_rules pr
+      WHERE pr.guild_id = v_guild_id AND pr.rule_type = 'time_multiplier' AND pr.enabled = true
+        AND (((pr.config->>'start_hour')::int <= (pr.config->>'end_hour')::int
+              AND EXTRACT(HOUR FROM v_death_time AT TIME ZONE v_tz) >= (pr.config->>'start_hour')::int
+              AND EXTRACT(HOUR FROM v_death_time AT TIME ZONE v_tz) <  (pr.config->>'end_hour')::int)
+          OR ((pr.config->>'start_hour')::int > (pr.config->>'end_hour')::int
+              AND (EXTRACT(HOUR FROM v_death_time AT TIME ZONE v_tz) >= (pr.config->>'start_hour')::int
+                OR EXTRACT(HOUR FROM v_death_time AT TIME ZONE v_tz) <  (pr.config->>'end_hour')::int)))
+    ), 1),
+    b.name
+  INTO v_points, v_boss_name
+  FROM public.bosses b
+  LEFT JOIN (
+    SELECT DISTINCT ON (boss_id, guild_id) boss_id, guild_id, points
+    FROM public.boss_guilds WHERE points IS NOT NULL
+    ORDER BY boss_id, guild_id, points DESC
+  ) bg ON bg.boss_id = b.id AND bg.guild_id = v_guild_id
+  WHERE b.id = v_boss_id;
+
+  v_points := v_points * COALESCE(NEW.points_multiplier, 1);
+  IF v_points IS NULL OR round(v_points) = 0 THEN RETURN NEW; END IF;
+
+  -- created_at defaults to now(), so the credit lands on the current period.
+  INSERT INTO public.point_adjustments
+    (member_id, server_id, points, reason, adjusted_by, attendance_record_id)
+  VALUES (
+    NEW.member_id, v_server_id, round(v_points)::int,
+    'Late attendance — ' || COALESCE(v_boss_name, 'boss kill') || ', killed ' ||
+      to_char(v_death_time AT TIME ZONE v_tz, 'Mon DD HH12:MI AM'),
+    auth.uid(), NEW.id
+  )
+  ON CONFLICT (attendance_record_id) WHERE attendance_record_id IS NOT NULL DO NOTHING;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."get_leaderboard"("p_server_id" "uuid", "p_since" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_until" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS TABLE("member_id" "uuid", "member_name" "text", "boss_points" bigint, "activity_points" bigint, "total_points" bigint, "boss_kills" bigint, "activities_attended" bigint)
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+DECLARE
+  v_guild_resets jsonb;
+  v_tz text;
+  v_server_created_at timestamptz;
+BEGIN
+  SELECT COALESCE(s.timezone, 'UTC'), s.created_at INTO v_tz, v_server_created_at FROM public.servers s WHERE s.id = p_server_id;
+
+  SELECT COALESCE(jsonb_object_agg(g.id::text, s.value), '{}'::jsonb) INTO v_guild_resets
+  FROM public.app_settings s
+  JOIN public.guilds g ON g.server_id = s.server_id AND s.key = 'leaderboard_reset_at:' || g.name
+  WHERE s.server_id = p_server_id;
+
+  RETURN QUERY
+  WITH boss_scores AS (
+    SELECT m.id AS mid, m.name AS mname,
+      COALESCE(SUM(COALESCE(bg.points, b.boss_points, 0) * COALESCE(ar.points_multiplier, 1) * COALESCE(
+        (SELECT MAX((pr.config->>'multiplier')::numeric) FROM public.point_rules pr
+         WHERE pr.guild_id = m.guild_id AND pr.rule_type = 'time_multiplier' AND pr.enabled = true
+         AND (((pr.config->>'start_hour')::int <= (pr.config->>'end_hour')::int
+               AND EXTRACT(HOUR FROM dr.death_time AT TIME ZONE v_tz) >= (pr.config->>'start_hour')::int
+               AND EXTRACT(HOUR FROM dr.death_time AT TIME ZONE v_tz) < (pr.config->>'end_hour')::int)
+              OR ((pr.config->>'start_hour')::int > (pr.config->>'end_hour')::int
+                  AND (EXTRACT(HOUR FROM dr.death_time AT TIME ZONE v_tz) >= (pr.config->>'start_hour')::int
+                       OR EXTRACT(HOUR FROM dr.death_time AT TIME ZONE v_tz) < (pr.config->>'end_hour')::int)))), 1)), 0) AS bp,
+      COUNT(DISTINCT dr.id) AS bk
+    FROM public.members m
+    LEFT JOIN public.attendance_records ar ON ar.member_id = m.id
+    LEFT JOIN public.death_records dr ON dr.id = ar.death_record_id
+      AND dr.server_id = p_server_id
+      AND dr.death_time >= COALESCE(p_since, (v_guild_resets->>m.guild_id::text)::timestamptz,
+        v_server_created_at, '2025-01-01T00:00:00Z'::timestamptz)
+      AND (p_until IS NULL OR dr.death_time <= p_until)
+    LEFT JOIN public.bosses b ON b.id = dr.boss_id
+    LEFT JOIN (SELECT DISTINCT ON (boss_id, guild_id) boss_id, guild_id, points FROM public.boss_guilds WHERE points IS NOT NULL ORDER BY boss_id, guild_id, points DESC) bg ON bg.boss_id = b.id AND bg.guild_id = m.guild_id
+    WHERE m.server_id = p_server_id GROUP BY m.id, m.name
+  ),
+  activity_scores AS (
+    SELECT m.id AS mid,
+      COALESCE(SUM(COALESCE(ag.points, a.points_per_participant, 0) * COALESCE(aa.points_multiplier, 1) * COALESCE(
+        (SELECT MAX((pr.config->>'multiplier')::numeric) FROM public.point_rules pr
+         WHERE pr.guild_id = m.guild_id AND pr.rule_type = 'time_multiplier' AND pr.enabled = true
+         AND (((pr.config->>'start_hour')::int <= (pr.config->>'end_hour')::int
+               AND EXTRACT(HOUR FROM ai.end_time AT TIME ZONE v_tz) >= (pr.config->>'start_hour')::int
+               AND EXTRACT(HOUR FROM ai.end_time AT TIME ZONE v_tz) < (pr.config->>'end_hour')::int)
+              OR ((pr.config->>'start_hour')::int > (pr.config->>'end_hour')::int
+                  AND (EXTRACT(HOUR FROM ai.end_time AT TIME ZONE v_tz) >= (pr.config->>'start_hour')::int
+                       OR EXTRACT(HOUR FROM ai.end_time AT TIME ZONE v_tz) < (pr.config->>'end_hour')::int)))), 1)), 0) AS ap,
+      COUNT(DISTINCT aa.activity_instance_id) AS aa_count
+    FROM public.members m
+    LEFT JOIN public.activity_attendance aa ON aa.member_id = m.id AND aa.present = true
+    LEFT JOIN public.activity_instances ai ON ai.id = aa.activity_instance_id
+      AND ai.end_time >= COALESCE(p_since, (v_guild_resets->>m.guild_id::text)::timestamptz,
+        v_server_created_at, '2025-01-01T00:00:00Z'::timestamptz)
+      AND (p_until IS NULL OR ai.end_time <= p_until)
+    LEFT JOIN public.activities a ON a.id = ai.activity_id AND a.server_id = p_server_id
+    LEFT JOIN (SELECT DISTINCT ON (activity_id, guild_id) activity_id, guild_id, points FROM public.activity_guilds WHERE points IS NOT NULL ORDER BY activity_id, guild_id, points DESC) ag ON ag.activity_id = a.id AND ag.guild_id = m.guild_id
+    WHERE m.server_id = p_server_id GROUP BY m.id
+  ),
+  point_adjustments AS (
+    SELECT pa.member_id AS mid, COALESCE(SUM(pa.points), 0) AS adj_pts
+    FROM public.point_adjustments pa
+    LEFT JOIN public.members m ON m.id = pa.member_id
+    WHERE pa.server_id = p_server_id
+      AND pa.created_at >= COALESCE(p_since, (v_guild_resets->>m.guild_id::text)::timestamptz,
+        v_server_created_at, '2025-01-01T00:00:00Z'::timestamptz)
+      AND (p_until IS NULL OR pa.created_at <= p_until)
+      -- A late-attendance credit stands down whenever its own kill is back inside
+      -- the window and scoring on its own account.
+      AND (pa.attendance_record_id IS NULL OR NOT EXISTS (
+        SELECT 1
+        FROM public.attendance_records ar2
+        JOIN public.death_records dr2 ON dr2.id = ar2.death_record_id
+        WHERE ar2.id = pa.attendance_record_id
+          AND dr2.server_id = p_server_id
+          AND dr2.death_time >= COALESCE(p_since, (v_guild_resets->>m.guild_id::text)::timestamptz,
+            v_server_created_at, '2025-01-01T00:00:00Z'::timestamptz)
+          AND (p_until IS NULL OR dr2.death_time <= p_until)
+      ))
+    GROUP BY pa.member_id
+  )
+  SELECT bs.mid, bs.mname, bs.bp::bigint, COALESCE(ascores.ap, 0)::bigint,
+    (bs.bp + COALESCE(ascores.ap, 0) + COALESCE(pa.adj_pts, 0))::bigint, bs.bk::bigint, COALESCE(ascores.aa_count, 0)::bigint
+  FROM boss_scores bs LEFT JOIN activity_scores ascores ON ascores.mid = bs.mid LEFT JOIN point_adjustments pa ON pa.mid = bs.mid
+  ORDER BY (bs.bp + COALESCE(ascores.ap, 0) + COALESCE(pa.adj_pts, 0)) DESC;
+END;
+$$;
+
+-- ── Check-in RPCs with screenshots and multipliers ───────────────────────────────────────────
+DROP FUNCTION IF EXISTS public.open_checkin(UUID, INTEGER);
+DROP FUNCTION IF EXISTS public.checkin_with_code(TEXT);
+
+-- open_checkin: officer starts (or restarts) the window for a kill
+CREATE OR REPLACE FUNCTION public.open_checkin(
+  p_death_record_id UUID,
+  p_minutes INTEGER DEFAULT 10,
+  p_require_screenshot BOOLEAN DEFAULT false
+)
+RETURNS TABLE (session_id UUID, code TEXT, expires_at TIMESTAMPTZ, require_screenshot BOOLEAN)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_server_id UUID;
+  v_code      TEXT;
+  v_alphabet  CONSTANT TEXT := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- no 0/O, 1/I
+  v_minutes   INTEGER := LEAST(GREATEST(COALESCE(p_minutes, 10), 1), 120);
+  v_require   BOOLEAN := COALESCE(p_require_screenshot, false);
+  v_id        UUID;
+  v_expires   TIMESTAMPTZ;
+  i           INTEGER;
+BEGIN
+  SELECT dr.server_id INTO v_server_id FROM public.death_records dr WHERE dr.id = p_death_record_id;
+  PERFORM public.assert_server_staff(v_server_id);
+
+  -- one open window per kill: close any earlier one
+  UPDATE public.checkin_sessions cs SET closed_at = now()
+  WHERE cs.death_record_id = p_death_record_id AND cs.closed_at IS NULL;
+
+  -- a code that no other open window is using
+  LOOP
+    v_code := '';
+    FOR i IN 1..6 LOOP
+      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::INTEGER, 1);
+    END LOOP;
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.checkin_sessions cs
+      WHERE cs.code = v_code AND cs.closed_at IS NULL AND cs.expires_at > now()
+    );
+  END LOOP;
+
+  v_expires := now() + make_interval(mins => v_minutes);
+  INSERT INTO public.checkin_sessions (server_id, death_record_id, code, expires_at, created_by, require_screenshot)
+  VALUES (v_server_id, p_death_record_id, v_code, v_expires, auth.uid(), v_require)
+  RETURNING id INTO v_id;
+
+  RETURN QUERY SELECT v_id, v_code, v_expires, v_require;
+END;
+$$;
+
+-- get_checkin_status: what the officer's check-in panel shows. The open window (code, expiry,
+-- whether a screenshot is required, or nulls) and everyone on the kill's attendance with how
+-- they got there, their screenshot and multiplier.
+CREATE OR REPLACE FUNCTION public.get_checkin_status(p_death_record_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_server_id UUID;
+  v_session   RECORD;
+BEGIN
+  SELECT dr.server_id INTO v_server_id FROM public.death_records dr WHERE dr.id = p_death_record_id;
+  PERFORM public.assert_server_staff(v_server_id);
+
+  SELECT cs.id, cs.code, cs.expires_at, cs.require_screenshot INTO v_session
+  FROM public.checkin_sessions cs
+  WHERE cs.death_record_id = p_death_record_id AND cs.closed_at IS NULL AND cs.expires_at > now()
+  ORDER BY cs.created_at DESC LIMIT 1;
+
+  RETURN jsonb_build_object(
+    'session_id', v_session.id,
+    'code', v_session.code,
+    'expires_at', v_session.expires_at,
+    'require_screenshot', v_session.require_screenshot,
+    'server_time', now(),
+    'attendees', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+               'attendance_id', ar.id,
+               'member_id', m.id,
+               'name', m.name,
+               'by_code', ar.checkin_session_id IS NOT NULL,
+               'at', ar.created_at,
+               'screenshot', ar.checkin_screenshot,
+               'multiplier', ar.points_multiplier)
+             ORDER BY ar.created_at DESC)
+      FROM public.attendance_records ar
+      JOIN public.members m ON m.id = ar.member_id
+      WHERE ar.death_record_id = p_death_record_id
+    ), '[]'::jsonb)
+  );
+END;
+$$;
+
+-- checkin_with_code: a player checks in, optionally with a screenshot already uploaded to
+-- checkin-screenshots/<their user id>/...
+-- Result: { status, ... } where status is one of
+--   ok                   added to attendance (boss, member, death_time, multiplier, dkp)
+--   already              was already on the attendance list (a screenshot is kept if it had none)
+--   screenshot_required  this window needs a screenshot and none was given
+--   bad_screenshot       the path is not the caller's own upload
+--   invalid_code         no open window with that code
+--   not_linked           the user has no claimed character on that server
+--   too_many_tries       more than 10 wrong codes in the last 10 minutes
+CREATE OR REPLACE FUNCTION public.checkin_with_code(p_code TEXT, p_screenshot TEXT DEFAULT NULL)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_uid      UUID := auth.uid();
+  v_code     TEXT := upper(regexp_replace(COALESCE(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_shot     TEXT := NULLIF(btrim(COALESCE(p_screenshot, '')), '');
+  v_session  RECORD;
+  v_member   RECORD;
+  v_existing RECORD;
+  v_boss     TEXT;
+  v_death_at TIMESTAMPTZ;
+  v_att_id   UUID;
+  v_mult     NUMERIC;
+  v_dkp      INTEGER;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Sign in required';
+  END IF;
+
+  IF (SELECT count(*) FROM public.checkin_failures f
+      WHERE f.user_id = v_uid AND f.created_at > now() - interval '10 minutes') >= 10 THEN
+    RETURN jsonb_build_object('status', 'too_many_tries');
+  END IF;
+
+  SELECT cs.id, cs.server_id, cs.death_record_id, cs.require_screenshot INTO v_session
+  FROM public.checkin_sessions cs
+  WHERE cs.code = v_code AND cs.closed_at IS NULL AND cs.expires_at > now()
+  ORDER BY cs.created_at DESC LIMIT 1;
+
+  IF v_session.id IS NULL THEN
+    INSERT INTO public.checkin_failures (user_id) VALUES (v_uid);
+    RETURN jsonb_build_object('status', 'invalid_code');
+  END IF;
+
+  -- the caller's claimed character on that server (active ones first)
+  SELECT m.id, m.name INTO v_member
+  FROM public.members m
+  WHERE m.server_id = v_session.server_id AND m.user_id = v_uid
+  ORDER BY m.is_active DESC NULLS LAST, m.created_at
+  LIMIT 1;
+
+  IF v_member.id IS NULL THEN
+    RETURN jsonb_build_object('status', 'not_linked');
+  END IF;
+
+  -- the screenshot must be the caller's own upload in the check-in bucket
+  IF v_shot IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM storage.objects o
+    WHERE o.bucket_id = 'checkin-screenshots' AND o.name = v_shot
+      AND (storage.foldername(o.name))[1] = v_uid::TEXT
+  ) THEN
+    RETURN jsonb_build_object('status', 'bad_screenshot');
+  END IF;
+
+  SELECT b.name, dr.death_time INTO v_boss, v_death_at
+  FROM public.death_records dr JOIN public.bosses b ON b.id = dr.boss_id
+  WHERE dr.id = v_session.death_record_id;
+
+  SELECT ar.id, ar.checkin_screenshot INTO v_existing
+  FROM public.attendance_records ar
+  WHERE ar.death_record_id = v_session.death_record_id AND ar.member_id = v_member.id;
+
+  IF v_existing.id IS NOT NULL THEN
+    -- already marked (e.g. by an officer): keep the screenshot as proof if there was none
+    IF v_shot IS NOT NULL AND v_existing.checkin_screenshot IS NULL THEN
+      UPDATE public.attendance_records SET checkin_screenshot = v_shot WHERE id = v_existing.id;
+    END IF;
+    RETURN jsonb_build_object('status', 'already', 'boss', v_boss, 'member', v_member.name, 'death_time', v_death_at);
+  END IF;
+
+  IF v_session.require_screenshot AND v_shot IS NULL THEN
+    RETURN jsonb_build_object('status', 'screenshot_required', 'boss', v_boss);
+  END IF;
+
+  INSERT INTO public.attendance_records (death_record_id, member_id, server_id, checkin_session_id, checkin_screenshot)
+  VALUES (v_session.death_record_id, v_member.id, v_session.server_id, v_session.id, v_shot)
+  ON CONFLICT (death_record_id, member_id) DO NOTHING
+  RETURNING id, points_multiplier INTO v_att_id, v_mult;
+
+  IF v_att_id IS NULL THEN
+    RETURN jsonb_build_object('status', 'already', 'boss', v_boss, 'member', v_member.name, 'death_time', v_death_at);
+  END IF;
+
+  -- DKP for this kill (idempotent: only members without an earn_kill row get one)
+  PERFORM public.award_dkp_on_kill(v_session.death_record_id);
+  SELECT dt.amount INTO v_dkp FROM public.dkp_transactions dt
+  WHERE dt.reference_id = v_session.death_record_id AND dt.reference_type = 'death_record'
+    AND dt.member_id = v_member.id AND dt.type = 'earn_kill'
+  LIMIT 1;
+
+  INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, details, server_id)
+  VALUES (v_uid, 'attendance_checkin', 'attendance', v_session.death_record_id::TEXT,
+          jsonb_build_object('member_name', v_member.name, 'boss_name', v_boss, 'death_time', v_death_at,
+                             'multiplier', v_mult, 'screenshot', v_shot IS NOT NULL),
+          v_session.server_id);
+
+  RETURN jsonb_build_object('status', 'ok', 'boss', v_boss, 'member', v_member.name, 'death_time', v_death_at,
+                            'multiplier', v_mult, 'dkp', v_dkp);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.open_checkin(UUID, INTEGER, BOOLEAN) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_checkin_status(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.checkin_with_code(TEXT, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_member_multiplier(UUID, NUMERIC) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.guard_points_multiplier() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.fill_points_multiplier() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.open_checkin(UUID, INTEGER, BOOLEAN) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_checkin_status(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.checkin_with_code(TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_member_multiplier(UUID, NUMERIC) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_view_checkin_screenshot(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.checkin_screenshot_in_use(TEXT) TO authenticated;
 
 
+-- ════ supabase/migrations/20261209000000_activity_checkin.sql ════
+
+-- Check-in by code for activities (sieges and other events), and DKP for activity attendance.
+--
+-- 1. A check-in window (checkin_sessions) now belongs either to a boss kill (death_record_id) or
+--    to one held activity (activity_instance_id). Players use the same code page; for an
+--    activity they are added to activity_attendance, with the same screenshot rule.
+-- 2. Activity attendance earns DKP like a boss kill: activity points × the server's DKP
+--    multiplier × the player's multiplier when marked. A trigger keeps it in step with the
+--    attendance however it changes (officer, code, copy, removal), and an activity that is deleted
+--    takes its DKP back.
+
+-- ── Tables ───────────────────────────────────────────────────────────────────────────────────
+ALTER TABLE public.checkin_sessions ALTER COLUMN death_record_id DROP NOT NULL;
+ALTER TABLE public.checkin_sessions
+  ADD COLUMN IF NOT EXISTS activity_instance_id UUID REFERENCES public.activity_instances(id) ON DELETE CASCADE;
+ALTER TABLE public.checkin_sessions DROP CONSTRAINT IF EXISTS checkin_sessions_target_check;
+ALTER TABLE public.checkin_sessions
+  ADD CONSTRAINT checkin_sessions_target_check CHECK (num_nonnulls(death_record_id, activity_instance_id) = 1);
+CREATE INDEX IF NOT EXISTS checkin_sessions_activity_instance_idx ON public.checkin_sessions (activity_instance_id);
+
+ALTER TABLE public.activity_attendance
+  ADD COLUMN IF NOT EXISTS checkin_session_id UUID REFERENCES public.checkin_sessions(id) ON DELETE SET NULL;
+ALTER TABLE public.activity_attendance
+  ADD COLUMN IF NOT EXISTS checkin_screenshot TEXT;
+CREATE INDEX IF NOT EXISTS activity_attendance_checkin_screenshot_idx
+  ON public.activity_attendance (checkin_screenshot) WHERE checkin_screenshot IS NOT NULL;
+
+-- ── DKP for activity attendance ──────────────────────────────────────────────────────────────
+-- Works on the member's net DKP for the activity, so removing and re-adding a player never
+-- double-counts. Like award_dkp_on_kill: no dkp_config row or a 0 multiplier means no DKP.
+CREATE OR REPLACE FUNCTION public.activity_attendance_dkp()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_row       public.activity_attendance;
+  v_present   BOOLEAN;
+  v_server_id UUID;
+  v_points    INTEGER;
+  v_rate      REAL;
+  v_net       INTEGER;
+  v_amount    INTEGER;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    v_row := OLD; v_present := false;
+  ELSE
+    v_row := NEW; v_present := COALESCE(NEW.present, false);
+    IF TG_OP = 'UPDATE' AND NEW.present IS NOT DISTINCT FROM OLD.present THEN RETURN NULL; END IF;
+  END IF;
+
+  SELECT a.server_id, COALESCE(a.points_per_participant, 1) INTO v_server_id, v_points
+  FROM public.activity_instances ai
+  JOIN public.activities a ON a.id = ai.activity_id
+  JOIN public.servers s ON s.id = a.server_id
+  WHERE ai.id = v_row.activity_instance_id;
+  -- the instance, its server or the member is being deleted: nothing to book
+  -- (reverse_activity_dkp has already taken back the DKP of a deleted instance)
+  IF v_server_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.members m WHERE m.id = v_row.member_id) THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT COALESCE(sum(dt.amount), 0) INTO v_net
+  FROM public.dkp_transactions dt
+  WHERE dt.reference_id = v_row.activity_instance_id AND dt.reference_type = 'activity_instance'
+    AND dt.member_id = v_row.member_id;
+
+  IF v_present AND v_net <= 0 THEN
+    SELECT COALESCE(dc.dkp_multiplier, 1.0) INTO v_rate FROM public.dkp_config dc WHERE dc.server_id = v_server_id;
+    IF NOT FOUND OR v_rate = 0 THEN RETURN NULL; END IF;
+    v_amount := ROUND((v_points * v_rate)::NUMERIC * COALESCE(v_row.points_multiplier, 1)) - v_net;
+    IF v_amount > 0 THEN
+      INSERT INTO public.dkp_transactions (server_id, member_id, amount, type, reason, reference_id, reference_type)
+      VALUES (v_server_id, v_row.member_id, v_amount, 'earn_activity', 'Activity', v_row.activity_instance_id, 'activity_instance');
+    END IF;
+  ELSIF NOT v_present AND v_net > 0 THEN
+    INSERT INTO public.dkp_transactions (server_id, member_id, amount, type, reason, reference_id, reference_type)
+    VALUES (v_server_id, v_row.member_id, -v_net, 'earn_adjustment', 'Removed from attendance', v_row.activity_instance_id, 'activity_instance');
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_activity_attendance_dkp ON public.activity_attendance;
+CREATE TRIGGER trg_activity_attendance_dkp
+  AFTER INSERT OR UPDATE OF present OR DELETE ON public.activity_attendance
+  FOR EACH ROW EXECUTE FUNCTION public.activity_attendance_dkp();
+
+-- Deleting a held activity takes its DKP back (its attendance goes with it by cascade).
+CREATE OR REPLACE FUNCTION public.reverse_activity_dkp()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  INSERT INTO public.dkp_transactions (server_id, member_id, amount, type, reason, reference_id, reference_type)
+  SELECT dt.server_id, dt.member_id, -sum(dt.amount), 'earn_adjustment', 'Activity deleted', OLD.id, 'activity_instance'
+  FROM public.dkp_transactions dt
+  -- skip rows whose server or member is going away in the same delete
+  JOIN public.servers s ON s.id = dt.server_id
+  JOIN public.members m ON m.id = dt.member_id
+  WHERE dt.reference_id = OLD.id AND dt.reference_type = 'activity_instance'
+  GROUP BY dt.server_id, dt.member_id
+  HAVING sum(dt.amount) > 0;
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_reverse_activity_dkp ON public.activity_instances;
+CREATE TRIGGER trg_reverse_activity_dkp
+  BEFORE DELETE ON public.activity_instances
+  FOR EACH ROW EXECUTE FUNCTION public.reverse_activity_dkp();
+
+-- ── Screenshots attached to activity attendance count too ────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.can_view_checkin_screenshot(p_name TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.attendance_records ar
+    JOIN public.server_members sm ON sm.server_id = ar.server_id
+    WHERE ar.checkin_screenshot = p_name
+      AND sm.user_id = auth.uid() AND sm.role IN ('owner', 'moderator'))
+  OR EXISTS (
+    SELECT 1 FROM public.activity_attendance aa
+    JOIN public.activity_instances ai ON ai.id = aa.activity_instance_id
+    JOIN public.activities a ON a.id = ai.activity_id
+    JOIN public.server_members sm ON sm.server_id = a.server_id
+    WHERE aa.checkin_screenshot = p_name
+      AND sm.user_id = auth.uid() AND sm.role IN ('owner', 'moderator'));
+$$;
+
+CREATE OR REPLACE FUNCTION public.checkin_screenshot_in_use(p_name TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT EXISTS (SELECT 1 FROM public.attendance_records ar WHERE ar.checkin_screenshot = p_name)
+      OR EXISTS (SELECT 1 FROM public.activity_attendance aa WHERE aa.checkin_screenshot = p_name);
+$$;
+
+-- ── Officer side for activities ──────────────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.activity_instance_server(p_activity_instance_id UUID)
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT a.server_id FROM public.activity_instances ai
+  JOIN public.activities a ON a.id = ai.activity_id
+  WHERE ai.id = p_activity_instance_id;
+$$;
+
+-- open_activity_checkin: officer starts (or restarts) the window for one held activity
+CREATE OR REPLACE FUNCTION public.open_activity_checkin(
+  p_activity_instance_id UUID,
+  p_minutes INTEGER DEFAULT 5,
+  p_require_screenshot BOOLEAN DEFAULT false
+)
+RETURNS TABLE (session_id UUID, code TEXT, expires_at TIMESTAMPTZ, require_screenshot BOOLEAN)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_server_id UUID := public.activity_instance_server(p_activity_instance_id);
+  v_code      TEXT;
+  v_alphabet  CONSTANT TEXT := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- no 0/O, 1/I
+  v_minutes   INTEGER := LEAST(GREATEST(COALESCE(p_minutes, 5), 1), 120);
+  v_require   BOOLEAN := COALESCE(p_require_screenshot, false);
+  v_id        UUID;
+  v_expires   TIMESTAMPTZ;
+  i           INTEGER;
+BEGIN
+  PERFORM public.assert_server_staff(v_server_id);
+
+  UPDATE public.checkin_sessions cs SET closed_at = now()
+  WHERE cs.activity_instance_id = p_activity_instance_id AND cs.closed_at IS NULL;
+
+  LOOP
+    v_code := '';
+    FOR i IN 1..6 LOOP
+      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::INTEGER, 1);
+    END LOOP;
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.checkin_sessions cs
+      WHERE cs.code = v_code AND cs.closed_at IS NULL AND cs.expires_at > now()
+    );
+  END LOOP;
+
+  v_expires := now() + make_interval(mins => v_minutes);
+  INSERT INTO public.checkin_sessions (server_id, activity_instance_id, code, expires_at, created_by, require_screenshot)
+  VALUES (v_server_id, p_activity_instance_id, v_code, v_expires, auth.uid(), v_require)
+  RETURNING id INTO v_id;
+
+  RETURN QUERY SELECT v_id, v_code, v_expires, v_require;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.close_activity_checkin(p_activity_instance_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  PERFORM public.assert_server_staff(public.activity_instance_server(p_activity_instance_id));
+  UPDATE public.checkin_sessions cs SET closed_at = now()
+  WHERE cs.activity_instance_id = p_activity_instance_id AND cs.closed_at IS NULL;
+END;
+$$;
+
+-- get_activity_checkin_status: same shape as get_checkin_status, for one held activity
+CREATE OR REPLACE FUNCTION public.get_activity_checkin_status(p_activity_instance_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_session RECORD;
+BEGIN
+  PERFORM public.assert_server_staff(public.activity_instance_server(p_activity_instance_id));
+
+  SELECT cs.id, cs.code, cs.expires_at, cs.require_screenshot INTO v_session
+  FROM public.checkin_sessions cs
+  WHERE cs.activity_instance_id = p_activity_instance_id AND cs.closed_at IS NULL AND cs.expires_at > now()
+  ORDER BY cs.created_at DESC LIMIT 1;
+
+  RETURN jsonb_build_object(
+    'session_id', v_session.id,
+    'code', v_session.code,
+    'expires_at', v_session.expires_at,
+    'require_screenshot', v_session.require_screenshot,
+    'server_time', now(),
+    'attendees', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+               'attendance_id', aa.id,
+               'member_id', m.id,
+               'name', m.name,
+               'by_code', aa.checkin_session_id IS NOT NULL,
+               'at', aa.created_at,
+               'screenshot', aa.checkin_screenshot,
+               'multiplier', aa.points_multiplier)
+             ORDER BY aa.created_at DESC)
+      FROM public.activity_attendance aa
+      JOIN public.members m ON m.id = aa.member_id
+      WHERE aa.activity_instance_id = p_activity_instance_id AND aa.present
+    ), '[]'::jsonb)
+  );
+END;
+$$;
+
+-- ── checkin_with_code: boss kills and activities ─────────────────────────────────────────────
+-- Result: { status, kind ('boss' | 'activity'), boss (kill or activity name), member, death_time
+-- (kill or activity time), multiplier, dkp } where status is one of
+--   ok, already, screenshot_required, bad_screenshot, invalid_code, not_linked, too_many_tries
+CREATE OR REPLACE FUNCTION public.checkin_with_code(p_code TEXT, p_screenshot TEXT DEFAULT NULL)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_uid      UUID := auth.uid();
+  v_code     TEXT := upper(regexp_replace(COALESCE(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_shot     TEXT := NULLIF(btrim(COALESCE(p_screenshot, '')), '');
+  v_session  RECORD;
+  v_member   RECORD;
+  v_existing RECORD;
+  v_kind     TEXT;
+  v_name     TEXT;
+  v_when     TIMESTAMPTZ;
+  v_att_id   UUID;
+  v_mult     NUMERIC;
+  v_dkp      INTEGER;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Sign in required';
+  END IF;
+
+  IF (SELECT count(*) FROM public.checkin_failures f
+      WHERE f.user_id = v_uid AND f.created_at > now() - interval '10 minutes') >= 10 THEN
+    RETURN jsonb_build_object('status', 'too_many_tries');
+  END IF;
+
+  SELECT cs.id, cs.server_id, cs.death_record_id, cs.activity_instance_id, cs.require_screenshot INTO v_session
+  FROM public.checkin_sessions cs
+  WHERE cs.code = v_code AND cs.closed_at IS NULL AND cs.expires_at > now()
+  ORDER BY cs.created_at DESC LIMIT 1;
+
+  IF v_session.id IS NULL THEN
+    INSERT INTO public.checkin_failures (user_id) VALUES (v_uid);
+    RETURN jsonb_build_object('status', 'invalid_code');
+  END IF;
+
+  -- the caller's claimed character on that server (active ones first)
+  SELECT m.id, m.name INTO v_member
+  FROM public.members m
+  WHERE m.server_id = v_session.server_id AND m.user_id = v_uid
+  ORDER BY m.is_active DESC NULLS LAST, m.created_at
+  LIMIT 1;
+
+  IF v_member.id IS NULL THEN
+    RETURN jsonb_build_object('status', 'not_linked');
+  END IF;
+
+  -- the screenshot must be the caller's own upload in the check-in bucket
+  IF v_shot IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM storage.objects o
+    WHERE o.bucket_id = 'checkin-screenshots' AND o.name = v_shot
+      AND (storage.foldername(o.name))[1] = v_uid::TEXT
+  ) THEN
+    RETURN jsonb_build_object('status', 'bad_screenshot');
+  END IF;
+
+  IF v_session.activity_instance_id IS NOT NULL THEN
+    -- ── activity ──
+    v_kind := 'activity';
+    SELECT a.name, ai.start_time INTO v_name, v_when
+    FROM public.activity_instances ai JOIN public.activities a ON a.id = ai.activity_id
+    WHERE ai.id = v_session.activity_instance_id;
+
+    SELECT aa.id, aa.present, aa.checkin_screenshot INTO v_existing
+    FROM public.activity_attendance aa
+    WHERE aa.activity_instance_id = v_session.activity_instance_id AND aa.member_id = v_member.id;
+
+    IF v_existing.id IS NOT NULL AND v_existing.present THEN
+      IF v_shot IS NOT NULL AND v_existing.checkin_screenshot IS NULL THEN
+        UPDATE public.activity_attendance SET checkin_screenshot = v_shot WHERE id = v_existing.id;
+      END IF;
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    IF v_session.require_screenshot AND v_shot IS NULL THEN
+      RETURN jsonb_build_object('status', 'screenshot_required', 'kind', v_kind, 'boss', v_name);
+    END IF;
+
+    IF v_existing.id IS NOT NULL THEN
+      UPDATE public.activity_attendance
+      SET present = true, checkin_session_id = v_session.id, checkin_screenshot = v_shot
+      WHERE id = v_existing.id
+      RETURNING id, points_multiplier INTO v_att_id, v_mult;
+    ELSE
+      INSERT INTO public.activity_attendance (activity_instance_id, member_id, present, checkin_session_id, checkin_screenshot)
+      VALUES (v_session.activity_instance_id, v_member.id, true, v_session.id, v_shot)
+      ON CONFLICT (activity_instance_id, member_id) DO NOTHING
+      RETURNING id, points_multiplier INTO v_att_id, v_mult;
+    END IF;
+
+    IF v_att_id IS NULL THEN
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    -- DKP comes from trg_activity_attendance_dkp; report the member's total for this activity
+    SELECT NULLIF(sum(dt.amount), 0)::INTEGER INTO v_dkp FROM public.dkp_transactions dt
+    WHERE dt.reference_id = v_session.activity_instance_id AND dt.reference_type = 'activity_instance'
+      AND dt.member_id = v_member.id;
+
+    INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, details, server_id)
+    VALUES (v_uid, 'attendance_checkin', 'activity', v_session.activity_instance_id::TEXT,
+            jsonb_build_object('member_name', v_member.name, 'activity_name', v_name, 'death_time', v_when,
+                               'multiplier', v_mult, 'screenshot', v_shot IS NOT NULL),
+            v_session.server_id);
+  ELSE
+    -- ── boss kill ──
+    v_kind := 'boss';
+    SELECT b.name, dr.death_time INTO v_name, v_when
+    FROM public.death_records dr JOIN public.bosses b ON b.id = dr.boss_id
+    WHERE dr.id = v_session.death_record_id;
+
+    SELECT ar.id, ar.checkin_screenshot INTO v_existing
+    FROM public.attendance_records ar
+    WHERE ar.death_record_id = v_session.death_record_id AND ar.member_id = v_member.id;
+
+    IF v_existing.id IS NOT NULL THEN
+      -- already marked (e.g. by an officer): keep the screenshot as proof if there was none
+      IF v_shot IS NOT NULL AND v_existing.checkin_screenshot IS NULL THEN
+        UPDATE public.attendance_records SET checkin_screenshot = v_shot WHERE id = v_existing.id;
+      END IF;
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    IF v_session.require_screenshot AND v_shot IS NULL THEN
+      RETURN jsonb_build_object('status', 'screenshot_required', 'kind', v_kind, 'boss', v_name);
+    END IF;
+
+    INSERT INTO public.attendance_records (death_record_id, member_id, server_id, checkin_session_id, checkin_screenshot)
+    VALUES (v_session.death_record_id, v_member.id, v_session.server_id, v_session.id, v_shot)
+    ON CONFLICT (death_record_id, member_id) DO NOTHING
+    RETURNING id, points_multiplier INTO v_att_id, v_mult;
+
+    IF v_att_id IS NULL THEN
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    -- DKP for this kill (idempotent: only members without an earn_kill row get one)
+    PERFORM public.award_dkp_on_kill(v_session.death_record_id);
+    SELECT dt.amount INTO v_dkp FROM public.dkp_transactions dt
+    WHERE dt.reference_id = v_session.death_record_id AND dt.reference_type = 'death_record'
+      AND dt.member_id = v_member.id AND dt.type = 'earn_kill'
+    LIMIT 1;
+
+    INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, details, server_id)
+    VALUES (v_uid, 'attendance_checkin', 'attendance', v_session.death_record_id::TEXT,
+            jsonb_build_object('member_name', v_member.name, 'boss_name', v_name, 'death_time', v_when,
+                               'multiplier', v_mult, 'screenshot', v_shot IS NOT NULL),
+            v_session.server_id);
+  END IF;
+
+  RETURN jsonb_build_object('status', 'ok', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when,
+                            'multiplier', v_mult, 'dkp', v_dkp);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.activity_attendance_dkp() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.reverse_activity_dkp() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.activity_instance_server(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.open_activity_checkin(UUID, INTEGER, BOOLEAN) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.close_activity_checkin(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_activity_checkin_status(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.checkin_with_code(TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.activity_instance_server(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.open_activity_checkin(UUID, INTEGER, BOOLEAN) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.close_activity_checkin(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_activity_checkin_status(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.checkin_with_code(TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_view_checkin_screenshot(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.checkin_screenshot_in_use(TEXT) TO authenticated;
 
 
+-- ════ supabase/migrations/20261210000000_selfhost_server_creation.sql ════
+
+-- The self-hosted site serves one clan. A clan (server) can be created only on the first launch,
+-- while the site has none. After that players are not offered "create a server": they claim their
+-- character in the clan, and officers join with the leader's invite code.
+--
+-- To add another clan on purpose, the admin allows one more from the database:
+--   UPDATE public.selfhost_settings SET allow_new_server = true;
+-- (selfhost\windows\new-clan.cmd does this). The next clan created uses it up.
+-- Site admins (user_roles.role = 'admin') may always create one.
+
+CREATE TABLE IF NOT EXISTS public.selfhost_settings (
+  id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+  allow_new_server BOOLEAN NOT NULL DEFAULT false
+);
+INSERT INTO public.selfhost_settings (id) VALUES (true) ON CONFLICT (id) DO NOTHING;
+-- Read and changed only through the functions below and psql: no policies on purpose.
+ALTER TABLE public.selfhost_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.selfhost_settings FROM PUBLIC, anon, authenticated;
+
+-- Whether the signed-in user may create a clan now. The site asks it to decide what to show;
+-- the INSERT policy on servers and create_server_with_bosses enforce it.
+CREATE OR REPLACE FUNCTION public.can_create_server()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT auth.uid() IS NOT NULL AND (
+    NOT EXISTS (SELECT 1 FROM public.servers WHERE deleted_at IS NULL)
+    OR COALESCE((SELECT s.allow_new_server FROM public.selfhost_settings s WHERE s.id), false)
+    OR EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = auth.uid() AND r.role = 'admin')
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.can_create_server() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_create_server() TO authenticated;
+
+DROP POLICY IF EXISTS "Authenticated users can create servers" ON public.servers;
+CREATE POLICY "Authenticated users can create servers" ON public.servers
+  FOR INSERT TO authenticated
+  WITH CHECK (public.can_create_server());
+
+-- A permission to add one more clan is used up by the clan it lets in.
+CREATE OR REPLACE FUNCTION public.selfhost_server_created()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  UPDATE public.selfhost_settings SET allow_new_server = false WHERE id AND allow_new_server;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.selfhost_server_created() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_selfhost_server_created ON public.servers;
+CREATE TRIGGER trg_selfhost_server_created
+  AFTER INSERT ON public.servers
+  FOR EACH STATEMENT EXECUTE FUNCTION public.selfhost_server_created();
+
+-- Same as before, with the check first. The function runs as its owner, which RLS does not stop,
+-- so it checks by itself; the lock keeps two first-launch sign-ups from both creating a clan.
+CREATE OR REPLACE FUNCTION public.create_server_with_bosses(p_name text, p_game_id uuid, p_seed boolean DEFAULT true, p_guild_name text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+  v_server_id UUID;
+  v_user_id UUID;
+  v_count INTEGER;
+  v_guild_id UUID;
+  v_guild_count INTEGER;
+BEGIN
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('public.create_server_with_bosses'));
+  IF NOT public.can_create_server() THEN
+    RAISE EXCEPTION 'Creating a new clan is closed on this site.'
+      USING ERRCODE = '42501', HINT = 'server_creation_closed';
+  END IF;
+
+  INSERT INTO public.servers (name, owner_id, game_id, game, trial_ends_at)
+  VALUES (p_name, v_user_id, p_game_id,
+    (SELECT slug FROM public.games WHERE id = p_game_id),
+    now() + INTERVAL '7 days')
+  RETURNING id INTO v_server_id;
+
+  INSERT INTO public.server_members (server_id, user_id, role)
+  VALUES (v_server_id, v_user_id, 'owner');
+
+  IF p_guild_name IS NOT NULL AND p_guild_name != '' THEN
+    INSERT INTO public.guilds (name, server_id)
+    VALUES (p_guild_name, v_server_id);
+  END IF;
+
+  IF p_seed THEN
+    INSERT INTO public.bosses (server_id, template_id, name, spawn_type, respawn_hours, schedule, is_enabled, is_custom, boss_points, points)
+    SELECT v_server_id, bt.id, bt.name, bt.spawn_type, bt.respawn_hours, bt.schedule, true, false, COALESCE(bt.points, 1), COALESCE(bt.points, 1)
+    FROM public.boss_templates bt
+    WHERE bt.game_id = p_game_id OR p_game_id IS NULL;
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+
+    INSERT INTO public.activities (server_id, template_id, name, schedule_type, schedule, duration_minutes, points_per_participant, party_size, is_enabled, is_custom)
+    SELECT v_server_id, at.id, at.name, at.schedule_type, at.schedule, at.duration_minutes, at.points_per_participant, at.party_size, true, false
+    FROM public.activity_templates at
+    WHERE at.game_id = p_game_id OR p_game_id IS NULL;
+  END IF;
+
+  SELECT COUNT(*) INTO v_guild_count FROM public.guilds WHERE server_id = v_server_id;
+  IF v_guild_count = 1 THEN
+    SELECT id INTO v_guild_id FROM public.guilds WHERE server_id = v_server_id LIMIT 1;
+
+    INSERT INTO public.boss_guilds (boss_id, guild_id, sort_order, mode)
+    SELECT b.id, v_guild_id, 1, 'rotation'
+    FROM public.bosses b WHERE b.server_id = v_server_id;
+
+    INSERT INTO public.activity_guilds (activity_id, guild_id, sort_order, mode)
+    SELECT a.id, v_guild_id, 1, 'rotation'
+    FROM public.activities a WHERE a.server_id = v_server_id;
+  END IF;
+
+  -- Mark all bosses as alive (initial spawn)
+  PERFORM public.bulk_mark_bosses_alive(v_server_id);
+
+  RETURN v_server_id;
+END;
+$function$;
 
 
+-- ════ supabase/migrations/20261211000000_selfhost_server_secrets.sql ════
 
+-- public.servers could be read by anyone, even signed out: the policy "Anyone can read servers"
+-- lets every row through and Supabase grants SELECT on every column to anon and authenticated.
+-- That included the officer invite code, so any player could read it and join as an officer, as
+-- well as the guest-view key, the Discord webhook and the PayPal subscription id.
+--
+-- Now anon and authenticated read only the plain columns. The secrets go through functions that
+-- check who asks: the invite code to the clan owner (get_server_invite_code), the guest-view key to
+-- the owner and officers (get_server_viewer_key, already there). The self-hosted site has no
+-- Discord, so the guest view no longer gets the webhook either.
+--
+-- Clans made by create_server_with_bosses had no invite code at all (the site showed the first 8
+-- characters of the id instead, which did not work): every clan gets a code now, new ones by default.
 
+REVOKE SELECT ON public.servers FROM anon, authenticated;
+GRANT SELECT (id, name, owner_id, created_at, timezone, notification_prefix, viewer_can_edit,
+  viewer_can_mark_died, game_id, deleted_at, game, trial_ends_at, subscription_ends_at)
+  ON public.servers TO anon, authenticated;
 
+ALTER TABLE public.servers
+  ALTER COLUMN invite_code SET DEFAULT upper(substring(replace(gen_random_uuid()::text, '-', '') from 1 for 8));
+UPDATE public.servers
+  SET invite_code = upper(substring(replace(gen_random_uuid()::text, '-', '') from 1 for 8))
+  WHERE invite_code IS NULL OR invite_code = '';
 
+-- The invite code, for the clan owner (and site admins).
+CREATE OR REPLACE FUNCTION public.get_server_invite_code(s_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_code text;
+BEGIN
+  IF NOT (public.is_admin() OR EXISTS (
+    SELECT 1 FROM public.server_members m
+    WHERE m.server_id = s_id AND m.user_id = auth.uid() AND m.role = 'owner'
+  )) THEN
+    RAISE EXCEPTION 'Only the clan owner can see the invite code' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.invite_code INTO v_code FROM public.servers s WHERE s.id = s_id;
+  RETURN v_code;
+END;
+$$;
 
+REVOKE ALL ON FUNCTION public.get_server_invite_code(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_server_invite_code(uuid) TO authenticated;
 
+-- Join as an officer by invite code: signed-in users only, live clans only, any letter case.
+CREATE OR REPLACE FUNCTION public.join_server_by_invite(invite text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  srv servers%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN jsonb_build_object('error', 'Not authenticated');
+  END IF;
+  SELECT * INTO srv FROM servers
+  WHERE upper(invite_code) = upper(btrim(invite)) AND deleted_at IS NULL
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('error', 'Invalid invite code');
+  END IF;
+  -- Check not already a member
+  IF EXISTS (SELECT 1 FROM server_members WHERE server_id = srv.id AND user_id = auth.uid()) THEN
+    RETURN jsonb_build_object('error', 'Already a member of this server');
+  END IF;
+  -- Add as moderator
+  INSERT INTO server_members (server_id, user_id, role) VALUES (srv.id, auth.uid(), 'moderator');
+  RETURN jsonb_build_object('id', srv.id, 'name', srv.name, 'role', 'moderator');
+END;
+$function$;
 
+REVOKE ALL ON FUNCTION public.join_server_by_invite(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.join_server_by_invite(text) TO authenticated;
 
+-- Same shape as before; the webhook column stays for the site's code but is always empty.
+CREATE OR REPLACE FUNCTION public.get_server_by_viewer_key(v_key text)
+ RETURNS TABLE(id uuid, name text, viewer_can_edit boolean, viewer_can_mark_died boolean, discord_webhook_url text, timezone text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+  RETURN QUERY
+    SELECT s.id, s.name, s.viewer_can_edit, s.viewer_can_mark_died, NULL::text, s.timezone
+    FROM public.servers s
+    WHERE s.viewer_key = v_key::uuid
+      AND s.deleted_at IS NULL;
+END;
+$function$;
 
+-- Joining by invite code failed with "there is no unique or exclusion constraint matching the ON
+-- CONFLICT specification": the trigger that gives a new officer a permissions row upserts on
+-- (server_id, user_id), and the schema lacked that key. Keep the newest of any duplicates, add it.
+DELETE FROM public.moderator_permissions a
+  USING public.moderator_permissions b
+  WHERE a.server_id = b.server_id AND a.user_id = b.user_id
+    AND (a.created_at, a.id) < (b.created_at, b.id);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.moderator_permissions'::regclass
+      AND conname = 'moderator_permissions_server_id_user_id_key'
+  ) THEN
+    ALTER TABLE public.moderator_permissions
+      ADD CONSTRAINT moderator_permissions_server_id_user_id_key UNIQUE (server_id, user_id);
+  END IF;
+END;
+$$;
 
+-- ════ supabase/migrations/20261212000000_checkin_custom_code.sql ════
 
+-- An officer may choose the check-in code (for example a word to announce in game) instead of a
+-- random one. open_checkin and open_activity_checkin take it as p_code: 4 to 12 Latin letters or
+-- digits, in any case, spaces and dashes ignored (the same way checkin_with_code reads what players
+-- type). Empty or NULL gives a random 6-character code as before. A code that another open check-in
+-- is using is refused, so a code always points at one kill or activity.
 
+-- The code for a check-in that is about to open: the chosen one, checked, or a random unused one.
+-- Called by the two functions below (which run as their owner); not callable by users.
+CREATE OR REPLACE FUNCTION public.checkin_pick_code(p_code TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+VOLATILE
+SET search_path TO ''
+AS $$
+DECLARE
+  v_alphabet CONSTANT TEXT := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- no 0/O, 1/I
+  v_code     TEXT := upper(regexp_replace(COALESCE(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  i          INTEGER;
+BEGIN
+  IF btrim(COALESCE(p_code, '')) <> '' THEN
+    IF p_code ~ '[^A-Za-z0-9 -]' OR length(v_code) NOT BETWEEN 4 AND 12 THEN
+      RAISE EXCEPTION 'The code must be 4 to 12 Latin letters or digits.'
+        USING ERRCODE = '22023', HINT = 'checkin_code_format';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM public.checkin_sessions cs
+      WHERE cs.code = v_code AND cs.closed_at IS NULL AND cs.expires_at > now()
+    ) THEN
+      RAISE EXCEPTION 'This code is already used by another open check-in. Choose another one.'
+        USING ERRCODE = '23505', HINT = 'checkin_code_taken';
+    END IF;
+    RETURN v_code;
+  END IF;
 
+  LOOP
+    v_code := '';
+    FOR i IN 1..6 LOOP
+      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::INTEGER, 1);
+    END LOOP;
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.checkin_sessions cs
+      WHERE cs.code = v_code AND cs.closed_at IS NULL AND cs.expires_at > now()
+    );
+  END LOOP;
+  RETURN v_code;
+END;
+$$;
 
+REVOKE ALL ON FUNCTION public.checkin_pick_code(TEXT) FROM PUBLIC, anon, authenticated;
 
+DROP FUNCTION IF EXISTS public.open_checkin(uuid, integer, boolean);
+CREATE OR REPLACE FUNCTION public.open_checkin(p_death_record_id uuid, p_minutes integer DEFAULT 10,
+  p_require_screenshot boolean DEFAULT false, p_code text DEFAULT NULL)
+ RETURNS TABLE(session_id uuid, code text, expires_at timestamp with time zone, require_screenshot boolean)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_server_id UUID;
+  v_code      TEXT;
+  v_minutes   INTEGER := LEAST(GREATEST(COALESCE(p_minutes, 10), 1), 120);
+  v_require   BOOLEAN := COALESCE(p_require_screenshot, false);
+  v_id        UUID;
+  v_expires   TIMESTAMPTZ;
+BEGIN
+  SELECT dr.server_id INTO v_server_id FROM public.death_records dr WHERE dr.id = p_death_record_id;
+  PERFORM public.assert_server_staff(v_server_id);
 
+  -- one open window per kill: close any earlier one (its code is free again)
+  UPDATE public.checkin_sessions cs SET closed_at = now()
+  WHERE cs.death_record_id = p_death_record_id AND cs.closed_at IS NULL;
 
+  v_code := public.checkin_pick_code(p_code);
 
+  v_expires := now() + make_interval(mins => v_minutes);
+  INSERT INTO public.checkin_sessions (server_id, death_record_id, code, expires_at, created_by, require_screenshot)
+  VALUES (v_server_id, p_death_record_id, v_code, v_expires, auth.uid(), v_require)
+  RETURNING id INTO v_id;
 
+  RETURN QUERY SELECT v_id, v_code, v_expires, v_require;
+END;
+$function$;
 
+REVOKE ALL ON FUNCTION public.open_checkin(uuid, integer, boolean, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.open_checkin(uuid, integer, boolean, text) TO authenticated;
 
+DROP FUNCTION IF EXISTS public.open_activity_checkin(uuid, integer, boolean);
+CREATE OR REPLACE FUNCTION public.open_activity_checkin(p_activity_instance_id uuid, p_minutes integer DEFAULT 5,
+  p_require_screenshot boolean DEFAULT false, p_code text DEFAULT NULL)
+ RETURNS TABLE(session_id uuid, code text, expires_at timestamp with time zone, require_screenshot boolean)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_server_id UUID := public.activity_instance_server(p_activity_instance_id);
+  v_code      TEXT;
+  v_minutes   INTEGER := LEAST(GREATEST(COALESCE(p_minutes, 5), 1), 120);
+  v_require   BOOLEAN := COALESCE(p_require_screenshot, false);
+  v_id        UUID;
+  v_expires   TIMESTAMPTZ;
+BEGIN
+  PERFORM public.assert_server_staff(v_server_id);
 
+  UPDATE public.checkin_sessions cs SET closed_at = now()
+  WHERE cs.activity_instance_id = p_activity_instance_id AND cs.closed_at IS NULL;
 
+  v_code := public.checkin_pick_code(p_code);
+
+  v_expires := now() + make_interval(mins => v_minutes);
+  INSERT INTO public.checkin_sessions (server_id, activity_instance_id, code, expires_at, created_by, require_screenshot)
+  VALUES (v_server_id, p_activity_instance_id, v_code, v_expires, auth.uid(), v_require)
+  RETURNING id INTO v_id;
+
+  RETURN QUERY SELECT v_id, v_code, v_expires, v_require;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.open_activity_checkin(uuid, integer, boolean, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.open_activity_checkin(uuid, integer, boolean, text) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ════ supabase/migrations/20261213000000_checkin_open_list.sql ════
+
+-- Players could not see that a check-in was open: the code is announced in game, and the site
+-- showed nothing on the boss. get_open_checkins tells a player which kills and activities of their
+-- clan have a check-in open right now, until when, whether a screenshot is needed and whether they
+-- are on that attendance already. It never returns the code itself.
+--
+-- Only users with a claimed character on that server get the list (the same character
+-- checkin_with_code would mark); everyone else gets an empty one.
+
+CREATE OR REPLACE FUNCTION public.get_open_checkins(p_server_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_uid    UUID := auth.uid();
+  v_member UUID;
+BEGIN
+  IF v_uid IS NOT NULL THEN
+    SELECT m.id INTO v_member
+    FROM public.members m
+    WHERE m.server_id = p_server_id AND m.user_id = v_uid
+    ORDER BY m.is_active DESC NULLS LAST, m.created_at
+    LIMIT 1;
+  END IF;
+
+  IF v_member IS NULL THEN
+    RETURN jsonb_build_object('linked', false, 'server_time', now(), 'items', '[]'::jsonb);
+  END IF;
+
+  RETURN jsonb_build_object('linked', true, 'server_time', now(), 'items', COALESCE((
+    SELECT jsonb_agg(x.item ORDER BY x.expires_at)
+    FROM (
+      SELECT cs.expires_at, jsonb_build_object(
+        'kind', 'boss',
+        'target_id', cs.death_record_id,
+        'boss_id', dr.boss_id,
+        'activity_id', NULL,
+        'name', b.name,
+        'expires_at', cs.expires_at,
+        'require_screenshot', cs.require_screenshot,
+        'checked_in', EXISTS (
+          SELECT 1 FROM public.attendance_records ar
+          WHERE ar.death_record_id = cs.death_record_id AND ar.member_id = v_member)
+      ) AS item
+      FROM public.checkin_sessions cs
+      JOIN public.death_records dr ON dr.id = cs.death_record_id
+      JOIN public.bosses b ON b.id = dr.boss_id
+      WHERE cs.server_id = p_server_id AND cs.closed_at IS NULL AND cs.expires_at > now()
+      UNION ALL
+      SELECT cs.expires_at, jsonb_build_object(
+        'kind', 'activity',
+        'target_id', cs.activity_instance_id,
+        'boss_id', NULL,
+        'activity_id', ai.activity_id,
+        'name', a.name,
+        'expires_at', cs.expires_at,
+        'require_screenshot', cs.require_screenshot,
+        'checked_in', EXISTS (
+          SELECT 1 FROM public.activity_attendance aa
+          WHERE aa.activity_instance_id = cs.activity_instance_id AND aa.member_id = v_member AND aa.present)
+      ) AS item
+      FROM public.checkin_sessions cs
+      JOIN public.activity_instances ai ON ai.id = cs.activity_instance_id
+      JOIN public.activities a ON a.id = ai.activity_id
+      WHERE cs.server_id = p_server_id AND cs.closed_at IS NULL AND cs.expires_at > now()
+    ) x
+  ), '[]'::jsonb));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_open_checkins(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_open_checkins(uuid) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ════ supabase/migrations/20261214000000_checkin_target.sql ════
+
+-- With two check-ins open at once (two bosses, or a boss and a siege) a player enters the code on
+-- the card of the boss they were at. checkin_with_code takes that kill or activity run as p_target:
+-- a code that belongs to another open check-in is refused with status 'other_target' (and the name
+-- of the boss or activity it is for) instead of putting the player on the other attendance.
+-- Without p_target (the «Check in» page) it works as before.
+
+DROP FUNCTION IF EXISTS public.checkin_with_code(text, text);
+
+CREATE OR REPLACE FUNCTION public.checkin_with_code(p_code text, p_screenshot text DEFAULT NULL::text, p_target uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_uid      UUID := auth.uid();
+  v_code     TEXT := upper(regexp_replace(COALESCE(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_shot     TEXT := NULLIF(btrim(COALESCE(p_screenshot, '')), '');
+  v_session  RECORD;
+  v_member   RECORD;
+  v_existing RECORD;
+  v_kind     TEXT;
+  v_name     TEXT;
+  v_when     TIMESTAMPTZ;
+  v_att_id   UUID;
+  v_mult     NUMERIC;
+  v_dkp      INTEGER;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Sign in required';
+  END IF;
+
+  IF (SELECT count(*) FROM public.checkin_failures f
+      WHERE f.user_id = v_uid AND f.created_at > now() - interval '10 minutes') >= 10 THEN
+    RETURN jsonb_build_object('status', 'too_many_tries');
+  END IF;
+
+  SELECT cs.id, cs.server_id, cs.death_record_id, cs.activity_instance_id, cs.require_screenshot INTO v_session
+  FROM public.checkin_sessions cs
+  WHERE cs.code = v_code AND cs.closed_at IS NULL AND cs.expires_at > now()
+  ORDER BY cs.created_at DESC LIMIT 1;
+
+  IF v_session.id IS NULL THEN
+    INSERT INTO public.checkin_failures (user_id) VALUES (v_uid);
+    RETURN jsonb_build_object('status', 'invalid_code');
+  END IF;
+
+  -- entered on one boss's (or activity's) card, the code must be that one's
+  IF p_target IS NOT NULL
+     AND p_target IS DISTINCT FROM COALESCE(v_session.death_record_id, v_session.activity_instance_id) THEN
+    RETURN jsonb_build_object('status', 'other_target', 'boss', COALESCE(
+      (SELECT b.name FROM public.death_records dr JOIN public.bosses b ON b.id = dr.boss_id
+       WHERE dr.id = v_session.death_record_id),
+      (SELECT a.name FROM public.activity_instances ai JOIN public.activities a ON a.id = ai.activity_id
+       WHERE ai.id = v_session.activity_instance_id)));
+  END IF;
+
+  -- the caller's claimed character on that server (active ones first)
+  SELECT m.id, m.name INTO v_member
+  FROM public.members m
+  WHERE m.server_id = v_session.server_id AND m.user_id = v_uid
+  ORDER BY m.is_active DESC NULLS LAST, m.created_at
+  LIMIT 1;
+
+  IF v_member.id IS NULL THEN
+    RETURN jsonb_build_object('status', 'not_linked');
+  END IF;
+
+  -- the screenshot must be the caller's own upload in the check-in bucket
+  IF v_shot IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM storage.objects o
+    WHERE o.bucket_id = 'checkin-screenshots' AND o.name = v_shot
+      AND (storage.foldername(o.name))[1] = v_uid::TEXT
+  ) THEN
+    RETURN jsonb_build_object('status', 'bad_screenshot');
+  END IF;
+
+  IF v_session.activity_instance_id IS NOT NULL THEN
+    -- ── activity ──
+    v_kind := 'activity';
+    SELECT a.name, ai.start_time INTO v_name, v_when
+    FROM public.activity_instances ai JOIN public.activities a ON a.id = ai.activity_id
+    WHERE ai.id = v_session.activity_instance_id;
+
+    SELECT aa.id, aa.present, aa.checkin_screenshot INTO v_existing
+    FROM public.activity_attendance aa
+    WHERE aa.activity_instance_id = v_session.activity_instance_id AND aa.member_id = v_member.id;
+
+    IF v_existing.id IS NOT NULL AND v_existing.present THEN
+      IF v_shot IS NOT NULL AND v_existing.checkin_screenshot IS NULL THEN
+        UPDATE public.activity_attendance SET checkin_screenshot = v_shot WHERE id = v_existing.id;
+      END IF;
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    IF v_session.require_screenshot AND v_shot IS NULL THEN
+      RETURN jsonb_build_object('status', 'screenshot_required', 'kind', v_kind, 'boss', v_name);
+    END IF;
+
+    IF v_existing.id IS NOT NULL THEN
+      UPDATE public.activity_attendance
+      SET present = true, checkin_session_id = v_session.id, checkin_screenshot = v_shot
+      WHERE id = v_existing.id
+      RETURNING id, points_multiplier INTO v_att_id, v_mult;
+    ELSE
+      INSERT INTO public.activity_attendance (activity_instance_id, member_id, present, checkin_session_id, checkin_screenshot)
+      VALUES (v_session.activity_instance_id, v_member.id, true, v_session.id, v_shot)
+      ON CONFLICT (activity_instance_id, member_id) DO NOTHING
+      RETURNING id, points_multiplier INTO v_att_id, v_mult;
+    END IF;
+
+    IF v_att_id IS NULL THEN
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    -- DKP comes from trg_activity_attendance_dkp; report the member's total for this activity
+    SELECT NULLIF(sum(dt.amount), 0)::INTEGER INTO v_dkp FROM public.dkp_transactions dt
+    WHERE dt.reference_id = v_session.activity_instance_id AND dt.reference_type = 'activity_instance'
+      AND dt.member_id = v_member.id;
+
+    INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, details, server_id)
+    VALUES (v_uid, 'attendance_checkin', 'activity', v_session.activity_instance_id::TEXT,
+            jsonb_build_object('member_name', v_member.name, 'activity_name', v_name, 'death_time', v_when,
+                               'multiplier', v_mult, 'screenshot', v_shot IS NOT NULL),
+            v_session.server_id);
+  ELSE
+    -- ── boss kill ──
+    v_kind := 'boss';
+    SELECT b.name, dr.death_time INTO v_name, v_when
+    FROM public.death_records dr JOIN public.bosses b ON b.id = dr.boss_id
+    WHERE dr.id = v_session.death_record_id;
+
+    SELECT ar.id, ar.checkin_screenshot INTO v_existing
+    FROM public.attendance_records ar
+    WHERE ar.death_record_id = v_session.death_record_id AND ar.member_id = v_member.id;
+
+    IF v_existing.id IS NOT NULL THEN
+      -- already marked (e.g. by an officer): keep the screenshot as proof if there was none
+      IF v_shot IS NOT NULL AND v_existing.checkin_screenshot IS NULL THEN
+        UPDATE public.attendance_records SET checkin_screenshot = v_shot WHERE id = v_existing.id;
+      END IF;
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    IF v_session.require_screenshot AND v_shot IS NULL THEN
+      RETURN jsonb_build_object('status', 'screenshot_required', 'kind', v_kind, 'boss', v_name);
+    END IF;
+
+    INSERT INTO public.attendance_records (death_record_id, member_id, server_id, checkin_session_id, checkin_screenshot)
+    VALUES (v_session.death_record_id, v_member.id, v_session.server_id, v_session.id, v_shot)
+    ON CONFLICT (death_record_id, member_id) DO NOTHING
+    RETURNING id, points_multiplier INTO v_att_id, v_mult;
+
+    IF v_att_id IS NULL THEN
+      RETURN jsonb_build_object('status', 'already', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when);
+    END IF;
+
+    -- DKP for this kill (idempotent: only members without an earn_kill row get one)
+    PERFORM public.award_dkp_on_kill(v_session.death_record_id);
+    SELECT dt.amount INTO v_dkp FROM public.dkp_transactions dt
+    WHERE dt.reference_id = v_session.death_record_id AND dt.reference_type = 'death_record'
+      AND dt.member_id = v_member.id AND dt.type = 'earn_kill'
+    LIMIT 1;
+
+    INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, details, server_id)
+    VALUES (v_uid, 'attendance_checkin', 'attendance', v_session.death_record_id::TEXT,
+            jsonb_build_object('member_name', v_member.name, 'boss_name', v_name, 'death_time', v_when,
+                               'multiplier', v_mult, 'screenshot', v_shot IS NOT NULL),
+            v_session.server_id);
+  END IF;
+
+  RETURN jsonb_build_object('status', 'ok', 'kind', v_kind, 'boss', v_name, 'member', v_member.name, 'death_time', v_when,
+                            'multiplier', v_mult, 'dkp', v_dkp);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.checkin_with_code(text, text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.checkin_with_code(text, text, uuid) TO authenticated;
+
+-- ════ supabase/migrations/20261215000000_characters_parties.sql ════
+-- Characters and constant parties.
+--
+-- 1. A member's character: main class with its level and up to 3 subclasses with theirs
+--    (members.class, members.level, members.subclasses). A player sets the character linked to
+--    their own account; the clan's owner and officers set anyone's. set_member_character is the
+--    only writer, and it checks both.
+-- 2. Constant parties (static_parties) get a leader (static_parties.leader_id), at most 12 members,
+--    and permission checks: add_member_to_party and remove_member_from_party had none, so any
+--    signed-in user could move anyone. Now only the clan's owner and officers change parties.
+
+ALTER TABLE public.members
+  ADD COLUMN IF NOT EXISTS level smallint,
+  ADD COLUMN IF NOT EXISTS subclasses jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS character_updated_at timestamptz;
+
+DO $$ BEGIN
+  ALTER TABLE public.members ADD CONSTRAINT members_level_check
+    CHECK (level IS NULL OR level BETWEEN 1 AND 99);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  ALTER TABLE public.members ADD CONSTRAINT members_subclasses_check
+    CHECK (CASE WHEN jsonb_typeof(subclasses) = 'array' THEN jsonb_array_length(subclasses) <= 3 ELSE false END);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+ALTER TABLE public.static_parties
+  ADD COLUMN IF NOT EXISTS leader_id uuid REFERENCES public.members(id) ON DELETE SET NULL;
+
+-- ── Character ───────────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION public.set_member_character(p_member_id uuid, p_class text, p_level integer, p_subclasses jsonb DEFAULT '[]'::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_server UUID;
+  v_user   UUID;
+  v_class  TEXT := NULLIF(btrim(COALESCE(p_class, '')), '');
+  v_subs   JSONB := '[]'::jsonb;
+  v_item   JSONB;
+  v_sub    TEXT;
+  v_raw    TEXT;
+  v_lvl    INTEGER;
+BEGIN
+  SELECT m.server_id, m.user_id INTO v_server, v_user FROM public.members m WHERE m.id = p_member_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Member not found';
+  END IF;
+  -- The player edits their own character; anyone else's needs the clan's owner or an officer
+  IF auth.uid() IS NULL OR v_user IS DISTINCT FROM auth.uid() THEN
+    PERFORM public.assert_server_staff(v_server);
+  END IF;
+
+  IF v_class IS NOT NULL AND length(v_class) > 40 THEN
+    RAISE EXCEPTION 'Class name is too long' USING HINT = 'character_class';
+  END IF;
+  IF p_level IS NOT NULL AND (p_level < 1 OR p_level > 99) THEN
+    RAISE EXCEPTION 'Level must be from 1 to 99' USING HINT = 'character_level';
+  END IF;
+
+  p_subclasses := COALESCE(p_subclasses, '[]'::jsonb);
+  IF jsonb_typeof(p_subclasses) <> 'array' THEN
+    RAISE EXCEPTION 'Subclasses must be a list' USING HINT = 'character_subclasses';
+  END IF;
+  FOR v_item IN SELECT e.value FROM jsonb_array_elements(p_subclasses) e LOOP
+    v_sub := NULLIF(btrim(COALESCE(v_item->>'class', '')), '');
+    CONTINUE WHEN v_sub IS NULL;
+    IF length(v_sub) > 40 THEN
+      RAISE EXCEPTION 'Class name is too long' USING HINT = 'character_class';
+    END IF;
+    v_raw := NULLIF(btrim(COALESCE(v_item->>'level', '')), '');
+    IF v_raw IS NOT NULL AND v_raw !~ '^[0-9]{1,3}$' THEN
+      RAISE EXCEPTION 'Level must be from 1 to 99' USING HINT = 'character_level';
+    END IF;
+    v_lvl := v_raw::integer;
+    IF v_lvl IS NOT NULL AND (v_lvl < 1 OR v_lvl > 99) THEN
+      RAISE EXCEPTION 'Level must be from 1 to 99' USING HINT = 'character_level';
+    END IF;
+    v_subs := v_subs || jsonb_build_array(jsonb_build_object('class', v_sub, 'level', v_lvl));
+  END LOOP;
+  IF jsonb_array_length(v_subs) > 3 THEN
+    RAISE EXCEPTION 'At most 3 subclasses' USING HINT = 'character_subclasses';
+  END IF;
+
+  UPDATE public.members
+     SET class = v_class, level = p_level, subclasses = v_subs, character_updated_at = now()
+   WHERE id = p_member_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.set_member_character(uuid, text, integer, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_member_character(uuid, text, integer, jsonb) TO authenticated;
+
+-- ── Constant parties ────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION public.add_member_to_party(p_party_id uuid, p_member_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_server UUID;
+  v_old    UUID;
+  v_count  INTEGER;
+BEGIN
+  -- Lock the party so two officers adding at once cannot pass 12 together
+  SELECT sp.server_id INTO v_server FROM public.static_parties sp WHERE sp.id = p_party_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Party not found';
+  END IF;
+  PERFORM public.assert_server_staff(v_server);
+  IF NOT EXISTS (SELECT 1 FROM public.members m WHERE m.id = p_member_id AND m.server_id = v_server) THEN
+    RAISE EXCEPTION 'Member not found';
+  END IF;
+
+  SELECT spm.party_id INTO v_old FROM public.static_party_members spm WHERE spm.member_id = p_member_id;
+  IF v_old = p_party_id THEN
+    RETURN;
+  END IF;
+  SELECT count(*) INTO v_count FROM public.static_party_members spm WHERE spm.party_id = p_party_id;
+  IF v_count >= 12 THEN
+    RAISE EXCEPTION 'The party is full: 12 members at most' USING HINT = 'party_full';
+  END IF;
+
+  -- A member is in one party at a time: moving leaves the old one (and its lead)
+  IF v_old IS NOT NULL THEN
+    DELETE FROM public.static_party_members WHERE member_id = p_member_id;
+    UPDATE public.static_parties SET leader_id = NULL WHERE id = v_old AND leader_id = p_member_id;
+  END IF;
+  INSERT INTO public.static_party_members (party_id, member_id) VALUES (p_party_id, p_member_id);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.remove_member_from_party(p_member_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_party  UUID;
+  v_server UUID;
+BEGIN
+  SELECT spm.party_id, sp.server_id INTO v_party, v_server
+    FROM public.static_party_members spm
+    JOIN public.static_parties sp ON sp.id = spm.party_id
+   WHERE spm.member_id = p_member_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  PERFORM public.assert_server_staff(v_server);
+  DELETE FROM public.static_party_members WHERE member_id = p_member_id;
+  UPDATE public.static_parties SET leader_id = NULL WHERE id = v_party AND leader_id = p_member_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.set_party_leader(p_party_id uuid, p_member_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_server UUID;
+BEGIN
+  SELECT sp.server_id INTO v_server FROM public.static_parties sp WHERE sp.id = p_party_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Party not found';
+  END IF;
+  PERFORM public.assert_server_staff(v_server);
+  IF p_member_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.static_party_members spm WHERE spm.party_id = p_party_id AND spm.member_id = p_member_id
+  ) THEN
+    RAISE EXCEPTION 'The leader must be in the party' USING HINT = 'party_leader_not_member';
+  END IF;
+  UPDATE public.static_parties SET leader_id = p_member_id WHERE id = p_party_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rename_static_party(p_party_id uuid, p_name text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_server UUID;
+  v_name   TEXT := btrim(COALESCE(p_name, ''));
+BEGIN
+  SELECT sp.server_id INTO v_server FROM public.static_parties sp WHERE sp.id = p_party_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Party not found';
+  END IF;
+  PERFORM public.assert_server_staff(v_server);
+  IF v_name = '' OR length(v_name) > 40 THEN
+    RAISE EXCEPTION 'Party name must be 1 to 40 characters' USING HINT = 'party_name';
+  END IF;
+  BEGIN
+    UPDATE public.static_parties SET name = v_name WHERE id = p_party_id;
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'A party with this name already exists' USING HINT = 'party_name_taken';
+  END;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.add_member_to_party(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.add_member_to_party(uuid, uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.remove_member_from_party(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.remove_member_from_party(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.set_party_leader(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_party_leader(uuid, uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.rename_static_party(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rename_static_party(uuid, text) TO authenticated;
+
+-- ════ supabase/migrations/20261216000000_party_multiplier.sql ════
+-- The points multiplier follows the constant party: a player put into a party goes from
+-- ×0.5 (solo) to ×1 (constant party), a player taken out of every party goes from ×1 to ×0.5.
+-- Any other multiplier an officer set by hand (×2, ×0.75, ...) is left alone.
+--
+-- One trigger covers every way a party changes: add_member_to_party (also when it moves a player
+-- from another party), remove_member_from_party and delete_static_party. It is deferred to the
+-- end of the transaction and looks at where the player is then, so a move between parties does
+-- not flip the multiplier to ×0.5 and back. Each change goes to the audit log like a change made
+-- on the Members page, with the reason. As before, the multiplier is kept on each attendance
+-- record when the player is marked, so past kills keep the points they had.
+
+CREATE OR REPLACE FUNCTION public.sync_party_multiplier()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_member_id UUID;
+  v_member RECORD;
+  v_party TEXT;
+  v_in_party BOOLEAN;
+  v_new NUMERIC;
+BEGIN
+  IF TG_OP = 'DELETE' THEN v_member_id := OLD.member_id; ELSE v_member_id := NEW.member_id; END IF;
+
+  SELECT m.server_id, m.name, m.points_multiplier INTO v_member
+  FROM public.members m WHERE m.id = v_member_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN NULL; END IF;  -- the member itself was deleted
+
+  SELECT sp.name INTO v_party
+  FROM public.static_party_members spm JOIN public.static_parties sp ON sp.id = spm.party_id
+  WHERE spm.member_id = v_member_id LIMIT 1;
+  v_in_party := FOUND;
+
+  IF v_in_party AND v_member.points_multiplier = 0.5 THEN
+    v_new := 1;
+  ELSIF NOT v_in_party AND v_member.points_multiplier = 1 THEN
+    v_new := 0.5;
+  ELSE
+    RETURN NULL;
+  END IF;
+
+  UPDATE public.members SET points_multiplier = v_new WHERE id = v_member_id;
+  INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, details, server_id)
+  VALUES (auth.uid(), 'member_multiplier_change', 'member', v_member_id::TEXT,
+          jsonb_build_object('member_name', v_member.name, 'old', v_member.points_multiplier, 'new', v_new,
+                             'reason', CASE WHEN v_in_party THEN 'party_join' ELSE 'party_leave' END,
+                             'party_name', v_party),
+          v_member.server_id);
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_party_multiplier() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_party_multiplier ON public.static_party_members;
+CREATE CONSTRAINT TRIGGER trg_party_multiplier
+  AFTER INSERT OR DELETE ON public.static_party_members
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION public.sync_party_multiplier();
+
+-- ════ supabase/migrations/20261217000000_new_member_solo.sql ════
+-- A new member starts solo: points multiplier ×0.5 until the clan leader or an officer puts them
+-- into a constant party (that turns it into ×1, see 20261216000000_party_multiplier.sql) or sets
+-- another value on the Members page. Members that already exist keep their multiplier.
+--
+-- Every way a member is created leaves the multiplier to the column default: the officer adding
+-- one or many on the Members page, a player's request, viewer_upsert_member. A member created by
+-- someone who is not the clan leader or an officer gets ×0.5 whatever they send (it was ×1).
+
+ALTER TABLE public.members ALTER COLUMN points_multiplier SET DEFAULT 0.5;
+
+CREATE OR REPLACE FUNCTION public.guard_points_multiplier()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR auth.role() = 'service_role' THEN RETURN NEW; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.server_members sm
+    WHERE sm.server_id = NEW.server_id AND sm.user_id = auth.uid() AND sm.role IN ('owner', 'moderator')
+  ) THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.points_multiplier := 0.5;
+  ELSIF NEW.points_multiplier IS DISTINCT FROM OLD.points_multiplier THEN
+    RAISE EXCEPTION 'Only server staff can change the points multiplier';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- ════ supabase/migrations/20261218000000_leader_password_reset.sql ════
+-- The self-hosted site sends no email, so a player who forgot their password cannot reset it by
+-- link. Instead the clan owner resets it on the server settings page (Members tab): the site gets
+-- a temporary password, shows it to the owner once, and the owner passes it on to the player.
+--
+-- reset_member_password sets the temporary password, signs the player out everywhere (their
+-- sessions and refresh tokens go; a token already issued keeps working until it expires, at most
+-- an hour) and marks the account with temp_password in user_metadata, so after signing in with it
+-- the site asks the player to choose their own password (that clears the mark). Each reset goes
+-- to the audit log as member_password_reset.
+--
+-- Only the clan owner can do it, only for accounts of their own clan, and not for themselves (they
+-- change theirs from the account menu), another owner or a site admin.
+
+CREATE OR REPLACE FUNCTION public.reset_member_password(p_server_id uuid, p_user_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  -- No 0/o, 1/l/i: the password is read off a screen and retyped.
+  v_alphabet constant text := 'abcdefghjkmnpqrstuvwxyz23456789';
+  v_bytes bytea := extensions.gen_random_bytes(10);
+  v_password text := '';
+  v_email text;
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.server_members m
+    WHERE m.server_id = p_server_id AND m.user_id = auth.uid() AND m.role = 'owner'
+  ) THEN
+    RAISE EXCEPTION 'Only the clan owner can reset passwords' USING ERRCODE = '42501';
+  END IF;
+  IF p_user_id = auth.uid() THEN
+    RAISE EXCEPTION 'Change your own password from the account menu' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.server_members m
+    WHERE m.server_id = p_server_id AND m.user_id = p_user_id AND m.role <> 'owner'
+  ) OR EXISTS (
+    SELECT 1 FROM public.user_roles r WHERE r.user_id = p_user_id AND r.role = 'admin'
+  ) THEN
+    RAISE EXCEPTION 'This account is not a member of your clan' USING ERRCODE = '42501';
+  END IF;
+
+  FOR i IN 0 .. length(v_bytes) - 1 LOOP
+    v_password := v_password || substr(v_alphabet, get_byte(v_bytes, i) % length(v_alphabet) + 1, 1);
+  END LOOP;
+
+  UPDATE auth.users
+  SET encrypted_password = extensions.crypt(v_password, extensions.gen_salt('bf', 10)),
+      raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || '{"temp_password": true}'::jsonb,
+      updated_at = now()
+  WHERE id = p_user_id
+  RETURNING email INTO v_email;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Account not found';
+  END IF;
+
+  DELETE FROM auth.refresh_tokens WHERE user_id = p_user_id::text;
+  DELETE FROM auth.sessions WHERE user_id = p_user_id;
+
+  INSERT INTO public.admin_audit_log (actor_id, action, target_type, target_id, server_id, details)
+  VALUES (auth.uid(), 'member_password_reset', 'user', p_user_id::text, p_server_id,
+          jsonb_build_object('email', v_email));
+
+  RETURN v_password;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.reset_member_password(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reset_member_password(uuid, uuid) TO authenticated;
+
+-- ════ supabase/migrations/20261219000000_member_avatars.sql ════
+-- (the bucket and its storage.objects policies are in storage.sql)
+-- Member avatars: a picture on the profile, in the member list and next to the account menu.
+--
+-- The site squares and shrinks the picture to 256×256 before uploading it into the public bucket
+-- member-avatars as <server id>/<member id>/<random>.webp|jpg, then sets members.avatar_path with
+-- set_member_avatar and deletes the previous file. The player uploads and removes their own
+-- avatar; the clan owner and officers can do it for anyone in their clan (to take down a picture
+-- that does not belong there). Anyone may view avatars: the bucket is public, like the profile.
+
+ALTER TABLE public.members ADD COLUMN IF NOT EXISTS avatar_path text;
+
+-- Whether the signed-in user may upload or delete this file in member-avatars: the path must be
+-- <server id>/<member id>/<file>.webp|jpg|png for a member of that server who is the user
+-- themselves, or the user must be the clan's owner or an officer (or a site admin).
+CREATE OR REPLACE FUNCTION public.can_edit_member_avatar(p_name text)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_parts text[] := string_to_array(p_name, '/');
+  v_uuid constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+  v_server uuid;
+  v_user uuid;
+BEGIN
+  IF auth.uid() IS NULL OR coalesce(array_length(v_parts, 1), 0) <> 3
+     OR v_parts[1] !~ v_uuid OR v_parts[2] !~ v_uuid
+     OR v_parts[3] !~ '^[0-9a-z-]{1,64}\.(webp|jpg|png)$' THEN
+    RETURN false;
+  END IF;
+  SELECT m.server_id, m.user_id INTO v_server, v_user
+  FROM public.members m
+  WHERE m.id = v_parts[2]::uuid AND m.server_id = v_parts[1]::uuid;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  RETURN v_user = auth.uid()
+    OR public.is_admin()
+    OR EXISTS (
+      SELECT 1 FROM public.server_members sm
+      WHERE sm.server_id = v_server AND sm.user_id = auth.uid() AND sm.role IN ('owner', 'moderator')
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.can_edit_member_avatar(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_edit_member_avatar(text) TO authenticated;
+
+-- Set (an uploaded file of this member) or clear (p_path NULL) a member's avatar.
+CREATE OR REPLACE FUNCTION public.set_member_avatar(p_member_id uuid, p_path text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_server uuid;
+  v_user uuid;
+BEGIN
+  SELECT m.server_id, m.user_id INTO v_server, v_user FROM public.members m WHERE m.id = p_member_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Member not found';
+  END IF;
+  -- The player sets their own avatar; anyone else's needs the clan's owner or an officer
+  IF auth.uid() IS NULL OR v_user IS DISTINCT FROM auth.uid() THEN
+    PERFORM public.assert_server_staff(v_server);
+  END IF;
+  IF p_path IS NOT NULL AND NOT (
+    split_part(p_path, '/', 1) = v_server::text
+    AND split_part(p_path, '/', 2) = p_member_id::text
+    AND EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'member-avatars' AND o.name = p_path)
+  ) THEN
+    RAISE EXCEPTION 'Avatar file not found';
+  END IF;
+  UPDATE public.members SET avatar_path = p_path WHERE id = p_member_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_member_avatar(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_member_avatar(uuid, text) TO authenticated;
+
+-- ════ supabase/migrations/20261220000000_member_contacts.sql ════
+-- Prime time and Telegram on the member profile: on which days and hours the player plays (in the
+-- clan's time zone), a short note, and their Telegram username for getting in touch.
+--
+-- Kept apart from public.members, which anyone can read (guests, the public /m/ profile): a
+-- Telegram username is for the clan only. member_contacts is readable by members of the same clan
+-- (and site admins) and written only through set_member_contact: the player fills in their own,
+-- the clan owner and officers anyone's. When the character passes to another account (unlinked,
+-- claimed by someone else), the previous player's contacts are removed.
+--
+-- prime_time is a list of up to 3 ranges: {"days": [1..7, Monday = 1], "from": "HH:MM", "to": "HH:MM"};
+-- "to" earlier than "from" means past midnight.
+
+CREATE TABLE IF NOT EXISTS public.member_contacts (
+  member_id uuid PRIMARY KEY REFERENCES public.members(id) ON DELETE CASCADE,
+  server_id uuid NOT NULL,
+  prime_time jsonb NOT NULL DEFAULT '[]'::jsonb,
+  prime_note text,
+  telegram text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.member_contacts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.member_contacts FROM anon, authenticated;
+GRANT SELECT ON public.member_contacts TO authenticated;
+
+DROP POLICY IF EXISTS "Clan members read member contacts" ON public.member_contacts;
+CREATE POLICY "Clan members read member contacts" ON public.member_contacts FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.server_members sm
+      WHERE sm.server_id = member_contacts.server_id AND sm.user_id = (SELECT auth.uid())
+    )
+    OR public.is_admin()
+  );
+
+CREATE OR REPLACE FUNCTION public.set_member_contact(p_member_id uuid, p_prime_time jsonb, p_prime_note text, p_telegram text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_time constant text := '^([01][0-9]|2[0-3]):[0-5][0-9]$';
+  v_server uuid;
+  v_user uuid;
+  v_slots jsonb := '[]'::jsonb;
+  v_item jsonb;
+  v_days jsonb;
+  v_from text;
+  v_to text;
+  v_note text := nullif(btrim(coalesce(p_prime_note, '')), '');
+  v_tg text := nullif(btrim(coalesce(p_telegram, '')), '');
+BEGIN
+  SELECT m.server_id, m.user_id INTO v_server, v_user FROM public.members m WHERE m.id = p_member_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Member not found';
+  END IF;
+  -- The player fills in their own; anyone else's needs the clan's owner or an officer
+  IF auth.uid() IS NULL OR v_user IS DISTINCT FROM auth.uid() THEN
+    PERFORM public.assert_server_staff(v_server);
+  END IF;
+
+  p_prime_time := coalesce(p_prime_time, '[]'::jsonb);
+  IF jsonb_typeof(p_prime_time) <> 'array' OR jsonb_array_length(p_prime_time) > 3 THEN
+    RAISE EXCEPTION 'Up to 3 time ranges';
+  END IF;
+  FOR v_item IN SELECT e.value FROM jsonb_array_elements(p_prime_time) e LOOP
+    IF jsonb_typeof(v_item) <> 'object' OR jsonb_typeof(v_item->'days') IS DISTINCT FROM 'array'
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_item->'days') d WHERE d.value::text !~ '^[1-7]$') THEN
+      RAISE EXCEPTION 'Invalid days of the week';
+    END IF;
+    SELECT coalesce(jsonb_agg(x.d ORDER BY x.d), '[]'::jsonb) INTO v_days
+    FROM (SELECT DISTINCT d.value::text::int AS d FROM jsonb_array_elements(v_item->'days') d) x;
+    CONTINUE WHEN jsonb_array_length(v_days) = 0; -- a range with no day chosen is left out
+    v_from := v_item->>'from';
+    v_to := v_item->>'to';
+    IF v_from IS NULL OR v_to IS NULL OR v_from !~ v_time OR v_to !~ v_time THEN
+      RAISE EXCEPTION 'Time must be HH:MM';
+    END IF;
+    IF v_from = v_to THEN
+      RAISE EXCEPTION 'The start and end time are the same';
+    END IF;
+    v_slots := v_slots || jsonb_build_array(jsonb_build_object('days', v_days, 'from', v_from, 'to', v_to));
+  END LOOP;
+
+  IF v_note IS NOT NULL AND length(v_note) > 120 THEN
+    RAISE EXCEPTION 'The note is too long (up to 120 characters)';
+  END IF;
+
+  IF v_tg IS NOT NULL THEN
+    -- @name, name or a t.me link
+    v_tg := regexp_replace(v_tg, '^(https?://)?(www\.)?(t\.me|telegram\.me)/', '', 'i');
+    v_tg := regexp_replace(v_tg, '^@', '');
+    IF v_tg !~ '^[A-Za-z][A-Za-z0-9_]{3,31}$' THEN
+      RAISE EXCEPTION 'Invalid Telegram username';
+    END IF;
+  END IF;
+
+  IF jsonb_array_length(v_slots) = 0 AND v_note IS NULL AND v_tg IS NULL THEN
+    DELETE FROM public.member_contacts WHERE member_id = p_member_id;
+  ELSE
+    INSERT INTO public.member_contacts (member_id, server_id, prime_time, prime_note, telegram, updated_at)
+    VALUES (p_member_id, v_server, v_slots, v_note, v_tg, now())
+    ON CONFLICT (member_id) DO UPDATE
+      SET prime_time = excluded.prime_time, prime_note = excluded.prime_note,
+          telegram = excluded.telegram, updated_at = excluded.updated_at;
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_member_contact(uuid, jsonb, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_member_contact(uuid, jsonb, text, text) TO authenticated;
+
+-- The character passed to another account: the previous player's contacts go with them.
+CREATE OR REPLACE FUNCTION public.clear_member_contact_on_relink()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  IF OLD.user_id IS NOT NULL AND NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+    DELETE FROM public.member_contacts WHERE member_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_member_contact_relink ON public.members;
+CREATE TRIGGER trg_member_contact_relink AFTER UPDATE OF user_id ON public.members
+  FOR EACH ROW EXECUTE FUNCTION public.clear_member_contact_on_relink();
+
+NOTIFY pgrst, 'reload schema';

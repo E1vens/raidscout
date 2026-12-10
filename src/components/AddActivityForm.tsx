@@ -1,6 +1,8 @@
 import { useState, useRef } from "react";
 import { Loader2, Plus, Save, X, Image } from "lucide-react";
-import { localSlotToUtc, type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { slotFromForm, firstFormSlot, type FormSlot } from "@/lib/scheduleRepeat";
+import { SlotRepeatSelect } from "./SlotRepeatSelect";
 import { toUtcTime } from "@/lib/activityCalculator";
 import { createActivityTemplate, uploadActivityImage, createCustomActivity } from "@/lib/supabase";
 
@@ -22,9 +24,11 @@ interface Props {
   hideSubmitButton?: boolean;
   /** Ref to the form element for external submission */
   formRef?: React.RefObject<HTMLFormElement | null>;
+  /** Tells the parent when a submit is in progress, so its own submit button can wait too */
+  onSavingChange?: (saving: boolean) => void;
 }
 
-export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreated, onCancel, onCreatedWithId, hideSubmitButton, formRef: externalFormRef }: Props) {
+export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreated, onCancel, onCreatedWithId, hideSubmitButton, formRef: externalFormRef, onSavingChange }: Props) {
   const internalFormRef = useRef<HTMLFormElement>(null);
   const formRef = externalFormRef || internalFormRef;
   const isServerMode = !!serverId;
@@ -46,15 +50,19 @@ export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreate
   const [pointsPerParticipant, setPointsPerParticipant] = useState(1);
   const [category, setCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [scheduleSlots, setScheduleSlots] = useState<ScheduleSlot[]>([]);
+  const [scheduleSlots, setScheduleSlots] = useState<FormSlot[]>([]);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // A double click (or Enter and a click) must not create it twice: the state above changes too
+  // late to stop the second submit, the ref does not.
+  const savingRef = useRef(false);
+  const setBusy = (busy: boolean) => { savingRef.current = busy; setSaving(busy); onSavingChange?.(busy); };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    setSaving(true);
+    if (!name.trim() || savingRef.current) return;
+    setBusy(true);
     try {
       let imageUrl: string | undefined;
       if (imageFile) {
@@ -63,7 +71,7 @@ export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreate
       }
       if (isServerMode && serverId) {
         const sched = scheduleType === "fixed_schedule" && scheduleSlots.length > 0
-          ? scheduleSlots.map(s => localSlotToUtc(s.day, s.time, tz))
+          ? scheduleSlots.map(s => slotFromForm(s, tz))
           : (scheduleType === "fixed_hours" || scheduleType === "one_time")
             ? { time: `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, start_date: startDate, utc_start: toUtcTime(startDate, `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, tz) }
             : null;
@@ -86,7 +94,7 @@ export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreate
         name: name.trim(),
         schedule_type: scheduleType,
         schedule: scheduleType === "fixed_schedule" && scheduleSlots.length > 0
-          ? scheduleSlots.map(s => localSlotToUtc(s.day, s.time, tz))
+          ? scheduleSlots.map(s => slotFromForm(s, tz))
           : (scheduleType === "fixed_hours" || scheduleType === "one_time")
             ? { time: `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, start_date: startDate, utc_start: toUtcTime(startDate, `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, tz) }
             : undefined,
@@ -102,7 +110,7 @@ export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreate
     } catch (err: any) {
       console.error("Activity creation failed:", err?.message || err?.code || err);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
@@ -119,11 +127,16 @@ export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreate
         </div>
         <div>
           <label className="block text-xs text-[#71717a] mb-0.5">{tr("Schedule Type")}</label>
-          <select value={scheduleType} onChange={e => { setScheduleType(e.target.value); setScheduleSlots([]); }} className="w-full px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
+          <select value={scheduleType} onChange={e => {
+            const v = e.target.value;
+            setScheduleType(v);
+            setScheduleSlots(v === "fixed_schedule" ? [firstFormSlot(startDate, `${String(startHours).padStart(2, "0")}:${String(startMinutes).padStart(2, "0")}`)] : []);
+          }} className="w-full px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
             <option value="fixed_hours">{tr("Fixed Hours")}</option>
             <option value="fixed_schedule">{tr("Fixed Schedule")}</option>
             <option value="one_time">{tr("One Time")}</option>
           </select>
+          {scheduleType === "fixed_hours" && <p className="mt-1 text-[11px] text-[#71717a]">{tr("Interval: N hours after the previous time. For the same day and time every week or every 2 weeks, choose «Fixed Schedule».")}</p>}
         </div>
         {(scheduleType === "fixed_hours" || scheduleType === "one_time") && (
           <>
@@ -178,6 +191,11 @@ export function AddActivityForm({ gameId, gameSlug, serverId, timezone, onCreate
                     updated[i] = { ...updated[i], time: e.target.value };
                     setScheduleSlots(updated);
                   }} className="w-28 px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
+                  <SlotRepeatSelect slot={slot} tz={tz} onChange={next => {
+                    const updated = [...scheduleSlots];
+                    updated[i] = next;
+                    setScheduleSlots(updated);
+                  }} className="min-w-0 flex-1 px-2 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
                   <button onClick={() => setScheduleSlots(scheduleSlots.filter((_, j) => j !== i))} className="text-[#71717a] hover:text-[#f87171] transition"><X className="w-3 h-3" /></button>
                 </div>
               ))}

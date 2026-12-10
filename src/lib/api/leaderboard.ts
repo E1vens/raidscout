@@ -175,7 +175,7 @@ export async function fetchMemberKills(
   // 2. Fallback: direct query
   let query = supabase
     .from("attendance_records")
-    .select("death_record_id, death_records!inner(death_time, boss_id, owner_guild_id, bosses!inner(name, boss_points, image_url))")
+    .select("death_record_id, points_multiplier, death_records!inner(death_time, boss_id, owner_guild_id, bosses!inner(name, boss_points, image_url))")
     .eq("member_id", memberId)
     .order("created_at", { ascending: false });
 
@@ -274,7 +274,7 @@ export async function fetchMemberKills(
       boss_name: row.death_records.bosses.name,
       killed_at: row.death_records.death_time,
       death_record_id: row.death_record_id,
-      points: basePts * mult,
+      points: basePts * mult * (row.points_multiplier ?? 1),
       image_url: row.death_records.bosses.image_url || null,
       guild_name: ownerGuildId ? guildNameMap.get(ownerGuildId) || null : null,
     };
@@ -293,7 +293,7 @@ export async function fetchMemberActivityHistory(
 
   let query = supabase
     .from("activity_attendance")
-    .select("activity_instance_id, activity_instances!inner(end_time, activity_id, activities!inner(name, points_per_participant))")
+    .select("activity_instance_id, points_multiplier, activity_instances!inner(end_time, activity_id, activities!inner(name, points_per_participant))")
     .eq("member_id", memberId)
     .eq("present", true)
     .order("created_at", { ascending: false });
@@ -308,7 +308,7 @@ export async function fetchMemberActivityHistory(
     activity_name: row.activity_instances.activities.name,
     attended_at: row.activity_instances.end_time,
     activity_instance_id: row.activity_instance_id,
-    points: row.activity_instances.activities.points_per_participant ?? 1,
+    points: (row.activity_instances.activities.points_per_participant ?? 1) * (row.points_multiplier ?? 1),
   }));
 }
 

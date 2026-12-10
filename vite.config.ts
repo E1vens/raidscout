@@ -1,8 +1,9 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
+import fs from "fs";
 
 // Date-based version: YYYY.MM.DD.HHMM (auto-generated on each build)
 const now = new Date();
@@ -13,18 +14,57 @@ const buildVersion = [
   String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0"),
 ].join(".");
 
-export default defineConfig({
+// The site's name (VITE_SITE_NAME, default RaidScout) for the browser tab, the installed app and
+// the link previews; the app itself reads it in src/lib/selfHosted.ts.
+const siteNameFor = (mode: string) => loadEnv(mode, process.cwd(), "VITE_").VITE_SITE_NAME || "RaidScout";
+
+// A site with its own name carries no RaidScout branding: index.html loses RaidScout's title,
+// description and link-preview tags (they point at raidscout.com), and the build drops RaidScout's
+// sitemap and notes for AI crawlers.
+function siteNameHtml(siteName: string): Plugin {
+  const esc = siteName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  const own = siteName !== "RaidScout";
+  let outDir = "";
+  let isBuild = false;
+  return {
+    name: "site-name-html",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+      isBuild = config.command === "build";
+    },
+    transformIndexHtml: (html) =>
+      !own
+        ? html
+        : html
+            .replace(/^[ \t]*<meta (?:name="description"|property="og:[^"]+"|name="twitter:[^"]+") content="[^"]*" \/>\r?\n/gm, "")
+            .replace(/^[ \t]*<!-- (?:Open Graph|Twitter) defaults -->\r?\n/gm, "")
+            .replace(/(<meta name="apple-mobile-web-app-title" content=")RaidScout(")/, `$1${esc}$2`)
+            .replace(/<title>[^<]*<\/title>/, `<title>${esc}</title>\n    <meta property="og:site_name" content="${esc}" />\n    <meta property="og:title" content="${esc}" />`),
+    closeBundle() {
+      if (!own || !isBuild) return;
+      for (const file of ["llms.txt", "llms-full.txt", "sitemap.xml"]) fs.rmSync(path.join(outDir, file), { force: true });
+      fs.writeFileSync(path.join(outDir, "robots.txt"), "User-agent: *\nAllow: /\nDisallow: /admin\n");
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
   define: {
     APP_VERSION: JSON.stringify(buildVersion),
   },
   plugins: [
     react(),
     tailwindcss(),
+    siteNameHtml(siteNameFor(mode)),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["logo.png"],
+      includeAssets: ["logo.png", "emblem.png", "emblem-favicon.png", "apple-touch-icon.png"],
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // A self-hosted API can answer under the site's own domain (selfhost/server/Caddyfile):
+        // pages opened there, such as an email link or a sign-in callback, must reach the API
+        // instead of getting the app's index.html.
+        navigateFallbackDenylist: [/^\/(rest|auth|storage|realtime|functions)\/v1\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
@@ -54,8 +94,8 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: "RaidScout",
-        short_name: "RaidScout",
+        name: siteNameFor(mode),
+        short_name: siteNameFor(mode),
         description: "Guild management for MMO communities — boss timers, DKP auctions, Discord integration, and analytics",
         theme_color: "#0f172a",
         background_color: "#0f172a",
@@ -64,8 +104,8 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         icons: [
-          { src: "/logo.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "/logo.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
         ],
       },
     }),
@@ -76,4 +116,4 @@ export default defineConfig({
       "shared": path.resolve(__dirname, "./shared"),
     },
   },
-});
+}));

@@ -35,7 +35,7 @@ export function ResetPasswordForm() {
             <Lock className="w-6 h-6 text-[#fafafa]" />
           </div>
           <h1 className="text-2xl font-bold text-[#fafafa]">{tr("Set New Password")}</h1>
-          <p className="text-slate-400 text-sm mt-1">{tr("Choose a new password for your RaidScout account.")}</p>
+          <p className="text-slate-400 text-sm mt-1">{tr("Choose a new password for your account.")}</p>
         </div>
 
         {success ? (

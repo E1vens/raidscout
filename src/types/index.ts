@@ -5,6 +5,10 @@ export interface ScheduleSlot {
   day: number;
   /** "HH:MM" in 24h format, local timezone */
   time: string;
+  /** Repeat every N weeks (2 = every other week); missing or 1 = every week */
+  every_weeks?: number;
+  /** ISO time of one run of a slot that skips weeks: fixes which weeks are "on" */
+  anchor?: string;
 }
 
 export interface Boss {
@@ -58,6 +62,13 @@ export interface Member {
   combat_power?: number | null;
   class?: string | null;
   is_active?: boolean;
+  /** Share of each kill's points and DKP: 1 for a constant party, 0.5 for solo players, ... */
+  points_multiplier?: number;
+  /** Main class level and up to 3 subclasses (self-hosted «My character») */
+  level?: number | null;
+  subclasses?: { class: string; level: number | null }[] | null;
+  /** Avatar file in the member-avatars bucket (self-hosted), see memberAvatarUrl */
+  avatar_path?: string | null;
   created_at: string;
 }
 

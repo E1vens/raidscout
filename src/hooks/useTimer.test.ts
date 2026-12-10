@@ -50,6 +50,21 @@ describe("useTimer", () => {
     expect(result.current.isPast).toBe(true);
   });
 
+  it("shows days once a day or more remains", () => {
+    const target = new Date("2025-06-03T15:04:05Z"); // 2d 3h 4m 5s from now
+    const { result } = renderHook(() => useTimer(target));
+
+    expect(result.current.display).toBe("2d 03:04:05");
+    expect(result.current.hours).toBe("51");
+  });
+
+  it("drops the days when less than a day remains", () => {
+    const target = new Date("2025-06-02T11:59:59Z"); // 23h 59m 59s from now
+    const { result } = renderHook(() => useTimer(target));
+
+    expect(result.current.display).toBe("23:59:59");
+  });
+
   it("returns zero display when target is in the past", () => {
     const target = new Date("2025-06-01T11:00:00Z"); // 1h ago
     const { result } = renderHook(() => useTimer(target));

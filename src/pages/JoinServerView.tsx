@@ -13,6 +13,8 @@ export function JoinServerView() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
+  // The site's clans, listed right away; the search box only appears when there are many.
+  const [clanCount, setClanCount] = useState(0);
   const [searching, setSearching] = useState(false);
   const [myClaims, setMyClaims] = useState<ClaimRequest[]>([]);
   const [claimsLoading, setClaimsLoading] = useState(true);
@@ -41,6 +43,16 @@ export function JoinServerView() {
     })();
   }, [user]);
 
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await supabase.from("servers").select("id, name, game_id").is("deleted_at", null).order("created_at").limit(200);
+        setSearchResults(data ?? []);
+        setClanCount(data?.length ?? 0);
+      } catch {}
+    })();
+  }, []);
+
   // Load user's existing claims
   useEffect(() => {
     if (!user) return;
@@ -60,6 +72,7 @@ export function JoinServerView() {
         .from("servers")
         .select("id, name, game_id")
         .ilike("name", `%${searchQuery.trim()}%`)
+        .is("deleted_at", null)
         .limit(10);
       if (searchErr) throw searchErr;
       setSearchResults(data ?? []);
@@ -144,8 +157,8 @@ export function JoinServerView() {
       {/* Search */}
       <div className="bg-[#0d0d11] border border-[#1e1e2a] rounded-xl p-5 space-y-4">
         <h3 className="text-sm font-semibold text-[#fafafa] flex items-center gap-2">
-          <Search className="w-4 h-4 text-[#52525b]" />{tr("Find your server")}</h3>
-        <div className="flex gap-2">
+          <Search className="w-4 h-4 text-[#52525b]" />{clanCount > 6 ? tr("Find your server") : tr("Your clan")}</h3>
+        {clanCount > 6 && <div className="flex gap-2">
           <input
             type="text"
             placeholder={tr("Search server name...")}
@@ -161,7 +174,7 @@ export function JoinServerView() {
           >
             {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : tr("Search")}
           </button>
-        </div>
+        </div>}
 
         {/* Search results */}
         {searchResults.length > 0 && (

@@ -25,7 +25,14 @@ export function formatAuditDetails(entry: any, timeZone: string = "UTC"): string
     case "attendance_copy": return tr("Copied {copied} attendees from {from_boss}{v1} → {to_boss}{v2}{v3}", { copied: d.copied ?? 0, from_boss: d.from_boss || "?", v1: d.from_time ? ` (${d.from_time})` : "", to_boss: d.to_boss || "?", v2: d.to_time ? ` (${d.to_time})` : "", v3: d.skipped ? tr(" ({skipped} skipped)", { skipped: d.skipped }) : "" });
     case "attendance_add": return tr("{member_name} attended {boss_name}{v1}", { member_name: d.member_name || "?", boss_name: d.boss_name || "?", v1: d.death_time ? ` (${fmtTime(d.death_time)})` : "" });
     case "attendance_remove": return tr("{member_name} removed from {boss_name}{v1}", { member_name: d.member_name || "?", boss_name: d.boss_name || "?", v1: d.death_time ? ` (${fmtTime(d.death_time)})` : "" });
-    case "attendance_checkin": return tr("{member_name} checked in to {boss_name} by code{v1}", { member_name: d.member_name || "?", boss_name: d.boss_name || "?", v1: d.death_time ? ` (${fmtTime(d.death_time)})` : "" });
+    case "member_multiplier_change": {
+      const text = tr("{member_name}: points multiplier ×{old} → ×{new}", { member_name: d.member_name || "?", old: d.old != null ? Number(d.old) : "?", new: d.new != null ? Number(d.new) : "?" });
+      // set by the constant party (sync_party_multiplier), not by hand
+      if (d.reason === "party_join") return `${text} · ${tr("joined {party}", { party: d.party_name || "?" })}`;
+      if (d.reason === "party_leave") return `${text} · ${tr("left the constant party")}`;
+      return text;
+    }
+    case "attendance_checkin": return tr("{member_name} checked in to {boss_name} by code{v1}", { member_name: d.member_name || "?", boss_name: d.boss_name || d.activity_name || "?", v1: d.death_time ? ` (${fmtTime(d.death_time)})` : "" });
     case "member_cp_add": case "member_cp_update": return `${d.player_name || "?"}: ${d.old_cp != null ? Number(d.old_cp).toLocaleString() : "—"} → ${d.new_cp != null ? Number(d.new_cp).toLocaleString() : "?"}${d.discord_username ? ` · Discord: ${d.discord_username}` : ""}${d.date ? ` · ${new Date(d.date).toLocaleDateString(LOCALE, { month: "short", day: "numeric" })}` : ""}`;
     case "member_cp_delete": return tr("Deleted CP update for {player_name}", { player_name: d.player_name || "?" });
     case "member_cp_reminder": return tr("CP update reminder sent to Discord");
@@ -33,6 +40,7 @@ export function formatAuditDetails(entry: any, timeZone: string = "UTC"): string
     case "member_remove": return d.member_name || tr("Member removed");
     case "member_claim_accept": return tr("Claim accepted: {requested_name}{v1}", { requested_name: d.requested_name || "?", v1: d.user_email ? ` (${d.user_email})` : "" });
     case "member_unlink": return tr("Unlinked from user: {member_name}", { member_name: d.member_name || "?" });
+    case "member_password_reset": return tr("Temporary password issued for {email}", { email: d.email || "?" });
     case "member_claim_decline": return tr("Claim declined: {requested_name}{v1}{v2}", { requested_name: d.requested_name || "?", v1: d.user_email ? ` (${d.user_email})` : "", v2: d.reason ? ` — ${d.reason}` : "" });
     case "member_class_set": return tr("{member_name}: class set to {class}", { member_name: d.member_name || "?", class: d.class || tr("none") });
     case "member_active_toggle": return tr("{member_name} marked {v1}", { member_name: d.member_name || "?", v1: d.is_active ? tr("active") : tr("inactive") });

@@ -1,4 +1,5 @@
 import { useMemo, useState, useCallback, useEffect } from "react";
+import { SELF_HOSTED } from "@/lib/selfHosted";
 import { useQuery } from "@tanstack/react-query";
 import { useServer } from "@/contexts/ServerContext";
 import { useDeathRecords } from "@/hooks/useDeathRecords";
@@ -61,7 +62,7 @@ export function useOnboardingProgress() {
       return data ?? [];
     },
     staleTime: 60_000,
-    enabled: !!serverId,
+    enabled: !!serverId && !SELF_HOSTED,
   });
   const discordLinked = (discordConfigs?.length ?? 0) > 0;
   const hasMembers = (members?.length ?? 0) > 0;
@@ -80,7 +81,8 @@ export function useOnboardingProgress() {
     setDkpExplored(true);
   }, [serverId]);
 
-  const items: OnboardingItem[] = useMemo(() => [
+  // A self-hosted site has no Discord: no bot step, and kills are marked on the site.
+  const items: OnboardingItem[] = useMemo(() => ([
     {
       id: "members",
       label: tr("Add raid members"),
@@ -96,7 +98,13 @@ export function useOnboardingProgress() {
       cta: { label: tr("Setup Discord"), href: "/server-settings?tab=integrations" },
       videoUrl: "https://youtu.be/na_iii6gSwY",
     },
-    {
+    SELF_HOSTED ? {
+      id: "firstkill",
+      label: tr("Record first boss kill"),
+      description: tr("Mark a boss as killed on the Bosses / Activities page to start tracking spawns."),
+      done: hasKills,
+      cta: { label: tr("Open Bosses"), href: "/" },
+    } : {
       id: "firstkill",
       label: tr("Record first boss kill"),
       description: tr("Use !killed BossName in Discord to start tracking spawns."),
@@ -111,7 +119,7 @@ export function useOnboardingProgress() {
       cta: { label: tr("Open DKP"), href: "/dkp" },
       videoUrl: "https://youtu.be/cjAEQ6Icbm0",
     },
-  ], [hasMembers, discordLinked, hasKills, dkpExplored]);
+  ] as OnboardingItem[]).filter(i => !(SELF_HOSTED && i.id === "discord")), [hasMembers, discordLinked, hasKills, dkpExplored]);
 
   const completed = items.filter(i => i.done).length;
   const total = items.length;

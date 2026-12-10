@@ -10,7 +10,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { useServerId, useServer, useHasPermission } from "@/contexts/ServerContext";
 import { useServerTimezone } from "@/hooks/useServerTimezone";
 import { useUserTimezone } from "@/hooks/useUserTimezone";
-import { fetchMemberKills, fetchMemberActivityHistory, type MemberBossKill, type MemberActivityAttendance, isSupabaseConfigured, fetchGuilds, adjustMemberPoints, fetchPointAdjustments, fetchPointRules, resetGuildPoints, supabase } from "@/lib/supabase";
+import { fetchMemberKills, fetchMemberActivityHistory, type MemberBossKill, type MemberActivityAttendance, isSupabaseConfigured, fetchGuilds, adjustMemberPoints, fetchPointAdjustments, fetchPointRules, resetGuildPoints, supabase, uniqueChannelName } from "@/lib/supabase";
 import { useAttendance } from "@/hooks/useAttendance";
 import { useMembers } from "@/hooks/useMembers";
 import type { Guild, LeaderboardSnapshot, PointAdjustment } from "@/types";
@@ -328,7 +328,7 @@ function LeaderboardViewContent() {
     if (!configured || !serverId) return;
 
     const channel = supabase
-      .channel(`leaderboard-live-${serverId}`)
+      .channel(uniqueChannelName(`leaderboard-live-${serverId}`))
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "death_records", filter: `server_id=eq.${serverId}` },
@@ -558,13 +558,15 @@ function LeaderboardViewContent() {
       // Fetch attendance records for these deaths, filtered to guild members
       const { data: attRecords } = await supabase
         .from("attendance_records")
-        .select("death_record_id,member_id")
+        .select("death_record_id,member_id,points_multiplier")
         .in("death_record_id", deathIds)
         .in("member_id", memberIds);
 
-      // Build per-death attendance
+      // Build per-death attendance, with each player's multiplier when marked (party 1, solo 0.5, ...)
       const deathAttendees = new Map<string, Set<string>>();
+      const attMult = new Map<string, number>();
       for (const att of (attRecords || [])) {
+        attMult.set(`${att.death_record_id}|${att.member_id}`, Number((att as any).points_multiplier ?? 1));
         if (!deathAttendees.has(att.death_record_id)) deathAttendees.set(att.death_record_id, new Set());
         deathAttendees.get(att.death_record_id)!.add(att.member_id);
       }
@@ -580,7 +582,7 @@ function LeaderboardViewContent() {
         const basePts = getBossPoints(death?.boss_id);
         const mult = getMultiplier(death?.death_time);
         for (const mid of memberSet) {
-          memberTotals.set(mid, (memberTotals.get(mid) || 0) + basePts * mult);
+          memberTotals.set(mid, (memberTotals.get(mid) || 0) + basePts * mult * (attMult.get(`${deathId}|${mid}`) ?? 1));
         }
       }
 
@@ -592,7 +594,7 @@ function LeaderboardViewContent() {
         const actTimeFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: serverTimezone, hour: "2-digit", minute: "2-digit" });
         const { data: actAtt } = await supabase
           .from("activity_attendance")
-          .select("activity_instance_id,member_id")
+          .select("activity_instance_id,member_id,points_multiplier")
           .in("member_id", memberIds)
           .eq("present", true);
 
@@ -620,8 +622,10 @@ function LeaderboardViewContent() {
 
             // Build activity attendance sets
             const activityAttendees = new Map<string, Set<string>>();
+            const actMult = new Map<string, number>();
             for (const att of actAtt) {
               if (!filteredIds.has(att.activity_instance_id)) continue;
+              actMult.set(`${att.activity_instance_id}|${att.member_id}`, Number((att as any).points_multiplier ?? 1));
               if (!activityAttendees.has(att.activity_instance_id)) {
                 activityAttendees.set(att.activity_instance_id, new Set());
               }
@@ -634,7 +638,7 @@ function LeaderboardViewContent() {
               const activity = activityMap.get(ai?.activity_id);
               const pts = activity?.points_per_participant ?? 1;
               for (const mid of memberSet) {
-                memberTotals.set(mid, (memberTotals.get(mid) || 0) + pts);
+                memberTotals.set(mid, (memberTotals.get(mid) || 0) + pts * (actMult.get(`${aiId}|${mid}`) ?? 1));
               }
             }
 
@@ -657,7 +661,7 @@ function LeaderboardViewContent() {
                 "—", // no salary
               ];
               sortedMembers.forEach(mid => {
-                row.push(attendees.has(mid) ? pts : "");
+                row.push(attendees.has(mid) ? pts * (actMult.get(`${ai.id}|${mid}`) ?? 1) : "");
               });
               activityRows.push(row);
             }
@@ -765,7 +769,7 @@ function LeaderboardViewContent() {
           ];
           sortedMembers.forEach(mid => {
             const effectivePts = getBossPoints(death.boss_id) * getMultiplier(death.death_time);
-            row.push(attendees.has(mid) ? effectivePts : "");
+            row.push(attendees.has(mid) ? effectivePts * (attMult.get(`${death.id}|${mid}`) ?? 1) : "");
           });
           dataRows.push(row);
         });

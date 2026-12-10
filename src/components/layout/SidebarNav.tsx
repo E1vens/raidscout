@@ -1,15 +1,16 @@
 import { SELF_HOSTED } from "@/lib/selfHosted";
+import { useCanCreateServer } from "@/hooks/useCanCreateServer";
 import { useState, useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Server, Plus, Crown, PanelLeft, Eye, Settings, CreditCard,
-  Swords, Calendar, Trophy, Users, BarChart3, Clock, Package, Coins,
+  Swords, Calendar, Trophy, Users, BarChart3, Clock, Package, Coins, UsersRound,
 } from "lucide-react";
 
 import { tr, trj } from "@/i18n";
 const NAV_GROUPS = [
   { label: tr("Operations"), abbr: tr("Ops"), items: [{ to: "/", icon: Swords, label: tr("Bosses / Activities"), end: true }, { to: "/schedule", icon: Calendar, label: tr("Schedule") }, { to: "/history", icon: Clock, label: tr("History") }] },
-  { label: tr("Management"), abbr: tr("Mgmt"), items: [{ to: "/leaderboard", icon: Trophy, label: tr("Leaderboard") }, { to: "/members", icon: Users, label: tr("Members") }] },
+  { label: tr("Management"), abbr: tr("Mgmt"), items: [{ to: "/leaderboard", icon: Trophy, label: tr("Leaderboard") }, { to: "/members", icon: Users, label: tr("Members") }, { to: "/parties", icon: UsersRound, label: tr("Constant Parties") }] },
   { label: tr("Assets"), abbr: tr("Asts"), items: [{ to: "/inventory", icon: Package, label: tr("Inventory") }, { to: "/dkp", icon: Coins, label: tr("DKP") }] },
   { label: tr("Insights"), abbr: tr("Ins"), items: [{ to: "/analytics", icon: BarChart3, label: tr("Analytics") }] },
 ].filter(g => g.items.length > 0);
@@ -35,6 +36,7 @@ export function SidebarNav({
   sidebarCollapsed, toggleSidebar,
 }: SidebarNavProps) {
   const serverNavRef = useRef<HTMLDivElement>(null);
+  const canCreate = useCanCreateServer();
 
   // Auto-scroll to selected server on mount/change
   useEffect(() => {
@@ -100,7 +102,7 @@ export function SidebarNav({
       );
     }
 
-    if (!isAdmin) {
+    if (!isAdmin && canCreate) {
       return (
         <button onClick={() => { setShowCreate(true); onNavClick?.(); }}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-xs font-medium bg-[#fafafa] text-[#09090b] hover:bg-[#e4e4e7] transition">
@@ -138,7 +140,7 @@ export function SidebarNav({
       <nav ref={serverNavRef} className="flex-1 overflow-y-auto py-2 px-2 space-y-3 scrollbar-thin">
         <div>
           {mode === "full" ? renderServerList() : renderCollapsedServerList()}
-          {!currentServer && !isAdmin && mode === "collapsed" && (
+          {!currentServer && !isAdmin && canCreate && mode === "collapsed" && (
             <div className="flex justify-center pb-1">
               <button onClick={() => setShowCreate(true)}
                 className="p-1 rounded-md text-[#71717a] hover:text-[#fafafa] hover:bg-[#18181b] transition">

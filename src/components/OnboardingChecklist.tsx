@@ -4,6 +4,7 @@ import { Check, ChevronRight, Copy, CheckCheck, PartyPopper, X } from "lucide-re
 import { useOnboardingProgress, type OnboardingItem } from "@/hooks/useOnboardingProgress";
 
 import { tr } from "@/i18n";
+import { SITE_NAME } from "@/lib/selfHosted";
 function ChecklistItem({
   item,
   index,
@@ -186,8 +187,8 @@ export default function OnboardingChecklist() {
                 {celebrating
                   ? tr("All set!")
                   : allDone
-                  ? tr("RaidScout Ready")
-                  : tr("Welcome to RaidScout")}
+                  ? tr("{site} Ready", { site: SITE_NAME })
+                  : tr("Welcome to {site}", { site: SITE_NAME })}
               </h3>
               <p className="text-[11px] text-[#71717a]">
                 {celebrating

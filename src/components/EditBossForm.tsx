@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Loader2, Plus, Save, X, Image } from "lucide-react";
-import { localSlotToUtc, utcSlotToLocal, type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { slotFromForm, slotToForm, firstFormSlot } from "@/lib/scheduleRepeat";
+import { SlotRepeatSelect } from "./SlotRepeatSelect";
 import { toUtcTime } from "@/lib/activityCalculator";
 import { updateBossTemplate, uploadBossImage, updateCustomBoss } from "@/lib/supabase";
 import { useUserTimezone } from "@/hooks/useUserTimezone";
@@ -44,7 +46,7 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
   // Convert stored UTC schedule → local for display in the form
   const [schedule, setSchedule] = useState<any>(() => {
     if (boss.schedule && Array.isArray(boss.schedule)) {
-      return boss.schedule.map((s: ScheduleSlot) => utcSlotToLocal(s.day, s.time, tz));
+      return boss.schedule.map((s: ScheduleSlot) => slotToForm(s, tz));
     }
     return boss.schedule ?? null;
   });
@@ -70,13 +72,15 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
   const nowMin = parseInt(new Date().toLocaleTimeString("en-GB", { timeZone: tz, minute: "2-digit", hour12: false }));
   const [imageUrl, setImageUrl] = useState<string | null>(boss.image_url ?? null);
   const [saving, setSaving] = useState(false);
+  const [respawnError, setRespawnError] = useState<string | null>(null);
 
   const handleSave = async () => {
+    if (spawnType === "fixed_hours" && !(Number(respawnHours) > 0)) { setRespawnError(tr("Set a respawn time longer than 0.")); return; }
     setSaving(true);
     try {
       let processedSchedule = schedule;
       if (spawnType === "fixed_schedule" && Array.isArray(schedule) && schedule.length > 0) {
-        processedSchedule = schedule.map((s: ScheduleSlot) => localSlotToUtc(s.day, s.time, tz));
+        processedSchedule = schedule.map((s: ScheduleSlot) => slotFromForm(s, tz));
       } else if (spawnType === "fixed_hours") {
         processedSchedule = {
           time: `${String(startHours).padStart(2, "0")}:${String(startMinutes).padStart(2, "0")}`,
@@ -141,10 +145,15 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
         </div>
         <div>
           <label className="block text-xs text-[#71717a] mb-0.5">{tr("Spawn Type")}</label>
-          <select value={spawnType} onChange={e => setSpawnType(e.target.value)} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
+          <select value={spawnType} onChange={e => {
+            const v = e.target.value;
+            setSpawnType(v);
+            if (v === "fixed_schedule" && !(Array.isArray(schedule) && schedule.length > 0)) setSchedule([firstFormSlot(startDate, `${String(startHours).padStart(2, "0")}:${String(startMinutes).padStart(2, "0")}`)]);
+          }} className="w-full px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
             <option value="fixed_hours">{tr("Fixed Hours")}</option>
             <option value="fixed_schedule">{tr("Fixed Schedule")}</option>
           </select>
+          {spawnType === "fixed_hours" && <p className="mt-1 text-[11px] text-[#71717a]">{tr("Interval: N hours after the previous time. For the same day and time every week or every 2 weeks, choose «Fixed Schedule».")}</p>}
         </div>
         {spawnType === "fixed_hours" && (
           <>
@@ -175,7 +184,7 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
                   onChange={e => {
                     const h = Number(e.target.value) || 0;
                     const m = respawnHours != null ? Math.round((respawnHours % 1) * 60) : 0;
-                    setRespawnHours(h + m / 60);
+                    setRespawnHours(h + m / 60); setRespawnError(null);
                   }}
                   className="w-20 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                   <option value="">{tr("h")}</option>
@@ -185,7 +194,7 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
                   onChange={e => {
                     const m = Number(e.target.value) || 0;
                     const h = respawnHours != null ? Math.floor(respawnHours) : 0;
-                    setRespawnHours(h + m / 60);
+                    setRespawnHours(h + m / 60); setRespawnError(null);
                   }}
                   className="w-16 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                   {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{trj("{m}m", { m })}</option>)}
@@ -195,6 +204,7 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
                 {respawnHours != null ? `${Math.floor(respawnHours)}h ${Math.round((respawnHours % 1) * 60)}m` : "—"}
               </span>
             </div>
+            {respawnError && <p className="mt-1 text-xs text-[#f87171]">{respawnError}</p>}
           </div>
           </>
         )}
@@ -216,6 +226,11 @@ export function EditBossForm({ boss, gameSlug, serverId, onSaved, onCancel }: Pr
                     updated[i] = { ...updated[i], time: e.target.value };
                     setSchedule(updated);
                   }} className="w-28 px-2.5 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
+                  <SlotRepeatSelect slot={slot} tz={tz} onChange={next => {
+                    const updated = [...(Array.isArray(schedule) ? schedule : [])];
+                    updated[i] = next;
+                    setSchedule(updated);
+                  }} className="min-w-0 flex-1 px-2 py-2 bg-[#09090b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
                   <button onClick={() => {
                     setSchedule((Array.isArray(schedule) ? schedule : []).filter((_, j) => j !== i));
                   }} className="text-[#71717a] hover:text-[#f87171] transition"><X className="w-3 h-3" /></button>

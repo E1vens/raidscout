@@ -1,6 +1,8 @@
 import { useState, useRef } from "react";
 import { Loader2, Plus, Save, X, Image } from "lucide-react";
-import { localSlotToUtc, type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { type ScheduleSlot } from "@/lib/scheduleTimezone";
+import { slotFromForm, firstFormSlot, type FormSlot } from "@/lib/scheduleRepeat";
+import { SlotRepeatSelect } from "./SlotRepeatSelect";
 import { toUtcTime } from "@/lib/activityCalculator";
 import { createBossTemplate, uploadBossImage, createCustomBoss } from "@/lib/supabase";
 import { useUserTimezone } from "@/hooks/useUserTimezone";
@@ -22,9 +24,11 @@ interface Props {
   hideSubmitButton?: boolean;
   /** Ref to the form element for external submission */
   formRef?: React.RefObject<HTMLFormElement | null>;
+  /** Tells the parent when a submit is in progress, so its own submit button can wait too */
+  onSavingChange?: (saving: boolean) => void;
 }
 
-export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, onCreatedWithId, hideSubmitButton, formRef: externalFormRef }: Props) {
+export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, onCreatedWithId, hideSubmitButton, formRef: externalFormRef, onSavingChange }: Props) {
   const internalFormRef = useRef<HTMLFormElement>(null);
   const formRef = externalFormRef || internalFormRef;
   const isServerMode = !!serverId;
@@ -47,15 +51,21 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
   const [category, setCategory] = useState("");
   const [customCategory, setCustomCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [scheduleSlots, setScheduleSlots] = useState<ScheduleSlot[]>([]);
+  const [scheduleSlots, setScheduleSlots] = useState<FormSlot[]>([]);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // A double click (or Enter and a click) must not create it twice: the state above changes too
+  // late to stop the second submit, the ref does not.
+  const savingRef = useRef(false);
+  const setBusy = (busy: boolean) => { savingRef.current = busy; setSaving(busy); onSavingChange?.(busy); };
+  const [respawnError, setRespawnError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    setSaving(true);
+    if (!name.trim() || savingRef.current) return;
+    if (spawnType === "fixed_hours" && !(Number(respawnHours) > 0)) { setRespawnError(tr("Set a respawn time longer than 0.")); return; }
+    setBusy(true);
     try {
       let imageUrl: string | undefined;
       if (imageFile) {
@@ -64,7 +74,7 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
       }
       if (isServerMode && serverId) {
         const schedule = spawnType === "fixed_schedule" && scheduleSlots.length > 0
-          ? scheduleSlots.map(s => localSlotToUtc(s.day, s.time, userTz))
+          ? scheduleSlots.map(s => slotFromForm(s, userTz))
           : spawnType === "fixed_hours"
             ? { time: `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, start_date: startDate, utc_start: toUtcTime(startDate, `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, tz) }
             : null;
@@ -87,7 +97,7 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
         spawn_type: spawnType,
         respawn_hours: respawnHours ? Number(respawnHours) : null,
         schedule: spawnType === "fixed_schedule" && scheduleSlots.length > 0
-          ? scheduleSlots.map(s => localSlotToUtc(s.day, s.time, userTz))
+          ? scheduleSlots.map(s => slotFromForm(s, userTz))
           : spawnType === "fixed_hours"
             ? { time: `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, start_date: startDate, utc_start: toUtcTime(startDate, `${startHours.padStart(2, "0")}:${startMinutes.padStart(2, "0")}`, tz) }
             : null,
@@ -102,7 +112,7 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
     } catch (err: any) {
       console.error("Boss creation failed:", err?.message || err?.code || err);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
@@ -119,10 +129,15 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
         </div>
         <div>
           <label className="block text-xs text-[#71717a] mb-0.5">{tr("Spawn Type")}</label>
-          <select value={spawnType} onChange={e => { setSpawnType(e.target.value); setScheduleSlots([]); }} className="w-full px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
+          <select value={spawnType} onChange={e => {
+            const v = e.target.value;
+            setSpawnType(v);
+            setScheduleSlots(v === "fixed_schedule" ? [firstFormSlot(startDate, `${String(startHours).padStart(2, "0")}:${String(startMinutes).padStart(2, "0")}`)] : []);
+          }} className="w-full px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
             <option value="fixed_hours">{tr("Fixed Hours")}</option>
             <option value="fixed_schedule">{tr("Fixed Schedule")}</option>
           </select>
+          {spawnType === "fixed_hours" && <p className="mt-1 text-[11px] text-[#71717a]">{tr("Interval: N hours after the previous time. For the same day and time every week or every 2 weeks, choose «Fixed Schedule».")}</p>}
         </div>
         {spawnType === "fixed_hours" && (
           <>
@@ -154,7 +169,7 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
                   onChange={e => {
                     const h = Number(e.target.value) || 0;
                     const m = respawnHours ? Math.round((Number(respawnHours) % 1) * 60) : 0;
-                    setRespawnHours(String(h + m / 60));
+                    setRespawnHours(String(h + m / 60)); setRespawnError(null);
                   }}
                   className="w-20 px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                   <option value="">{tr("h")}</option>
@@ -165,7 +180,7 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
                   onChange={e => {
                     const m = Number(e.target.value) || 0;
                     const h = respawnHours ? Math.floor(Number(respawnHours)) : 0;
-                    setRespawnHours(String(h + m / 60));
+                    setRespawnHours(String(h + m / 60)); setRespawnError(null);
                   }}
                   className="w-16 px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]">
                   {Array.from({ length: 60 }, (_, i) => i).map(m => <option key={m} value={m}>{trj("{m}m", { m })}</option>)}
@@ -175,6 +190,7 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
                 {respawnHours ? `${Math.floor(Number(respawnHours))}h ${Math.round((Number(respawnHours) % 1) * 60)}m` : "—"}
               </span>
             </div>
+            {respawnError && <p className="mt-1 text-xs text-[#f87171]">{respawnError}</p>}
           </div>
           </>
         )}
@@ -196,6 +212,11 @@ export function AddBossForm({ gameId, gameSlug, serverId, onCreated, onCancel, o
                     updated[i] = { ...updated[i], time: e.target.value };
                     setScheduleSlots(updated);
                   }} className="w-28 px-2.5 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
+                  <SlotRepeatSelect slot={slot} tz={userTz} onChange={next => {
+                    const updated = [...scheduleSlots];
+                    updated[i] = next;
+                    setScheduleSlots(updated);
+                  }} className="min-w-0 flex-1 px-2 py-2 bg-[#18181b] border border-[#3f3f46] rounded text-sm text-[#fafafa] focus:outline-none focus:ring-1 focus:ring-[#52525b]" />
                   <button onClick={() => setScheduleSlots(scheduleSlots.filter((_, j) => j !== i))} className="text-[#71717a] hover:text-[#f87171] transition"><X className="w-3 h-3" /></button>
                 </div>
               ))}

@@ -1,4 +1,5 @@
 import type { Boss, DeathRecord, SpawnInfo, SpawnStatus, ScheduleSlot } from "@/types";
+import { hasMultiWeekSlots, nextOccurrence, prevOccurrence } from "./scheduleRepeat";
 
 /**
  * Calculate the next spawn time for a boss given optional death data.
@@ -67,6 +68,7 @@ function calculateFixedScheduleSpawn(boss: Boss, deathRecord: DeathRecord | null
   if (!boss.schedule || boss.schedule.length === 0) {
     return { boss, nextSpawn: null, status: "unknown", deathRecord: null };
   }
+  if (hasMultiWeekSlots(boss.schedule)) return calculateMultiWeekSpawn(boss, boss.schedule, deathRecord, now);
 
   // Check the alive window. Without a death record, the boss is alive during
   // the spawn window (hasn't been killed yet).
@@ -91,6 +93,27 @@ function calculateFixedScheduleSpawn(boss: Boss, deathRecord: DeathRecord | null
 
   const nextSpawn = findNextScheduleSlot(boss.schedule, now);
   return { boss, nextSpawn, status: "countdown", deathRecord };
+}
+
+/**
+ * Same rules as calculateFixedScheduleSpawn for a schedule with slots that skip weeks (every
+ * 2 weeks): alive from the run until it is killed, at most MAX_ALIVE_WINDOW_HOURS and until
+ * 1 hour before the next run; otherwise counting down to the next run.
+ */
+function calculateMultiWeekSpawn(boss: Boss, schedule: ScheduleSlot[], deathRecord: DeathRecord | null, now: Date): SpawnInfo {
+  const recent = prevOccurrence(schedule, now);
+  if (recent) {
+    const following = nextOccurrence(schedule, recent)!;
+    const aliveUntil = new Date(Math.min(
+      following.getTime() - ALIVE_BUFFER_HOURS * 3600_000,
+      recent.getTime() + MAX_ALIVE_WINDOW_HOURS * 3600_000,
+    ));
+    const wasKilledAfterSlot = deathRecord ? new Date(deathRecord.death_time) >= recent : false;
+    if (!wasKilledAfterSlot && now < aliveUntil) {
+      return { boss, nextSpawn: nextOccurrence(schedule, aliveUntil), status: "alive", deathRecord };
+    }
+  }
+  return { boss, nextSpawn: nextOccurrence(schedule, now), status: "countdown", deathRecord };
 }
 
 /**
@@ -165,6 +188,7 @@ function findMostRecentSlot(schedule: ScheduleSlot[], now: Date): ScheduleSlot |
  * If all slots this week have passed, returns next week's first slot.
  */
 export function findNextScheduleSlot(schedule: ScheduleSlot[], now: Date): Date {
+  if (hasMultiWeekSlots(schedule)) return nextOccurrence(schedule, now)!;
   const currentDay = now.getUTCDay();
   const currentMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
 
