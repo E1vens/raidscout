@@ -1,6 +1,6 @@
-# RaidScout на своём сервере
+# AES на своём сервере
 
-Сборка RaidScout для клана без подписок (`VITE_SELF_HOSTED=true`): нет трайла, оплаты, цен,
+Сборка сайта для клана без подписок (`VITE_SELF_HOSTED=true`): нет трайла, оплаты, цен,
 отметок Pro, рекламной главной и юридических страниц сервиса — сайт открывается сразу на входе.
 Discord тоже выключен: нет вкладки «Интеграции», шага «Подключить бота», запроса CP через бота,
 и сайт не шлёт уведомления об убийствах (раньше он стучался из браузера игрока на `localhost:3003`).
@@ -15,7 +15,7 @@ Discord тоже выключен: нет вкладки «Интеграции�
 `src/i18n/ru.ts` или сам ключ, если перевода нет. Подстановки пишутся `{name}`; для чисел есть
 формы «1 босс / 2 босса / 5 боссов» (`{ _n, one, few, many }` в `ru.ts`).
 
-После обновления из исходного репозитория RaidScout новые надписи будут английскими. Чтобы их
+После обновления из исходного (оригинального) репозитория новые надписи будут английскими. Чтобы их
 перевести:
 
 ```powershell
@@ -273,7 +273,8 @@ psql "$DB_URL" -X -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261220000000_me
    ```
 
 2. **Edge Functions.** Нужны как минимум `get-boss-guilds`, `get-leaderboard`, `get-attendance`,
-   `get-member-kills`, `get-snapshots`; для восстановления пароля — `send-password-reset`.
+   `get-member-kills`, `get-snapshots`; для восстановления пароля по почте — `send-password-reset`
+   (без почты не нужна: пароль сбрасывает лидер, см. «Сброс пароля без почты»).
    Секреты:
    - `ALLOWED_ORIGINS` — адрес сайта через запятую, например `https://dkp.example.com`;
    - `BREVO_API_KEY` — только для писем (восстановление пароля, подтверждение email);
@@ -292,7 +293,7 @@ psql "$DB_URL" -X -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261220000000_me
 4. **Сайт.** Статика, раздаётся любым веб-сервером с fallback на `index.html`:
 
    ```bash
-   VITE_SUPABASE_URL=https://api.dkp.example.com \
+   VITE_SUPABASE_URL=https://dkp.example.com \
    VITE_SUPABASE_PUBLISHABLE_KEY=<anon/publishable key> \
    VITE_SELF_HOSTED=true \
    VITE_SITE_NAME="Название клана" \
@@ -300,8 +301,8 @@ psql "$DB_URL" -X -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261220000000_me
    ```
 
    Результат — папка `dist/`. `VITE_SITE_NAME` — название рядом с эмблемой, во вкладке браузера,
-   у установленного приложения и во всех надписях сайта вместо «RaidScout» (без него — «RaidScout»).
-   С ним из `index.html` убираются описание и превью ссылок RaidScout, а из сборки — его `sitemap.xml`
+   у установленного приложения и во всех надписях сайта вместо названия исходного проекта (без него остаётся оно).
+   С ним из `index.html` убираются описание и превью ссылок исходного проекта, а из сборки — его `sitemap.xml`
    и `llms*.txt`. Ссылка «Исходный код (AGPL)» внизу страниц и на странице входа появляется, только если при сборке
    задан `VITE_SOURCE_URL` (адрес репозитория); без него её нет. Лицензия AGPL требует, чтобы
    изменённая версия, работающая как сайт, предлагала пользователям свой исходный код. Эмблема — `public/emblem.png`,
@@ -402,7 +403,8 @@ Studio (панель Supabase) выключена, и снаружи откры�
   «Review deployments → Approve and deploy» в Actions (окружение `production` с обязательным
   ревьюером). Без одобрения ничего на сайт не попадает.
 
-Ключ выкладки (`DEPLOY_SSH_KEY`) лежит секретом окружения `production`, а на сервере принадлежит
+Ключ выкладки (`DEPLOY_SSH_KEY`) и порт SSH сервера (`DEPLOY_SSH_PORT`, в публичном коде его нет)
+лежат секретами окружения `production`. Ключ на сервере принадлежит
 пользователю `l2deploy`, которому разрешено ровно одно: получить архив сборки и заменить файлы сайта
 (принудительная команда, без консоли и проброса портов, архив со ссылками отклоняется). Доступа к
 базе, Docker, `.env` и root у него нет. Изменения базы (`supabase/migrations`) Actions не применяют —
@@ -419,8 +421,36 @@ ssh-keygen -t ed25519 -N "" -C github-actions-deploy@l2aes.ru -f l2aes_deploy
 
 На GitHub: Settings → Environments → `production`: Required reviewers — владелец, Deployment
 branches — `l2-selfhost`, секрет `DEPLOY_SSH_KEY` — содержимое файла `l2aes_deploy` (закрытый ключ;
-после этого файл удалить). Ручная выкладка с сервера (`update-site.sh`) работает по-прежнему: от root
+после этого файл удалить), секрет `DEPLOY_SSH_PORT` — порт SSH сервера. Ручная выкладка с сервера (`update-site.sh`) работает по-прежнему: от root
 скрипт сам переключается на `l2deploy`, чтобы у файлов сайта был один владелец.
+
+## Защита сервера
+
+Так настроен `l2aes.ru`; на новом сервере то же ставится командами ниже.
+
+- **Firewall (ufw):** входящие закрыты, кроме SSH на нестандартном порту и сайта (80/tcp,
+  443/tcp, 443/udp). Docker публикует наружу только порты Caddy; база и остальные контейнеры
+  доступны лишь внутри Docker-сети.
+- **SSH** (`/etc/ssh/sshd_config.d/00-l2aes-hardening.conf`): нестандартный порт вместо 22,
+  root — только по ключу (`PermitRootLogin prohibit-password`), вход по паролю выключен для всех,
+  кроме отдельно разрешённых через `Match User`; `X11Forwarding no`, `MaxAuthTries 4`,
+  `LoginGraceTime 30`. Номер порта знает владелец, для выкладки он лежит в секрете `DEPLOY_SSH_PORT`.
+- **fail2ban** (`/etc/fail2ban/jail.d/l2aes.local`): 5 неудачных входов по SSH за 10 минут —
+  адрес блокируется на час, кто попадается снова — на неделю.
+- **Обновления безопасности** ставятся сами (`unattended-upgrades`); после обновления ядра сервер
+  нужно перезагрузить (`/var/run/reboot-required`).
+
+```bash
+ufw default deny incoming && ufw default allow outgoing
+ufw allow <порт SSH>/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp
+ufw --force enable
+fail2ban-client status sshd        # кто заблокирован
+fail2ban-client set sshd unbanip <IP>
+```
+
+Перед сменой порта или правил держите открытой вторую SSH-сессию (или поставьте откат:
+`systemd-run --on-active=5min ufw --force disable`), а при потере доступа заходите через консоль
+в панели хостинга.
 
 ## Запуск на Windows для проверки
 
@@ -462,15 +492,16 @@ Supabase поднимается из отдельной папки: в `supabase
 проекта нет, он ставится в ту же отдельную папку.
 
 ```bash
+REPO=$PWD   # запускать из папки репозитория
 DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
-mkdir ../rs-local && cd ../rs-local
+mkdir ../dkp-local && cd ../dkp-local
 npm install --prefix cli supabase@2.122.1
 SB=$PWD/cli/node_modules/.bin/supabase
 $SB init
 $SB start -x studio,imgproxy,logflare,vector,supavisor
-psql $DB -X -1 -v ON_ERROR_STOP=1 -f ../raidscout/selfhost/db/schema.sql
-psql $DB -X -1 -v ON_ERROR_STOP=1 -f ../raidscout/selfhost/db/storage.sql
-node ../raidscout/selfhost/tools/bundle_functions.mjs supabase/functions
+psql $DB -X -1 -v ON_ERROR_STOP=1 -f $REPO/selfhost/db/schema.sql
+psql $DB -X -1 -v ON_ERROR_STOP=1 -f $REPO/selfhost/db/storage.sql
+node $REPO/selfhost/tools/bundle_functions.mjs supabase/functions
 echo "ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173" > supabase/functions/.env
 $SB functions serve --no-verify-jwt --env-file supabase/functions/.env
 ```
